@@ -1,5 +1,5 @@
 import { Component, EventEmitter, Input, Output } from '@angular/core';
-import { TramiteDetalle } from '@core/models/tramite-registro.model';
+import { EstadoTramite, TramiteDetalle } from '@core/models/tramite-registro.model';
 
 @Component({
   selector: 'app-estado-tramite',
@@ -7,10 +7,13 @@ import { TramiteDetalle } from '@core/models/tramite-registro.model';
   styleUrls: ['./estado-tramite.component.scss']
 })
 export class EstadoTramiteComponent {
-  @Input() tramite!: TramiteDetalle;
+  @Input() tramite?: TramiteDetalle | null;
+  @Input() estado?: EstadoTramite | 'SIN_SESION' | null;
+  @Input() placa?: string | null;
   @Input() cargando = false;
 
   @Output() reabrir = new EventEmitter<void>();
   @Output() actualizarEstado = new EventEmitter<void>();
   @Output() cerrarSesion = new EventEmitter<void>();
+  @Output() irALogin = new EventEmitter<void>();
 }

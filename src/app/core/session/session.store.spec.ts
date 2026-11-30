@@ -3,7 +3,7 @@ import { VerificarRegistroResult } from '@core/models/tramite-registro.model';
 import { StorageService } from '@core/services/storage.service';
 import { SessionStore } from './session.store';
 
-describe('SessionStore (sesión REGISTRO en memoria y promoción ACTIVA)', () => {
+describe('SessionStore (sesión REGISTRO en memoria y aislamiento)', () => {
   let store: SessionStore;
   let storageService: StorageService;
   let setSpy: jasmine.Spy;
@@ -83,50 +83,39 @@ describe('SessionStore (sesión REGISTRO en memoria y promoción ACTIVA)', () =>
     expect(localStorage.length).toBe(0);
   });
 
-  it('promoteRegistroToActiva debe persistir claves ACTIVA + legacy, permitir rotación persistente y sobrevivir a recarga', () => {
-    store.setAldiaRegistroSession(buildRegistroResult(), '1012345678', 'sxt 482');
-    localStorage.setItem('aldia_tramite_id', '45');
+  it('clearRegistroSession debe limpiar la sesión temporal en memoria preservando token_3sl y sin tocar localStorage', () => {
+    localStorage.setItem('token_3sl', '3sl-vigente');
+    store.setAldiaRegistroSession(buildRegistroResult(), '1012345678', 'SXT482');
 
-    store.promoteRegistroToActiva();
+    expect(store.hasAldiaSession()).toBeTrue();
+    expect(store.isRegistroSession()).toBeTrue();
 
-    expect(store.snapshot.estado).toBe('ACTIVA');
-    expect(store.snapshot.tramiteId).toBeNull();
-    expect(store.isActiveConductorSession()).toBeTrue();
+    store.clearRegistroSession();
+
+    expect(store.hasAldiaSession()).toBeFalse();
+    expect(store.isSessionValid()).toBeFalse();
     expect(store.isRegistroSession()).toBeFalse();
-
-    expect(localStorage.getItem('aldia_estado')).toBe('ACTIVA');
-    expect(localStorage.getItem('aldia_access_token')).toBe('reg-access-token');
-    expect(localStorage.getItem('aldia_refresh_token')).toBe('reg-refresh-token');
-    expect(localStorage.getItem('aldia_sesion_id')).toBe('77');
-    expect(localStorage.getItem('token')).toBe('reg-access-token');
-    expect(localStorage.getItem('conductor')).toBe('1012345678');
-    expect(localStorage.getItem('placa')).toBe('SXT482');
-    expect(localStorage.getItem('aldia_tramite_id')).toBeNull();
-
-    const rotExp = futureIso(30);
-    const rotRefExp = futureIso(300);
-    store.updateRotatedTokens('activa-access-rotated', rotExp, 'activa-refresh-rotated', rotRefExp);
-
-    expect(localStorage.getItem('aldia_access_token')).toBe('activa-access-rotated');
-    expect(localStorage.getItem('aldia_refresh_token')).toBe('activa-refresh-rotated');
-    expect(localStorage.getItem('token')).toBe('activa-access-rotated');
-
-    const reloadedStore = new SessionStore(storageService);
-
-    expect(reloadedStore.isActiveConductorSession()).toBeTrue();
-    expect(reloadedStore.isSessionValid()).toBeTrue();
-    expect(reloadedStore.isRegistroSession()).toBeFalse();
-    expect(reloadedStore.accessToken).toBe('activa-access-rotated');
-    expect(reloadedStore.refreshToken).toBe('activa-refresh-rotated');
-    expect(reloadedStore.snapshot.cedula).toBe('1012345678');
-    expect(reloadedStore.snapshot.placa).toBe('SXT482');
-    expect(reloadedStore.snapshot.tramiteId).toBeNull();
+    expect(store.isActiveConductorSession()).toBeFalse();
+    expect(store.snapshot).toEqual({
+      accessToken: null,
+      refreshToken: null,
+      expiraAt: null,
+      refreshExpiraAt: null,
+      sesionId: null,
+      cedula: null,
+      placa: null,
+      nombreConductor: null,
+      estado: null,
+      tramiteId: null
+    });
+    expect(localStorage.getItem('token_3sl')).toBe('3sl-vigente');
+    expect(setSpy).not.toHaveBeenCalled();
+    expect(localStorage.length).toBe(1);
   });
 
   it('clearSession debe limpiar memoria y todas las claves persistidas, incluyendo token_3sl', () => {
     localStorage.setItem('token_3sl', '3sl-vigente');
     store.setAldiaRegistroSession(buildRegistroResult(), '1012345678', 'SXT482');
-    store.promoteRegistroToActiva();
 
     store.clearSession();
 

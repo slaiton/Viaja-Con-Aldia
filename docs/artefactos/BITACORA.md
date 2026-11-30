@@ -15,12 +15,24 @@ Plantilla:
 
 ---
 
+## 2026-11-30 · Cierre definitivo DevSentinel: Alternativa A (aislamiento total de REGISTRO)
+- **Pedido:** Aplicar la Alternativa A para eliminar la promoción y persistencia artificial en cliente, aislar REGISTRO 100% en memoria con clearRegistroSession(), mostrar estado APROBADO en estado-tramite para redirigir a /login y cerrar definitivamente los hallazgos de DevSentinel.
+- **Cambios:**
+  - `src/app/core/session/session.store.ts`: Eliminados `promoteRegistroToActiva()` y `persistActivaSession()`; `setAldiaSession()` restablecido directo para login `ACTIVA`; agregado método explícito `clearRegistroSession()` que resetea el estado en memoria sin tocar `token_3sl` ni `localStorage`; `setAldiaRegistroSession()` mantiene aislamiento 100% en memoria preservando `token_3sl`.
+  - `src/app/core/session/session.store.spec.ts`: Eliminada prueba de promoción persistente; agregada prueba de `clearRegistroSession()` validando reseteo en memoria, preservación de `token_3sl` y cero escrituras en `localStorage`; verificadas las 4 pruebas unitarias de aislamiento y ciclo de vida.
+  - `src/app/features/tramite-registro/services/tramite-registro.facade.ts` y `tramite-registro.facade.spec.ts`: En `inicializarFlujo()`, ante `estado === 'APROBADO'` limpia catálogos, ejecuta `clearRegistroSession()`, establece `estadoRegistro: 'APROBADO'` y no navega a `/home`; actualizado el test correspondiente en el spec.
+  - `src/app/features/tramite-registro/components/estado-tramite/estado-tramite.component.ts`, `.html` y `.scss`: Componente presentacional puro con `@Output() irALogin`, bloque visual para `estado === 'APROBADO'` con chip verde, mensaje de aprobación, botón para iniciar sesión e indicador visual de placa (517 bytes en SCSS).
+  - `src/app/features/tramite-registro/pages/tramite-registro.page.html`: Enlazado caso `*ngSwitchCase="'APROBADO'"` con `<app-estado-tramite>` y `(irALogin)="onIrALogin()"`.
+- **Verificación:** `npx ng test --watch=false --browsers=ChromeHeadlessCI` sobre los 6 `.spec.ts` → **37 of 37 SUCCESS (0 failures, TEST_EXIT=0)**; `npx ng build` → **Exit Code 0** (Hash: `8aeac0b24224c47c`, tiempo: 28.3s, 0 errores TypeScript, presupuestos CSS cumplidos); `tramite-registro.facade.ts` = 358 líneas (< 400); `estado-tramite.component.scss` = 517 B (< 1.80 kB); higiene sin `console.*` ni `any`.
+- **Pendiente:** Ninguno en el módulo de registro; fuera del alcance de este commit quedan la actualización coordinada de Angular 18 (`package-lock.json` / Trivy) y el cierre del incidente de GitGuardian (commit `6c03a3a7`) en el PR #2.
+- **Commit sugerido:** `fix(registro): aislamiento total de sesion registro y redireccion a login tras aprobacion`
+
 ## 2026-11-27 · Ajuste quirúrgico DevSentinel: Promoción ACTIVA persistente y preservación de `token_3sl`
 - **Pedido:** Preservar `token_3sl` al iniciar sesión `REGISTRO`, persistir las llaves operativas y legacy al promover `REGISTRO` → `ACTIVA` para sobrevivir recargas, y validar recarga/promoción en `session.store.spec.ts`.
 - **Cambios:**
   - `src/app/core/session/session.store.ts`: Separadas las listas `ALDIA_OPERATIONAL_STORAGE_KEYS` (sin `token_3sl`) y `ALL_STORAGE_KEYS` (`[...ALDIA_OPERATIONAL_STORAGE_KEYS, KEY_LEGACY_TOKEN_3SL]`). `setAldiaRegistroSession()` limpia únicamente `ALDIA_OPERATIONAL_STORAGE_KEYS` manteniendo `token_3sl`; extraído `persistActivaSession()` compartido entre `setAldiaSession()` y `promoteRegistroToActiva()` para desactivar `inMemoryOnly`, persistir claves `ACTIVA` + legacy (`token`, `conductor`, `placa`), eliminar `aldia_tramite_id` y permitir que `updateRotatedTokens()` persista tras la promoción.
   - `src/app/core/session/session.store.spec.ts`: Actualizadas las 4 pruebas usando `StorageService` real + espía verificando preservación de `token_3sl` en `REGISTRO`, rotación en memoria, persistencia y rotación post-promoción `ACTIVA` con restauración completa al reinstanciar `SessionStore` (recarga simulada), y limpieza global de todas las claves incluido `token_3sl` en `clearSession()`.
-- **Verificación:** `npx ng test --watch=false --browsers=ChromeHeadlessCI` sobre los 6 `.spec.ts` → **37 of 37 SUCCESS (0 failures, TEST_EXIT=0)**; validación de recarga/promoción cubierta en `session.store.spec.ts`. Compilación final con `npx ng build` ejecutada a continuación.
+- **Verificación:** `npx ng test --watch=false --browsers=ChromeHeadlessCI` sobre los 6 `.spec.ts` → **37 of 37 SUCCESS (0 failures, TEST_EXIT=0)**; `npx ng build` → **Exit Code 0** (Hash: `dab85e548492f308`, 0 errores TypeScript, presupuestos CSS cumplidos).
 - **Pendiente:** Ninguno.
 - **Commit sugerido:** `fix(session): persistir sesion ACTIVA al promover REGISTRO y preservar token_3sl`
 

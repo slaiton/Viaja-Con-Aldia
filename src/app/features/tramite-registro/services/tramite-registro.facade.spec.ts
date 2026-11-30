@@ -81,7 +81,7 @@ describe('TramiteRegistroFacade', () => {
     ]);
     sessionStoreSpy = jasmine.createSpyObj<SessionStore>('SessionStore', [
       'isRegistroSession',
-      'promoteRegistroToActiva',
+      'clearRegistroSession',
       'clearSession',
       'setAldiaRegistroSession'
     ]);
@@ -149,16 +149,18 @@ describe('TramiteRegistroFacade', () => {
       expect(facade.snapshot.cargando).toBeFalse();
     });
 
-    it('debe promover sesión y navegar a /home cuando el registro ya está APROBADO', async () => {
+    it('debe limpiar sesión temporal, limpiar catálogos y quedar en estado APROBADO sin navegar a /home', async () => {
       tramiteApiSpy.obtenerEstadoRegistro.and.returnValue(
         of({ estado: 'APROBADO', placa: 'SXT482', mensaje: 'Aprobado' })
       );
 
       await facade.inicializarFlujo();
 
-      expect(sessionStoreSpy.promoteRegistroToActiva).toHaveBeenCalled();
       expect(recursosSpy.limpiarCacheCatalogos).toHaveBeenCalled();
-      expect(routerSpy.navigate).toHaveBeenCalledWith(['/home'], { replaceUrl: true });
+      expect(sessionStoreSpy.clearRegistroSession).toHaveBeenCalled();
+      expect(facade.snapshot.estadoRegistro).toBe('APROBADO');
+      expect(facade.snapshot.cargando).toBeFalse();
+      expect(routerSpy.navigate).not.toHaveBeenCalled();
     });
 
     it('debe limpiar sesión ante 401 y exponer error sin quedar en cargando=true ante fallo', async () => {

@@ -105,7 +105,9 @@
 
         <app-estado-tramite
           *ngSwitchCase="'ENVIADO'"
-          [tramite]="state.tramite!"
+          [tramite]="state.tramite"
+          [estado]="state.estadoRegistro"
+          [placa]="state.placaActiva"
           [cargando]="state.cargando"
           (actualizarEstado)="onActualizarEstado()"
           (cerrarSesion)="onCerrarSesion()"
@@ -113,9 +115,21 @@
 
         <app-estado-tramite
           *ngSwitchCase="'RECHAZADO'"
-          [tramite]="state.tramite!"
+          [tramite]="state.tramite"
+          [estado]="state.estadoRegistro"
+          [placa]="state.placaActiva"
           [cargando]="state.cargando"
           (reabrir)="onReabrir()"
+          (cerrarSesion)="onCerrarSesion()"
+        ></app-estado-tramite>
+
+        <app-estado-tramite
+          *ngSwitchCase="'APROBADO'"
+          [tramite]="state.tramite"
+          [estado]="state.estadoRegistro"
+          [placa]="state.placaActiva"
+          [cargando]="state.cargando"
+          (irALogin)="onIrALogin()"
           (cerrarSesion)="onCerrarSesion()"
         ></app-estado-tramite>
 

@@ -90,10 +90,14 @@ export class TramiteRegistroFacade {
         return;
       }
       if (data.estado === 'APROBADO') {
-        this.sessionStore.promoteRegistroToActiva();
         this.recursos.limpiarCacheCatalogos();
-        this.patchState({ cargando: false, estadoRegistro: 'APROBADO' });
-        await this.router.navigate(['/home'], { replaceUrl: true });
+        this.sessionStore.clearRegistroSession();
+        this.patchState({
+          cargando: false,
+          estadoRegistro: 'APROBADO',
+          placaActiva: data.placa || placa,
+          errorMensaje: null
+        });
         return;
       }
       const enCurso = data as EstadoRegistroEnCursoData;
