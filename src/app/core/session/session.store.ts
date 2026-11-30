@@ -79,16 +79,10 @@ export class SessionStore {
     this.storage.set(SessionStore.KEY_ALDIA_NOMBRE, nombre);
     this.storage.set(SessionStore.KEY_ALDIA_ESTADO, 'ACTIVA');
     this.storage.remove(SessionStore.KEY_ALDIA_TRAMITE_ID);
-    localStorage.setItem(SessionStore.KEY_ALDIA_ESTADO, 'ACTIVA');
-    localStorage.removeItem(SessionStore.KEY_ALDIA_TRAMITE_ID);
 
     this.storage.set(SessionStore.KEY_LEGACY_TOKEN, cleanAccessToken);
     this.storage.set(SessionStore.KEY_LEGACY_CONDUCTOR, cleanCedula);
     this.storage.set(SessionStore.KEY_LEGACY_PLACA, cleanPlaca);
-
-    localStorage.setItem(SessionStore.KEY_LEGACY_TOKEN, cleanAccessToken);
-    localStorage.setItem(SessionStore.KEY_LEGACY_CONDUCTOR, cleanCedula);
-    localStorage.setItem(SessionStore.KEY_LEGACY_PLACA, cleanPlaca);
 
     this.stateSubject.next({
       accessToken: cleanAccessToken,

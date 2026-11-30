@@ -1,10 +1,11 @@
-import { Component, EventEmitter, Input, Output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, EventEmitter, Input, Output } from '@angular/core';
 import { EstadoTramite, TramiteDetalle } from '@core/models/tramite-registro.model';
 
 @Component({
   selector: 'app-estado-tramite',
   templateUrl: './estado-tramite.component.html',
-  styleUrls: ['./estado-tramite.component.scss']
+  styleUrls: ['./estado-tramite.component.scss'],
+  changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class EstadoTramiteComponent {
   @Input() tramite?: TramiteDetalle | null;

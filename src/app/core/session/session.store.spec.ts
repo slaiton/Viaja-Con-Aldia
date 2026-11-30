@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { VerificarCodigoData } from '@core/models/auth-conductor.model';
 import { VerificarRegistroResult } from '@core/models/tramite-registro.model';
 import { StorageService } from '@core/services/storage.service';
 import { SessionStore } from './session.store';
@@ -111,6 +112,47 @@ describe('SessionStore (sesión REGISTRO en memoria y aislamiento)', () => {
     expect(localStorage.getItem('token_3sl')).toBe('3sl-vigente');
     expect(setSpy).not.toHaveBeenCalled();
     expect(localStorage.length).toBe(1);
+  });
+
+  it('setAldiaSession debe persistir en localStorage el estado ACTIVA y claves operativas sin divergencia y sobrevivir a recarga', () => {
+    const loginData: VerificarCodigoData = {
+      access_token: 'activa-token',
+      token_type: 'Bearer',
+      expira_at: futureIso(60),
+      refresh_token: 'activa-refresh',
+      refresh_expira_at: futureIso(360),
+      sesion_id: 88,
+      conductor: { nombre: 'CARLOS LOPEZ', placa: 'SXT482' }
+    };
+
+    store.setAldiaSession(loginData, '1012345678', 'sxt 482');
+
+    expect(store.hasAldiaSession()).toBeTrue();
+    expect(store.isSessionValid()).toBeTrue();
+    expect(store.isRegistroSession()).toBeFalse();
+    expect(store.isActiveConductorSession()).toBeTrue();
+
+    expect(localStorage.getItem('aldia_estado')).toBe('ACTIVA');
+    expect(localStorage.getItem('aldia_access_token')).toBe('activa-token');
+    expect(localStorage.getItem('aldia_refresh_token')).toBe('activa-refresh');
+    expect(localStorage.getItem('aldia_sesion_id')).toBe('88');
+    expect(localStorage.getItem('token')).toBe('activa-token');
+    expect(localStorage.getItem('conductor')).toBe('1012345678');
+    expect(localStorage.getItem('placa')).toBe('SXT482');
+    expect(localStorage.getItem('aldia_conductor_nombre')).toBe('CARLOS LOPEZ');
+    expect(localStorage.getItem('aldia_tramite_id')).toBeNull();
+
+    const reloadedStore = new SessionStore(storageService);
+
+    expect(reloadedStore.isActiveConductorSession()).toBeTrue();
+    expect(reloadedStore.isSessionValid()).toBeTrue();
+    expect(reloadedStore.accessToken).toBe('activa-token');
+    expect(reloadedStore.refreshToken).toBe('activa-refresh');
+    expect(reloadedStore.snapshot.cedula).toBe('1012345678');
+    expect(reloadedStore.snapshot.placa).toBe('SXT482');
+    expect(reloadedStore.snapshot.nombreConductor).toBe('CARLOS LOPEZ');
+    expect(reloadedStore.snapshot.estado).toBe('ACTIVA');
+    expect(reloadedStore.snapshot.tramiteId).toBeNull();
   });
 
   it('clearSession debe limpiar memoria y todas las claves persistidas, incluyendo token_3sl', () => {

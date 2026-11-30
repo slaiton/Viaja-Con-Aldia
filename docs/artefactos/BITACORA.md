@@ -15,6 +15,18 @@ Plantilla:
 
 ---
 
+## 2026-11-30 · Pulido final DevSentinel: OnPush, tokens CSS, compactación HTML y limpieza setAldiaSession
+- **Pedido:** Subsanar los 4 hallazgos menores del diff (ChangeDetectionStrategy.OnPush, tokens CSS sin literales en SCSS, compactación de tramite-registro.page.html < 190 líneas y eliminación de escrituras duplicadas localStorage.setItem en setAldiaSession con prueba unitaria).
+- **Cambios:**
+  - `src/app/features/tramite-registro/components/estado-tramite/estado-tramite.component.ts`: Incorporado `changeDetection: ChangeDetectionStrategy.OnPush`.
+  - `src/app/features/tramite-registro/components/estado-tramite/estado-tramite.component.scss`: Reemplazados los 5 colores literales por variables CSS temáticas (`--ion-card-background`, `--ion-border-color`, `--ion-color-dark-rgb`, `--ion-color-danger-rgb` y `--ion-color-danger-shade`), alcanzando 0 `#hex` y 0 `rgb/rgba` literales (680 B).
+  - `src/app/features/tramite-registro/pages/tramite-registro.page.html`: Compactado de 202 a 156 líneas (< 190, < 200) preservando todos los bindings y directivas.
+  - `src/app/core/session/session.store.ts`: Eliminadas las escrituras redundantes `localStorage.setItem` en `setAldiaSession()`, delegando de forma limpia en `this.storage.set` y reduciendo el método a exactamente 38 líneas (<= 38).
+  - `src/app/core/session/session.store.spec.ts`: Agregada prueba unitaria validando que `setAldiaSession()` persiste en `localStorage` el estado `'ACTIVA'` y claves operativas/legacy (`token`, `conductor`, `placa`) sin divergencia, sobreviviendo a la recreación de `SessionStore`.
+- **Verificación:** `npx ng test --watch=false --browsers=ChromeHeadlessCI` sobre los 6 `.spec.ts` → **38 of 38 SUCCESS (0 failures, TEST_EXIT=0)**; `npx ng build` → **Exit Code 0** (Hash: `2197e767b39dfba8`, tiempo: 32.8s, 0 errores TypeScript, presupuestos CSS cumplidos); `tramite-registro.page.html` = 156 líneas (< 190); `setAldiaSession()` = 38 líneas (<= 38); `estado-tramite.component.scss` = 680 B sin `#hex` ni `rgb` literal.
+- **Pendiente:** Ninguno en el módulo de registro; fuera del alcance de este commit quedan la actualización coordinada de Angular 18 (`package-lock.json` / Trivy) y el cierre del incidente de GitGuardian (commit `6c03a3a7`) en el PR #2.
+- **Commit sugerido:** `refactor(registro): pulido onpush, tokens css, compactacion html y limpieza de setAldiaSession`
+
 ## 2026-11-30 · Cierre definitivo DevSentinel: Alternativa A (aislamiento total de REGISTRO)
 - **Pedido:** Aplicar la Alternativa A para eliminar la promoción y persistencia artificial en cliente, aislar REGISTRO 100% en memoria con clearRegistroSession(), mostrar estado APROBADO en estado-tramite para redirigir a /login y cerrar definitivamente los hallazgos de DevSentinel.
 - **Cambios:**
