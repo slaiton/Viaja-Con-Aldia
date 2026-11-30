@@ -15,6 +15,14 @@ Plantilla:
 
 ---
 
+## 2026-11-30 · Datos ficticios explícitos en session.store.spec.ts (DevSentinel)
+- **Pedido:** Reemplazar nombres, cédulas y placas con apariencia real por constantes sintéticas/ficticias explícitas en `src/app/core/session/session.store.spec.ts` para cerrar el hallazgo MEDIUM de DevSentinel.
+- **Cambios:**
+  - `src/app/core/session/session.store.spec.ts`: Declaradas constantes explícitas (`FICTITIOUS_CONDUCTOR_NAME`, `FICTITIOUS_CEDULA`, `FICTITIOUS_PLACA`, `FICTITIOUS_PLACA_RAW`, `FICTITIOUS_ACCESS_TOKEN`, `FICTITIOUS_REFRESH_TOKEN`, `FICTITIOUS_ROTATED_ACCESS_TOKEN`, `FICTITIOUS_ROTATED_REFRESH_TOKEN`, `FICTITIOUS_LEGACY_TOKEN`, `FICTITIOUS_LEGACY_CONDUCTOR`, `FICTITIOUS_LEGACY_PLACA`, `FICTITIOUS_LEGACY_3SL`) y utilizadas en los 5 casos de prueba en sustitución de literales con apariencia real.
+- **Verificación:** `npx ng test --watch=false --browsers=ChromeHeadlessCI` sobre los 6 `.spec.ts` → **38 of 38 SUCCESS (0 failures, TEST_EXIT=0)**; `npx ng build` → **Exit Code 0** (Hash: `2197e767b39dfba8`, tiempo: 19.3s, 0 errores TypeScript, presupuestos CSS cumplidos); cero archivos de producción modificados.
+- **Pendiente:** Ninguno en el módulo de registro; fuera del alcance de este commit quedan la actualización coordinada de Angular 18 (`package-lock.json` / Trivy) y el cierre del incidente de GitGuardian (commit `6c03a3a7`) en el PR #2.
+- **Commit sugerido:** `test(session): emplear datos ficticios explicitos en pruebas unitarias de session store`
+
 ## 2026-11-30 · Pulido final DevSentinel: OnPush, tokens CSS, compactación HTML y limpieza setAldiaSession
 - **Pedido:** Subsanar los 4 hallazgos menores del diff (ChangeDetectionStrategy.OnPush, tokens CSS sin literales en SCSS, compactación de tramite-registro.page.html < 190 líneas y eliminación de escrituras duplicadas localStorage.setItem en setAldiaSession con prueba unitaria).
 - **Cambios:**
