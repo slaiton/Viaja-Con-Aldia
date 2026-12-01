@@ -865,3 +865,9 @@ Plantilla:
 - **Verificación:** `git check-ignore` confirma que `www/`, el keystore, `google-services.json` y los `environment*.ts` quedan ignorados.
 - **Commit sugerido:** `chore(repo): ignorar build y llaves; agregar contexto para agentes y carpeta de artefactos`
 
+- **Verificación:** `git check-ignore` confirma que `www/`, el keystore, `google-services.json` y los `environment*.ts` quedan ignorados. El hook se probó con 18 comandos simulados: bloquea `git commit`, `git -C . push`, `git --no-pager commit`, `git reset --hard`, `gh pr create` y comandos encadenados; permite `git status`, `git log --grep commit`, `git merge-base` y `git diff | grep push`. También se comprobó en vivo: bloqueó un `git -C . tag --list` en la misma sesión. No se corrieron lint ni build porque no hubo cambios de código de la app.
+- **Pendiente:**
+  - Guardar `mikey.keystore` en los secretos de Codemagic antes de configurar el CI de Android.
+  - Las llaves y el build siguen en el historial de git; si el repositorio se comparte, limpiarlo con `git filter-repo` y rotar las credenciales (Fase 0 del plan).
+  - `codemagic.yaml` usa `exportOptions.plist`, que no está en el repositorio.
+- **Commit sugerido:** `chore(repo): ignorar build y llaves; agregar contexto para agentes y carpeta de artefactos`

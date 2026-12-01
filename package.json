@@ -60,6 +60,8 @@
     "@angular/language-service": "^18.2.0",
     "@capacitor/cli": "^7.4.4",
     "@ionic/angular-toolkit": "^11.0.1",
+    "@ionic/angular-toolkit": "^10.0.0",
+    "@ionic/cli": "^7.2.1",
     "@types/jasmine": "~4.0.0",
     "@types/node": "^20.11.0",
     "@typescript-eslint/eslint-plugin": "^6.15.0",
@@ -81,6 +83,8 @@
   "description": "An Jhoan Laiton project",
   "engines": {
     "node": ">=18.19.0"
+    "node": ">=18.13.0",
+    "npm": "*"
   },
   "browser": {
     "fs": false,

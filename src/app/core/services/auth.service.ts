@@ -7,6 +7,9 @@ import { StorageService } from './storage.service';
 import { ConductorApi } from '@domain/conductor.api';
 import { SessionStore } from '@core/session/session.store';
 import { AuthConductorApi } from '@domain/auth-conductor.api';
+import { environment } from '@env/environment';
+
+
 
 @Injectable({
   providedIn: 'root'
@@ -44,13 +47,13 @@ export class AuthService {
 
     const headers = new HttpHeaders({
       'Content-Type':'application/json; charset=utf-8',
-      'user':'USUSEGINT',
-      'password':'12249'
+      'user': environment.aldia.authUser,
+      'password': environment.aldia.authPassword
     });
 
     const requestOptions = { headers: headers, params: params };
 
-    return this.http.get("http://api.aldialogistica.com/api/datos/vehiculos", requestOptions)
+    return this.http.get("https://api.aldialogistica.com/api/datos/vehiculos", requestOptions)
   }
 
   getUser3sL(token: any): Promise<any> {
