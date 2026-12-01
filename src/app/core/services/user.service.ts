@@ -1,12 +1,13 @@
-import { Injectable } from '@angular/core';
+import { Injectable, Optional } from '@angular/core';
 import { Router } from '@angular/router';
 import { HttpClient, HttpHeaders, HttpParams } from "@angular/common/http";
-import { Observable } from "rxjs-compat/Observable";
-import { catchError, retry, Subject, throwError, timeout } from 'rxjs';
-import { CookieService } from "ngx-cookie-service";
+import { Observable, catchError, retry, Subject, throwError, timeout } from 'rxjs';
 import { User } from "../models/user.model";
 import { MenuController } from '@ionic/angular';
 import { StorageService } from './storage.service';
+import { ConductorApi } from '@domain/conductor.api';
+import { CoreLoggerService } from './core-logger.service';
+import { SessionStore } from '@core/session/session.store';
 import { AuthService } from './auth.service';
 import { environment } from '@env/environment';
 
@@ -254,6 +255,9 @@ export class UserService {
     private http: HttpClient,
     private storage: StorageService,
     private router: Router,
+    private conductorApi: ConductorApi,
+    private coreLogger?: CoreLoggerService,
+    @Optional() private sessionStore?: SessionStore) { }
     private auth: AuthService) { }
 
   login(user: User): Observable<any> {
@@ -261,18 +265,20 @@ export class UserService {
   }
 
   getPlaca() {
-    const placa =this.storage.get('placa');
-    return placa ? placa : null;
+    const raw: any = this.storage.get('placa') || localStorage.getItem("placa");
+    return raw ? (typeof raw === 'string' ? raw.replace(/^["']|["']$/g, '').trim() : raw) : null;
   }
 
   getCedula() {
+    const raw: any = this.storage.get('conductor') || localStorage.getItem("conductor");
+    return raw ? (typeof raw === 'string' ? raw.replace(/^["']|["']$/g, '').trim() : raw) : null;
     return this.storage.get<string>("conductor");
   }
 
   getUser(): Observable<any> {
 
     const params = new HttpParams({
-      fromString: 'placa=' +this.storage.get('placa') + '&digitales=true'
+      fromString: 'placa=' + (this.getPlaca() || '') + '&digitales=true'
     });
 
     const headers = new HttpHeaders({
@@ -311,6 +317,7 @@ export class UserService {
   getConductor(): Observable<any> {
 
     const params = new HttpParams({
+      fromString: 'documento=' + (this.getCedula() || '')
       fromString: 'documento=' + this.storage.get<string>("conductor")
     });
 
@@ -359,6 +366,7 @@ export class UserService {
 
   getFechas(token: any): Promise<any> {
     const params = new HttpParams({
+      fromString: 'cedula=' + (this.getCedula() || '') + '&placa=' + (this.getPlaca() || '')
       fromString: 'cedula=' + this.storage.get<string>("conductor") + '&placa=' +this.storage.get('placa')
     });
 
@@ -371,8 +379,8 @@ export class UserService {
 
     return this.http.get("https://api.3slogistica.com/api/document/validate", requestOptions)
       .pipe(
-        timeout(5000),
-        retry(2),
+        timeout(10000),
+        retry(1),
         catchError((err: any) => {
           return throwError(() => err);
         })
@@ -382,6 +390,7 @@ export class UserService {
 
 
   getTercero3sL(token: any): Promise<any> {
+    return this.conductorApi.getEnvelope3SL(undefined, undefined, token);
 
     const params = new HttpParams({
       fromString: 'cedula=' + this.storage.get<string>("conductor") + '&placa=' +this.storage.get('placa')
@@ -635,6 +644,12 @@ export class UserService {
   }
 
   logout() {
+    this.sessionStore?.clearSession();
+    localStorage.removeItem("token");
+    localStorage.removeItem("placa");
+    localStorage.removeItem("conductor");
+    this.router.navigate(['/login'], { replaceUrl: true });
+    this.menu.enable(false);
     // Delega en AuthService: es la única implementación que invalida el
     // token contra el backend antes de limpiar la sesión local.
     return this.auth.logout();
@@ -726,8 +741,18 @@ export class UserService {
     let docs = []
     let statusDoc = true;
     var text: any = []
-    const data = await this.getFechas(token)
-    if (data.status) {
+    let data: any;
+    try {
+      data = await this.getFechas(token);
+    } catch (err: any) {
+      if (this.coreLogger) {
+        this.coreLogger.log('USER_SERVICE_FECHAS_DOCS_401_FALLBACK', {
+          error: err?.message || 'Error consultando fechas en 3SL'
+        });
+      }
+      return { status: true, docs: [] };
+    }
+    if (data && data.status) {
       statusDoc = true;
       docs = []
       text = []
@@ -771,15 +796,19 @@ export class UserService {
     return { status: statusDoc, docs: docs }
   }
 
-  async validateCap() {
+  async validateCap(): Promise<any[]> {
     const cedula = this.getCedula();
-    await this.getDataApi('lecturas=1&cedula=' + cedula, this.getToken(), 'api/capacitaciones').then(
-      data => {
-        if (data.length > 0) {
-          window.location.href = "https://www.3slogistica.com/tr_panel/process/capacitaciones/?token=" + this.getToken();
-        }
+    try {
+      const data = await this.getDataApi('lecturas=1&cedula=' + cedula, this.getToken(), 'api/capacitaciones');
+      return Array.isArray(data) ? data : [];
+    } catch (err: any) {
+      if (this.coreLogger) {
+        this.coreLogger.log('USER_SERVICE_VALIDATE_CAP_FALLBACK', {
+          error: err?.message || 'Fallo no bloqueante en capacitaciones 3SL'
+        });
       }
-    )
+      return [];
+    }
   }
 
 

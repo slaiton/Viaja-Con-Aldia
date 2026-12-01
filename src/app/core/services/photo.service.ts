@@ -1,5 +1,12 @@
 import { Injectable } from '@angular/core';
-import { Camera, CameraDirection, CameraResultType, CameraSource, Photo } from '@capacitor/camera';
+import { Capacitor } from '@capacitor/core';
+import {
+  PlatformCameraService,
+  CameraDirection,
+  CameraResultType,
+  CameraSource,
+  Photo
+} from '../platform/camera-platform.service';
 import { Filesystem, Directory } from '@capacitor/filesystem';
 import { Preferences } from '@capacitor/preferences';
 import { Foto } from '../models/photo.interface'
@@ -18,7 +25,10 @@ export class PhotoService {
   public fotos: Foto[] = [];
   public base64Image: any;
 
-  constructor(private http: HttpClient) { }
+  constructor(
+    private http: HttpClient,
+    private readonly cameraPlatform: PlatformCameraService
+  ) { }
 
   public getFotoTercero(doc: any, tipo: any, tiporegistro: any): Observable<any> {
     const params = new HttpParams({
@@ -55,98 +65,107 @@ export class PhotoService {
     return this.http.get("https://api.aldialogistica.com/api/documento", requestOptions)
   }
 
-  public async addNewToCamera(name: any) {
+  public async addNewToCamera(name: string) {
+    const isWeb = Capacitor.getPlatform() === 'web';
     try {
-      const capturedPhoto = await Camera.getPhoto({
-        resultType: CameraResultType.Uri,
-        source: CameraSource.Camera,
-        direction: CameraDirection.Rear,
-        quality: 100
+      const capturedPhoto = await this.cameraPlatform.getPhoto({
+        quality: 80,
+        allowEditing: false,
+        resultType: CameraResultType.DataUrl,
+        source: isWeb ? CameraSource.Photos : CameraSource.Camera,
+        direction: CameraDirection.Rear
       });
 
       const savedImageFile = await this.savePicture(capturedPhoto, name);
       this.fotos.unshift(savedImageFile);
 
       return savedImageFile;
-    } catch (error) {
-
+    } catch {
       return false;
-
     }
   }
 
-  public async addNewToCameraProfile(name: any) {
-    const capturedPhoto = await Camera.getPhoto({
-      resultType: CameraResultType.Uri,
-      source: CameraSource.Camera,
-      direction: CameraDirection.Front,
-      quality: 100
-    });
+  public async addNewToCameraProfile(name: string) {
+    const isWeb = Capacitor.getPlatform() === 'web';
+    try {
+      const capturedPhoto = await this.cameraPlatform.getPhoto({
+        quality: 80,
+        allowEditing: false,
+        resultType: CameraResultType.DataUrl,
+        source: isWeb ? CameraSource.Photos : CameraSource.Camera,
+        direction: CameraDirection.Front
+      });
 
-    const savedImageFile = await this.savePicture(capturedPhoto, name);
-    this.fotos.unshift(savedImageFile);
+      const savedImageFile = await this.savePicture(capturedPhoto, name);
+      this.fotos.unshift(savedImageFile);
 
-    return savedImageFile;
+      return savedImageFile;
+    } catch {
+      return false;
+    }
   }
 
-    public async addNewToAll(name: any) {
-    // Take a photo
-    const capturedPhoto = await Camera.getPhoto({
-      resultType: CameraResultType.Uri,
-      source: CameraSource.Camera,
-      quality: 100
-    });
+  public async addNewToAll(name: string) {
+    const isWeb = Capacitor.getPlatform() === 'web';
+    try {
+      const capturedPhoto = await this.cameraPlatform.getPhoto({
+        quality: 80,
+        allowEditing: false,
+        resultType: CameraResultType.DataUrl,
+        source: isWeb ? CameraSource.Photos : CameraSource.Camera,
+        direction: CameraDirection.Rear
+      });
 
+      const savedImageFile = await this.savePicture(capturedPhoto, name);
+      this.fotos.unshift(savedImageFile);
 
-    const savedImageFile = await this.savePicture(capturedPhoto, name);
-    this.fotos.unshift(savedImageFile);
-
-    return savedImageFile;
+      return savedImageFile;
+    } catch {
+      return false;
+    }
   }
 
+  public async addNewToGallery(name: string) {
+    try {
+      const capturedPhoto = await this.cameraPlatform.getPhoto({
+        quality: 80,
+        allowEditing: false,
+        resultType: CameraResultType.DataUrl,
+        source: CameraSource.Photos,
+        direction: CameraDirection.Rear
+      });
 
-  public async addNewToGallery(name: any) {
-    // Take a photo
-    const capturedPhoto = await Camera.getPhoto({
-      resultType: CameraResultType.Uri,
-      source: CameraSource.Photos,
-      quality: 100
-    });
+      const savedImageFile = await this.savePicture(capturedPhoto, name);
+      this.fotos.unshift(savedImageFile);
 
-
-    const savedImageFile = await this.savePicture(capturedPhoto, name);
-    this.fotos.unshift(savedImageFile);
-
-    return savedImageFile;
+      return savedImageFile;
+    } catch {
+      return false;
+    }
   }
-
-
 
   private async savePicture(photo: Photo, name: any) {
-    // console.log(photo);
-
     // Convert photo to base64 format, required by Filesystem API to save
     const base64Data = await this.readAsBase64(photo);
 
     this.base64Image = base64Data;
 
-    // localStorage.setItem('imagen_casa', this.base64Image);
-    // console.log(this.base64Image);
-
-
-
     // Write the file to the data directory
     const fileName = new Date().getTime() + '.jpeg';
-    const savedFile = await Filesystem.writeFile({
-      path: fileName,
-      data: base64Data,
-      directory: Directory.Data
-    });
+    try {
+      await Filesystem.writeFile({
+        path: fileName,
+        data: base64Data,
+        directory: Directory.Data
+      });
 
-    Preferences.set({
-      key: this.PHOTO_STORAGE,
-      value: JSON.stringify(this.fotos),
-    });
+      Preferences.set({
+        key: this.PHOTO_STORAGE,
+        value: JSON.stringify(this.fotos),
+      });
+    } catch (e) {
+      console.warn('No se pudo guardar la imagen en Filesystem local:', e);
+    }
 
     // Use webPath to display the new image instead of base64 since it's
     // already loaded into memory
@@ -154,16 +173,24 @@ export class PhotoService {
       filepath: fileName,
       name: name,
       base64: base64Data,
-      webviewPath: photo.webPath
+      webviewPath: photo.webPath || base64Data
     };
   }
 
   async readAsBase64(photo: Photo) {
-    // Fetch the photo, read as a blob, then convert to base64 format
-    const response = await fetch(photo.webPath!);
-    const blob = await response.blob();
-
-    return await this.convertBlobToBase64(blob) as string;
+    if (photo.dataUrl) {
+      return photo.dataUrl;
+    }
+    if (photo.base64String) {
+      return `data:image/${photo.format || 'jpeg'};base64,${photo.base64String}`;
+    }
+    if (photo.webPath) {
+      // Fetch the photo, read as a blob, then convert to base64 format
+      const response = await fetch(photo.webPath);
+      const blob = await response.blob();
+      return await this.convertBlobToBase64(blob) as string;
+    }
+    return '';
   }
 
   private convertBlobToBase64 = (blob: Blob) => new Promise((resolve, reject) => {
@@ -231,14 +258,19 @@ export class PhotoService {
         }
 
 
-        canvas.toBlob((blob: any) => {
-          if (!blob) {
-            reject('Error al convertir el lienzo a Blob');
-            return;
-          }
-          const blobUrl = URL.createObjectURL(blob);
-          resolve(blobUrl);
-        }, 'image/jpeg');
+        try {
+          const dataUrl = canvas.toDataURL('image/jpeg', 0.95);
+          resolve(dataUrl);
+        } catch (_) {
+          canvas.toBlob((blob: any) => {
+            if (!blob) {
+              reject('Error al convertir el lienzo a Blob');
+              return;
+            }
+            const blobUrl = URL.createObjectURL(blob);
+            resolve(blobUrl);
+          }, 'image/jpeg');
+        }
       };
 
       img.onerror = () => {

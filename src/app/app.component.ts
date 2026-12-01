@@ -1,18 +1,17 @@
 import { Component, NgZone, OnDestroy, OnInit } from '@angular/core';
 import { Router } from '@angular/router';
-import { CookieService } from "ngx-cookie-service";
-import { Subject } from 'rxjs';
-import { tap, takeUntil } from 'rxjs/operators';
+import { Observable, Subject } from 'rxjs';
+import { tap, takeUntil, defaultIfEmpty } from 'rxjs/operators';
 import { AuthService } from '@core/services/auth.service';
-import { defineCustomElements } from '@ionic/pwa-elements/loader';
+
 import { Network } from '@capacitor/network';
 import { PluginListenerHandle } from '@capacitor/core';
 import { App,  URLOpenListenerEvent } from '@capacitor/app';
 import { LocalNotifications } from '@capacitor/local-notifications';
 import { UserService } from './core/services/user.service';
-import { Platform } from '@ionic/angular';
+import { Platform, ActionSheetController } from '@ionic/angular';
 import { PhotoService } from './core/services/photo.service';
-import { log } from 'console';
+import { DocumentosFacade } from './features/datos/documentos.facade';
 
 
 
@@ -24,6 +23,8 @@ import { log } from 'console';
   styleUrls: ['app.component.scss'],
 })
 export class AppComponent implements OnInit, OnDestroy {
+  public readonly tieneAlertasDocumentos$: Observable<boolean>;
+  public readonly totalAlertasDocumentos$: Observable<number>;
   private componentDestroyed = new Subject();
   usserLogged: any;
 
@@ -51,11 +52,14 @@ export class AppComponent implements OnInit, OnDestroy {
     private router: Router,
     private photo: PhotoService,
     private ngZone: NgZone,
-    private platform: Platform
+    private platform: Platform,
+    private actionSheetCtrl: ActionSheetController,
+    private docFacade: DocumentosFacade
   ) {
-    defineCustomElements(window)
+    this.tieneAlertasDocumentos$ = this.docFacade.tieneAlertasVencimiento$;
+    this.totalAlertasDocumentos$ = this.docFacade.totalAlertas$;
     this.isMobile = this.platform.is('mobile');
-    this.initialize()
+    this.initialize();
   }
 
   conductor: any;
@@ -109,6 +113,9 @@ export class AppComponent implements OnInit, OnDestroy {
     console.log(this.router.url);
 
       await this.getData();
+    if (this.statusLogin()) {
+      this.docFacade.verificarAlertasVencimiento().catch(() => {});
+    }
 
     LocalNotifications.addListener('localNotificationActionPerformed', (res) => {
       console.log(res);
@@ -132,11 +139,16 @@ export class AppComponent implements OnInit, OnDestroy {
   }
 
 
- async getDataUser() {
-    // this.router.navigate(['/login']);
+  async getDataUser() {
+    if (!this.token) {
+      return;
+    }
 
     try {
-    const data = await this.auth.getUser3sL(this.token)
+      const data = await this.auth.getUser3sL(this.token);
+      if (!data?.data?.length) {
+        return;
+      }
 
       const datos = data.data[0];
       this.conductor = datos.nombreTercerox.toLowerCase();
@@ -179,8 +191,10 @@ export class AppComponent implements OnInit, OnDestroy {
 
   }
 
-  async getDocument(codigo: any, tipo: any, tipoRegistro: any): Promise<any> {
-    const resp: any = await this.photo.getFotoTercero(codigo, tipo, tipoRegistro).toPromise()
+  async getDocument(codigo: string, tipo: string, tipoRegistro: string): Promise<unknown> {
+    const resp = await this.photo.getFotoTercero(codigo, tipo, tipoRegistro)
+      .pipe(defaultIfEmpty(null))
+      .toPromise();
     return resp;
   }
 
@@ -236,6 +250,40 @@ export class AppComponent implements OnInit, OnDestroy {
     return this.auth.logout();
   }
 
-
-
+  async openPerfilMenu() {
+    const actionSheet = await this.actionSheetCtrl.create({
+      header: (this.conductor || 'Mi Perfil').toUpperCase(),
+      subHeader: this.placa ? `Vehículo: ${this.placa}` : undefined,
+      buttons: [
+        {
+          text: 'Mis Documentos',
+          icon: 'document-text-outline',
+          handler: () => {
+            this.router.navigate(['/datos']);
+          }
+        },
+        {
+          text: 'Mis Vehículos',
+          icon: 'car-sport-outline',
+          handler: () => {
+            this.router.navigate(['/vehiculos']);
+          }
+        },
+        {
+          text: 'Cerrar Sesión',
+          role: 'destructive',
+          icon: 'log-out-outline',
+          handler: () => {
+            this.logout();
+          }
+        },
+        {
+          text: 'Cancelar',
+          role: 'cancel',
+          icon: 'close'
+        }
+      ]
+    });
+    await actionSheet.present();
+  }
 }

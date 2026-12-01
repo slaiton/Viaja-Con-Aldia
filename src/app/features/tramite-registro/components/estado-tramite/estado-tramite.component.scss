@@ -1,0 +1,30 @@
+.estado-card {
+  background: var(--ion-card-background, var(--ion-background-color));
+  border-radius: 16px;
+  border: 1px solid var(--ion-border-color, var(--ion-color-light-shade));
+  box-shadow: 0 2px 8px rgba(var(--ion-color-dark-rgb), 0.04);
+  margin: 0;
+}
+
+.estado-rechazado {
+  border-left: 4px solid var(--ion-color-danger);
+}
+
+.estado-aprobado {
+  border-left: 4px solid var(--ion-color-success);
+}
+
+.motivo-box {
+  background: rgba(var(--ion-color-danger-rgb), 0.12);
+  color: var(--ion-color-danger-shade);
+  border-radius: 10px;
+  padding: 12px;
+  margin-bottom: 16px;
+}
+
+.estado-acciones {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 16px;
+}

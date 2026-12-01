@@ -1,0 +1,52 @@
+.offline-banner {
+  width: 100%;
+  background: #0D2A44;
+  color: #FFFFFF;
+  padding: 10px 16px;
+  box-sizing: border-box;
+  font-family: var(--ion-font-family, 'Atkinson Hyperlegible', sans-serif);
+  position: relative;
+  z-index: 1000;
+
+  .banner-inner {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    max-width: 480px;
+    margin: 0 auto;
+  }
+
+  .banner-icon {
+    font-size: 20px;
+    color: #FFFFFF;
+    flex-shrink: 0;
+  }
+
+  .banner-info {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+
+    .title-offline {
+      font-size: 13px;
+      line-height: 1.2;
+      color: #FFFFFF;
+    }
+
+    .sub-offline {
+      font-size: 11px;
+      color: rgba(255, 255, 255, 0.8);
+      line-height: 1.2;
+    }
+  }
+
+  .btn-reintentar {
+    font-size: 12.5px;
+    font-weight: 700;
+    text-decoration: underline;
+    color: #FFFFFF;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+}

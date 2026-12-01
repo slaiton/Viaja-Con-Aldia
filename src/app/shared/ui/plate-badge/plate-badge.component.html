@@ -1,0 +1,5 @@
+<div class="colombian-plate" [ngClass]="'plate-' + size" role="img" [attr.aria-label]="'Placa de vehículo ' + placaFormateada">
+  <span class="country-text">COLOMBIA</span>
+  <span class="plate-digits font-plate">{{ placaFormateada }}</span>
+  <span class="municipality-text">{{ municipioUpper }}</span>
+</div>

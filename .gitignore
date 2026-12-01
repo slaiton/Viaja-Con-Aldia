@@ -66,6 +66,18 @@ testem.log
 .DS_Store
 Thumbs.db
 
+# Sensitive files and keys
+*.keystore
+*.jks
+google-services.json
+
+# Compiled web output
+/www/
+www/
+
+# Environments with secrets
+/src/environments/*
+!/src/environments/environment.example.ts
 # Environment files contain live API credentials — never commit them.
 # Copy src/environments/environment.example.ts to create your local ones.
 /src/environments/environment.ts

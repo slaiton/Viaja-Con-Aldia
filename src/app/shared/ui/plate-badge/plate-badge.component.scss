@@ -1,0 +1,64 @@
+.colombian-plate {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: #FFD100;
+  border: 2px solid #0E1E2E;
+  border-radius: 6px;
+  padding: 3px 10px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+  box-sizing: border-box;
+  text-align: center;
+  user-select: none;
+
+  .country-text {
+    font-size: 8px;
+    font-weight: 700;
+    color: #0E1E2E;
+    letter-spacing: 0.1em;
+    line-height: 1;
+    margin-top: 1px;
+    text-transform: uppercase;
+  }
+
+  .plate-digits {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 16px;
+    font-weight: 700;
+    color: #0E1E2E;
+    line-height: 1.2;
+    margin: 1px 0;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+  }
+
+  .municipality-text {
+    font-size: 7px;
+    font-weight: 700;
+    color: #0E1E2E;
+    letter-spacing: 0.1em;
+    line-height: 1;
+    margin-bottom: 1px;
+    text-transform: uppercase;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 90px;
+  }
+
+  &.plate-sm {
+    padding: 2px 6px;
+    .country-text { font-size: 7px; }
+    .plate-digits { font-size: 13px; margin: 0; }
+    .municipality-text { font-size: 6px; }
+  }
+
+  &.plate-lg {
+    padding: 6px 14px;
+    border-width: 2.5px;
+    .country-text { font-size: 10px; }
+    .plate-digits { font-size: 22px; }
+    .municipality-text { font-size: 9px; }
+  }
+}
