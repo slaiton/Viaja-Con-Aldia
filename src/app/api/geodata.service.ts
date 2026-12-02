@@ -1,4 +1,4 @@
-import { Injectable } from '@angular/core';
+import { Injectable, Optional } from '@angular/core';
 import { Router } from '@angular/router';
 import { HttpClient, HttpHeaders, HttpParams } from "@angular/common/http";
 
@@ -7,6 +7,7 @@ import { catchError, defaultIfEmpty, firstValueFrom, retry, Subject, throwError,
 import { Geolocation } from '@capacitor/geolocation';
 
 import { AuthService } from '@core/services/auth.service';
+import { SessionStore } from '@core/session/session.store';
 import { environment } from '@env/environment';
 
 
@@ -20,7 +21,8 @@ export class GeodataService {
 
   constructor(
     private http: HttpClient,
-    private auth: AuthService
+    private auth: AuthService,
+    @Optional() private sessionStore?: SessionStore
   ) { }
 
 
@@ -38,10 +40,9 @@ export class GeodataService {
         return null;
       }
     } catch (error: any) {
-      if (error.status === 401) {
+      if (error?.status === 401 && !this.sessionStore?.hasAldiaSession()) {
         this.auth.logout();
       }
-      console.error('Error getting location', error);
       throw error;
     }
   }

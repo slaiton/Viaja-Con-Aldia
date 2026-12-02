@@ -1,26 +1,50 @@
-import { Injectable } from '@angular/core';
-import { HttpClient, HttpHeaders, HttpParams } from '@angular/common/http';
-import { firstValueFrom, throwError } from 'rxjs';
+import { Injectable, Optional } from '@angular/core';
+import { HttpClient, HttpErrorResponse, HttpHeaders, HttpParams } from '@angular/common/http';
+import { firstValueFrom } from 'rxjs';
 import { catchError, retry, timeout } from 'rxjs/operators';
 import { StorageService } from '@core/services/storage.service';
 import { AldiaDatabase } from '@core/offline/database';
-import { Turno, TurnoResponse } from '@core/models/turno.model';
+import { SessionStore } from '@core/session/session.store';
+import { CoreLoggerService } from '@core/services/core-logger.service';
+import {
+  RegionalItem,
+  Turno,
+  TurnoCreateResponse,
+  TurnoDetalle,
+  TurnoResponse,
+  ZonaGpsResponse
+} from '@core/models/turno.model';
+import { REGIONALES_ALDIA } from '@domain/turno.mapper';
+import { environment } from '@env/environment';
+
+interface RawTurnoResponse {
+  code?: string | number;
+  data?: TurnoDetalle | string | null;
+  message?: string;
+}
+
+export interface ZonasCatalogoResponse {
+  status: boolean;
+  data: RegionalItem[];
+}
 
 @Injectable({
   providedIn: 'root'
 })
 export class TurnoApi {
-  private readonly baseUrlAldia = 'https://api.aldialogistica.com/api';
+  private readonly baseUrlAldia = (environment.aldia.uri || 'https://api.aldialogistica.com/api/').replace(/\/+$/, '');
   private readonly baseUrl3SL = 'https://api.3slogistica.com/api';
 
   constructor(
-    private http: HttpClient,
-    private storage: StorageService,
-    private db: AldiaDatabase
+    private readonly http: HttpClient,
+    private readonly storage: StorageService,
+    private readonly db: AldiaDatabase,
+    @Optional() private readonly sessionStore?: SessionStore,
+    @Optional() private readonly coreLogger?: CoreLoggerService
   ) {}
 
   private getPlaca(): string {
-    const p = this.storage.get<string>('placa') || localStorage.getItem('placa') || '';
+    const p = this.sessionStore?.snapshot.placa || this.storage.get<string>('placa') || localStorage.getItem('placa') || '';
     return String(p).replace(/^["']|["']$/g, '').trim();
   }
 
@@ -29,31 +53,60 @@ export class TurnoApi {
     return String(t).replace(/^["']|["']$/g, '').trim();
   }
 
+  private getToken3SL(tokenParam?: string): string {
+    if (tokenParam && tokenParam.trim()) {
+      return tokenParam.trim();
+    }
+    const token3sl = this.storage.get<string>('token_3sl') || localStorage.getItem('token_3sl') || '';
+    const clean3sl = String(token3sl).replace(/^["']|["']$/g, '').trim();
+    if (clean3sl) {
+      return clean3sl;
+    }
+    if (this.sessionStore?.hasAldiaSession()) {
+      return '';
+    }
+    return this.getToken();
+  }
+
+  private getAldiaAuthHeaders(): Record<string, string> {
+    return {
+      'Content-Type': 'application/json; charset=utf-8',
+      'user': environment.aldia.authUser || '',
+      'password': environment.aldia.authPassword || ''
+    };
+  }
+
+  private isServerValidationOrAuthError(err: unknown): boolean {
+    if (err instanceof HttpErrorResponse) {
+      return err.status >= 400 && err.status < 500;
+    }
+    const status = (err as { status?: number } | null)?.status;
+    return typeof status === 'number' && status >= 400 && status < 500;
+  }
+
   /**
    * Consulta el turno actual del vehículo en el backend de Aldia.
    * Utiliza firstValueFrom y persistencia local en Dexie.js.
    */
   async getTurnoActual(placaParam?: string): Promise<TurnoResponse> {
     const placa = (placaParam || this.getPlaca()).trim();
+    if (!placa) {
+      return { code: '204', data: null, message: 'Sin placa asignada' };
+    }
+
     const cacheKey = `turno_actual_${placa}`;
-
-    const headers = new HttpHeaders({
-      'Content-Type': 'application/json; charset=utf-8',
-      'user': 'USUSEGINT',
-      'password': '12249'
-    });
-
+    const headers = new HttpHeaders(this.getAldiaAuthHeaders());
     const params = new HttpParams({
       fromString: `placa=${encodeURIComponent(placa)}`
     });
 
     try {
-      const resp: any = await firstValueFrom(
-        this.http.get<any>(`${this.baseUrlAldia}/enturnamiento`, { headers, params }).pipe(
+      const resp = await firstValueFrom(
+        this.http.get<RawTurnoResponse>(`${this.baseUrlAldia}/enturnamiento`, { headers, params }).pipe(
           timeout(10000),
           retry(1),
-          catchError(async (err) => {
-            console.warn('[TurnoApi] Error al consultar /enturnamiento. Buscando respaldo en Dexie...', err);
+          catchError(async (err: unknown) => {
+            this.coreLogger?.log('TURNO_API_GET_ERROR', { error: err instanceof Error ? err.message : 'Network error' });
             const cached = await this.db.getCache<TurnoResponse>(cacheKey);
             if (cached) {
               return cached;
@@ -65,70 +118,82 @@ export class TurnoApi {
 
       const response: TurnoResponse = {
         code: String(resp?.code || '204'),
-        data: resp?.data || null,
+        data: (resp?.data && typeof resp.data === 'object') ? resp.data : null,
         message: resp?.message
       };
 
       if (response.code === '200') {
-        // Guardar turno en Dexie con TTL de 6 horas
         await this.db.setCache(cacheKey, response, 6 * 60 * 60 * 1000);
       }
 
       return response;
-    } catch (error) {
-      console.warn('[TurnoApi] Sin respuesta de red ni respaldo local para turno:', error);
+    } catch {
       return { code: '204', data: null, message: 'Sin conexión para verificar turno' };
     }
   }
 
   /**
-   * Crea un nuevo enturnamiento. Si no hay conexión o falla la petición, encola la acción en outbox_queue.
+   * Crea un nuevo enturnamiento. Si falla por red/timeout/5xx, encola en outbox_queue y retorna estado QUEUED.
+   * Si el backend rechaza por validación o credenciales (4xx), propaga el error sin encolar.
    */
-  async crearTurno(turnoData: Turno): Promise<any> {
-    const headers = new HttpHeaders({
-      'Content-Type': 'application/json; charset=utf-8',
-      'user': 'USUSEGINT',
-      'password': '12249'
-    });
-
+  async crearTurno(turnoData: Turno): Promise<TurnoCreateResponse> {
+    const authHeaders = this.getAldiaAuthHeaders();
+    const headers = new HttpHeaders(authHeaders);
     const url = `${this.baseUrlAldia}/enturnamiento`;
 
     try {
       const resp = await firstValueFrom(
-        this.http.post(url, turnoData, { headers }).pipe(
+        this.http.post<TurnoCreateResponse>(url, turnoData, { headers }).pipe(
           timeout(10000),
           retry(1)
         )
       );
 
-      // Invalida caché de turno para forzar lectura del nuevo estado
       await this.db.deleteCache(`turno_actual_${turnoData.placa}`);
       return resp;
-    } catch (err: any) {
-      console.warn('[TurnoApi] Error creando turno. Encolando en outbox_queue...', err);
+    } catch (err: unknown) {
+      if (this.isServerValidationOrAuthError(err)) {
+        throw err;
+      }
+
+      const errMsg = err instanceof Error ? err.message : 'Error de red';
+      this.coreLogger?.log('TURNO_API_OUTBOX_QUEUED', { error: errMsg });
+
       await this.db.outbox_queue.add({
         endpoint: url,
         method: 'POST',
         payload: turnoData,
-        headers: {
-          'Content-Type': 'application/json; charset=utf-8',
-          'user': 'USUSEGINT',
-          'password': '12249'
-        },
+        headers: authHeaders,
         createdAt: Date.now(),
         status: 'PENDING',
         retryCount: 0,
-        lastError: err?.message || 'Error de red'
+        lastError: errMsg
       });
-      throw err;
+
+      return {
+        code: 'QUEUED',
+        offline: true,
+        data: 'Sin conexión. Tu turno quedó guardado y se enviará automáticamente al recuperar señal.'
+      };
     }
   }
 
   /**
-   * Consulta zonas de enturnamiento disponibles en 3SL.
+   * Consulta zonas de enturnamiento disponibles en 3SL cuando hay token 3SL válido;
+   * en sesión OTP Aldia o sin red, entrega el catálogo oficial REGIONALES_ALDIA.
    */
-  async getZonas(nombreOrigen: string, tokenParam?: string): Promise<any> {
-    const token = (tokenParam || this.getToken()).trim();
+  async getZonas(nombreOrigen: string = '', tokenParam?: string): Promise<ZonasCatalogoResponse> {
+    const token = this.getToken3SL(tokenParam);
+    if (!token) {
+      return { status: true, data: REGIONALES_ALDIA };
+    }
+
+    const cacheKey = `turnos_zonas_${(nombreOrigen || 'ALL').toUpperCase()}`;
+    const cached = await this.db.getCache<RegionalItem[]>(cacheKey);
+    if (cached && cached.length > 0) {
+      return { status: true, data: cached };
+    }
+
     const headers = new HttpHeaders({
       'Content-Type': 'application/json; charset=utf-8',
       'Accept': 'application/json',
@@ -139,19 +204,41 @@ export class TurnoApi {
       fromString: `nombreOrigen=${encodeURIComponent(nombreOrigen)}`
     });
 
-    return firstValueFrom(
-      this.http.get(`${this.baseUrl3SL}/zonas`, { headers, params }).pipe(
-        timeout(10000),
-        retry(1)
-      )
-    );
+    try {
+      const resp = await firstValueFrom(
+        this.http.get<{ status?: boolean; data?: Array<{ nombre?: string }> }>(`${this.baseUrl3SL}/zonas`, { headers, params }).pipe(
+          timeout(6000)
+        )
+      );
+
+      const zonas: RegionalItem[] = Array.isArray(resp?.data)
+        ? resp.data
+            .map(z => ({ nombre: String(z?.nombre || '').trim().toUpperCase() }))
+            .filter(z => z.nombre.length > 0)
+        : [];
+
+      if (zonas.length > 0) {
+        await this.db.setCache(cacheKey, zonas, 6 * 60 * 60 * 1000);
+        return { status: true, data: zonas };
+      }
+    } catch (err: unknown) {
+      this.coreLogger?.log('TURNO_API_ZONAS_FALLBACK', {
+        error: err instanceof Error ? err.message : 'Error consultando /zonas'
+      });
+    }
+
+    return { status: true, data: REGIONALES_ALDIA };
   }
 
   /**
-   * Determina la zona geográfica a partir de coordenadas GPS mediante 3SL.
+   * Determina la zona geográfica a partir de coordenadas GPS mediante 3SL cuando existe token 3SL.
    */
-  async getZonaGps(lat: number, lon: number, tokenParam?: string): Promise<any> {
-    const token = (tokenParam || this.getToken()).trim();
+  async getZonaGps(lat: number, lon: number, tokenParam?: string): Promise<ZonaGpsResponse | null> {
+    const token = this.getToken3SL(tokenParam);
+    if (!token) {
+      return null;
+    }
+
     const headers = new HttpHeaders({
       'Content-Type': 'application/json; charset=utf-8',
       'Accept': 'application/json',
@@ -163,9 +250,8 @@ export class TurnoApi {
     });
 
     return firstValueFrom(
-      this.http.get(`${this.baseUrl3SL}/zonas/gps`, { headers, params }).pipe(
-        timeout(10000),
-        retry(1)
+      this.http.get<ZonaGpsResponse>(`${this.baseUrl3SL}/zonas/gps`, { headers, params }).pipe(
+        timeout(6000)
       )
     );
   }

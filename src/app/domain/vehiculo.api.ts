@@ -245,27 +245,41 @@ export class VehiculoApi {
 
   /**
    * Obtiene los datos completos de un vehículo por placa (GET /api/vehiculo?placa=).
-   * Contrato 3SL preservado.
+   * Usa caché en Dexie (TTL 30 min) para evitar demoras repetidas de 3SL al navegar.
    */
   async getDataVehiculoPorPlaca(placa: string): Promise<any | null> {
+    const cleanPlaca = (placa || '').trim().toUpperCase();
+    if (!cleanPlaca) {
+      return null;
+    }
+
+    const cacheKey = `vehiculo_data_${cleanPlaca}`;
+    const cached = await this.db.getCache<any>(cacheKey);
+    if (cached) {
+      return cached;
+    }
+
     const headers = new HttpHeaders({
       'Content-Type': 'application/json; charset=utf-8',
       'Accept': 'application/json'
     });
 
     const params = new HttpParams({
-      fromString: `placa=${encodeURIComponent(placa.trim())}`
+      fromString: `placa=${encodeURIComponent(cleanPlaca)}`
     });
 
     try {
       const resp: any = await firstValueFrom(
         this.http.get<any>(`${this.baseUrl3SL}/vehiculo`, { headers, params }).pipe(
-          timeout(8000),
-          retry(2),
+          timeout(5000),
           catchError((err) => throwError(() => err))
         )
       );
-      return (resp?.status && Array.isArray(resp.data) && resp.data.length) ? resp.data[0] : null;
+      const data = (resp?.status && Array.isArray(resp.data) && resp.data.length) ? resp.data[0] : null;
+      if (data) {
+        await this.db.setCache(cacheKey, data, 30 * 60 * 1000);
+      }
+      return data;
     } catch (err: any) {
       if (err?.status === 401) throw err;
       return null;

@@ -2670,6 +2670,25 @@ ion-toggle::part(track) {
       }
     }
   }
+
+  &.modal-turnos-selector {
+    .lista-regionales-wrap button.regional-row-item {
+      width: 100%;
+      min-height: 48px;
+      border: none;
+      border-bottom: 1px solid #F1F5F9;
+      border-radius: 0;
+      margin-bottom: 0;
+      background: #FFFFFF;
+      text-align: left;
+      font: inherit;
+
+      &.row-selected {
+        background: #F0F9FF;
+        border-left: 4px solid #0B72B9;
+      }
+    }
+  }
 }
 
 

@@ -27,14 +27,31 @@ export interface TurnoDetalle {
 }
 
 export interface TurnoResponse {
-  code: '200' | '204' | string;
-  data: TurnoDetalle | any;
+  code: '200' | '204' | 'QUEUED' | string;
+  data: TurnoDetalle | null;
   message?: string;
+}
+
+export interface TurnoCreateResponse {
+  code?: string | number;
+  data?: string;
+  message?: string;
+  offline?: boolean;
+}
+
+export interface ZonaGpsResponse {
+  status?: boolean;
+  data?: {
+    ciudad_oigen_final?: string;
+    nombre?: string;
+  } | null;
 }
 
 export interface RegionalItem {
   nombre: string;
 }
+
+export type SelectorContext = 'home' | 'turnos';
 
 export interface DestinoSlot {
   index: number;
@@ -59,13 +76,17 @@ export interface TurnoWizardState {
   tipoRemolque: 'CONTENEDOR' | 'PLANCHA' | '';
   esArticulado: boolean;
   filtroBusqueda: string;
+  filtroOrigen: string;
   isSubmitting: boolean;
   modalEnturnamientoOpen: boolean;
   modalSelectorDestinosOpen: boolean;
+  modalSelectorOrigenOpen: boolean;
+  selectorContext: SelectorContext;
+  regionalesCatalogo: RegionalItem[];
 }
 
 export interface TurnoSubmitResult {
   success: boolean;
   message: string;
-  data?: any;
+  data?: unknown;
 }

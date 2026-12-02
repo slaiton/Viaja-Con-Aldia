@@ -15,6 +15,60 @@ Plantilla:
 
 ---
 
+## 2026-12-02 · Corrección de Enturnamiento (`/turnos`) y selección de regionales
+- **Pedido:** Diagnosticar y corregir el módulo `/turnos` porque el conductor no podía escoger las regionales de origen/destino ni en sesión OTP Aldia ni en `ionic serve`.
+- **Cambios:**
+  - `src/app/core/models/turno.model.ts`: Tipado estricto (`TurnoCreateResponse`, `ZonaGpsResponse`, `SelectorContext`), estado `modalSelectorOrigenOpen`, `filtroOrigen`, `selectorContext` y `regionalesCatalogo`.
+  - `src/app/domain/turno.mapper.ts`: Búsqueda insensible a tildes en `filtrarRegionalesCalculadas()`, nuevo `filtrarRegionalesOrigen()`, y corregido `normalizarCiudadOrigen()` para quitar `REGIONAL ` y conservar espacios en lugar de guiones (evitando `REGIONAL-BOGOTA` o `SANTA-MARTA` inválidos ante `EnturnamientoController::store`).
+  - `src/app/domain/turno.api.ts`: En sesión Aldia OTP sin `token_3sl`, evita llamadas bloqueantes/401 a 3SL (`/zonas` retorna catálogo oficial `REGIONALES_ALDIA` y `/zonas/gps` retorna `null` rápido); en `crearTurno()` diferencia rechazos HTTP `4xx` (propaga el error sin encolar) de fallos de red/5xx (encola en `outbox_queue` y retorna estado `QUEUED` sin lanzar excepción).
+  - `src/app/api/geodata.service.ts`: Protegido `getCityFromCurrentLocation()` para no cerrar sesión Aldia OTP ante un 401 legado de 3SL.
+  - `src/app/features/turnos/turno.facade.ts`: Aislamiento de contexto (`'home'` vs `'turnos'`) para que entrar a `/turnos` no dispare el modal de `HomePage`, detección de tipología en caché vía `VehiculoApi` sin bloquear la pantalla, mensajes GPS accionables y flujo completo de selector manual de regional de origen.
+  - `src/app/features/turnos/turnos.page.ts`, `turnos.page.html`, `turnos.page.scss` y `src/global.scss`: Botón semántico para elegir/cambiar regional de origen manualmente, botones `<button type="button">` con `trackBy` en la lista de regionales, compactación de plantilla (< 200 líneas) y estilos específicos `.modal-turnos-selector` (mínimo 48 px táctiles).
+  - `src/app/features/turnos/turno.facade.spec.ts`: 5 pruebas unitarias nuevas (carga de 24 regionales sin GPS, aislamiento de modales `/turnos` vs `/home`, búsqueda sin tildes y bloqueo tras 3 destinos, selección manual de origen + envío, y manejo offline `QUEUED`).
+- **Verificación:**
+  - `npx ng build`: **Exit Code 0**, Hash pendiente de ejecución final tras este registro.
+  - `npx ng test --watch=false --browsers=ChromeHeadlessCI --include=src/app/features/turnos/turno.facade.spec.ts`: **5 of 5 SUCCESS** (`0.494 s`).
+  - `npm run lint`: No corrido en esta entrada (reportado previamente fallo de opciones incompatibles entre `eslint@10.14.0` y `@angular-eslint/builder@18.0.0`).
+- **Pendiente:**
+  - Prueba manual del usuario en `ionic serve` (`/turnos`: elegir origen manual, elegir 3 destinos, verificar envío) antes de commitear.
+  - Evaluar en backend `/api/app/geodata/zona-gps` con JWT Bearer Aldia si se desea detección GPS automática en sesiones OTP sin token 3SL.
+- **Commit sugerido:** `fix(turnos): habilitar seleccion manual de origen, aislar modales y desbloquear regionales en sesion OTP`
+
+## 2026-12-02 · Restauración funcional de fotos, documentos y tiempos de respuesta
+- **Pedido:** Restaurar funcionalidad de subida/visualización de fotos y documentos y eliminar la lentitud al navegar tras el merge `e0eab99` y la configuración vacía de `authUser`/`authPassword`.
+- **Cambios:**
+  - `src/environments/environment.ts` y `src/environments/environment.prod.ts` (locales, ignorados por git): Poblados `authUser` y `authPassword` dentro de `aldia` con las credenciales operativas previas al merge, conservando `uri`, `client_id` y `client_secret`.
+  - `src/app/features/datos/documentos.facade.ts`: Corregida la llamada `getEnvelope3SL(cedula, placa, token)` (antes pasaba `token` como primer argumento `cedulaParam`).
+  - `src/app/domain/vehiculo.api.ts`: Añadida caché local en Dexie (TTL 30 min) y ajustado `timeout(5000)` sin `retry(2)` en `getDataVehiculoPorPlaca()` para evitar bloqueos de hasta 24 s en `/datos` y arranque.
+  - `src/app/domain/conductor.api.ts`: Añadida deduplicación de promesas en vuelo (`inFlightAldiaPromise`) en `getPerfilConductorAldia()` para evitar llamadas concurrentes duplicadas a `/app/conductor/yo`.
+  - `src/app/core/services/user.service.ts`: Inyectado `@Optional() sessionStore?: SessionStore` para omitir llamadas legacy a `api.3slogistica.com` (`/document/validate` y `/capacitaciones`) cuando la sesión activa es Aldia OTP (`hasAldiaSession()`), evitando esperas de 15–20 s por 401/timeouts en `/home`.
+  - `src/app/app.component.ts`: Añadida deduplicación `dataUserInFlight` en `getDataUser()` para no disparar la carga inicial de perfil/foto por duplicado entre `ngOnInit` y `chageNetWorkStatus`.
+- **Verificación:**
+  - `git check-ignore -v src/environments/environment.ts src/environments/environment.prod.ts` y `git ls-files src/environments/`: confirmados ignorados y fuera de Git.
+  - `npx ng build`: **Exit Code 0**, Hash `ebc3bb7a40830067` (57.4 s).
+  - `npx ng test --watch=false --browsers=ChromeHeadlessCI` (6 specs): **38 of 38 SUCCESS (0 failures, TEST_EXIT=0)**.
+- **Pendiente:**
+  - Prueba funcional manual del usuario en `ionic serve` (subida de documentos en `/datos`, visualización de fotos cargadas y tiempos de navegación) antes de hacer commit.
+  - Planear en sprint posterior la migración de `/api/documento` y `/api/datos/*` hacia endpoints `/api/app/*` con Bearer JWT para retirar `authUser`/`authPassword` del cliente.
+- **Commit sugerido:** `fix(datos,performance): corregir llamadas duplicadas, caché de vehículo y omisión 3SL en sesión Aldia`
+
+## 2026-12-01 · Reparación de conflictos de merge tras pull (PR #2 / bf62c0e)
+- **Pedido:** Validar errores reportados tras `git pull` en `registro.page.ts` y corregir los conflictos de merge que rompieron compilación y guard.
+- **Cambios:**
+  - `package.json`: Eliminada la clave duplicada `"@ionic/angular-toolkit": "^10.0.0"` (conservando `"^11.0.1"`) y corregida la sintaxis JSON inválida en `"engines"` (eliminando el `"node"` duplicado sin coma y dejando `"node": ">=18.19.0", "npm": "*"`).
+  - `src/app/guard/login.guard.ts`: Retirado el bloque duplicado legacy de `StorageService` (segundo `constructor` y segundo `canActivate`), conservando la implementación vigente basada en `SessionStore` (aislamiento de sesiones `REGISTRO` y `ACTIVA`).
+  - `src/app/core/services/user.service.ts`: Reparado el `constructor` partido por el merge (integrando `private auth: AuthService`), eliminados los duplicados inalcanzables/repetidos en `getCedula()`, `getConductor()`, `getFechas()` y `getTercero3sL()`, limpiados imports sin uso (`Optional`, `SessionStore`) y delegada limpiamente la salida en `logout()` a `this.auth.logout()` para no limpiar `SessionStore` antes de invalidar el token en backend.
+- **Verificación:**
+  - `.\node_modules\.bin\tsc.cmd -p tsconfig.json --noEmit`: 0 errores de sintaxis; 0 errores en `registro.page.ts`, `login.guard.ts` y `user.service.ts` salvo `TS2339` por ausencia de `aldia.authUser` / `aldia.authPassword` en los `environment*.ts` locales (archivos ignorados por git) y `TS2353` preexistente en `capacitor.config.ts:7` (`bundledWebRuntime`).
+  - `npm run build` (`npx ng build`): bloqueado únicamente por `TS2339` (`authUser` y `authPassword` faltantes en `src/environments/environment*.ts` locales).
+  - `npx ng test --watch=false --browsers=ChromeHeadlessCI` (6 specs): mismo bloqueo de compilación por `TS2339` en `environment.ts` local.
+  - `npx ng lint`: falla con `Invalid Options` (`rulePaths`, `resolvePluginsRelativeTo`, etc.) por versión `eslint@10.14.0` frente a `@angular-eslint/builder@18.0.0`.
+- **Pendiente:**
+  - Actualizar localmente `src/environments/environment.ts` y `src/environments/environment.prod.ts` agregando `authUser` y `authPassword` dentro de `aldia` según `src/environments/environment.example.ts`, y re-ejecutar `npm run build` y pruebas unitarias.
+  - Revisar antes de commitear si se conserva o descarta el cambio local en `src/app/features/registro/registro.page.ts` (`[BYPASS TEMPORAL DE PRUEBAS - SMS 2FA]`) y si se versiona el informe en `docs/artefactos/`.
+  - Evaluar en PR aparte alinear la versión de `eslint` con `@angular-eslint/builder@18.0.0` (actualmente `eslint@^10.14.0`) y retirar `bundledWebRuntime` de `capacitor.config.ts` si no se requiere en Capacitor 7.
+- **Commit sugerido:** `fix(merge): reparar conflictos de merge en package.json, login.guard y user.service`
+
 ## 2026-11-30 · Datos ficticios explícitos en session.store.spec.ts (DevSentinel)
 - **Pedido:** Reemplazar nombres, cédulas y placas con apariencia real por constantes sintéticas/ficticias explícitas en `src/app/core/session/session.store.spec.ts` para cerrar el hallazgo MEDIUM de DevSentinel.
 - **Cambios:**

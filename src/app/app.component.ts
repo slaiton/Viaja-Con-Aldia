@@ -95,6 +95,8 @@ export class AppComponent implements OnInit, OnDestroy {
 
 
 
+  private dataUserInFlight: Promise<void> | null = null;
+
   async ngOnInit() {
 
     // console.log(this.storage.get<string>("placa"););
@@ -112,7 +114,7 @@ export class AppComponent implements OnInit, OnDestroy {
 
     console.log(this.router.url);
 
-      await this.getData();
+    await this.getData();
     if (this.statusLogin()) {
       this.docFacade.verificarAlertasVencimiento().catch(() => {});
     }
@@ -144,6 +146,22 @@ export class AppComponent implements OnInit, OnDestroy {
       return;
     }
 
+    if (this.dataUserInFlight) {
+      return this.dataUserInFlight;
+    }
+
+    const promise = this.ejecutarCargaDataUser();
+    this.dataUserInFlight = promise;
+    try {
+      await promise;
+    } finally {
+      if (this.dataUserInFlight === promise) {
+        this.dataUserInFlight = null;
+      }
+    }
+  }
+
+  private async ejecutarCargaDataUser() {
     try {
       const data = await this.auth.getUser3sL(this.token);
       if (!data?.data?.length) {

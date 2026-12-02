@@ -1,16 +1,16 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnDestroy, OnInit, Optional } from '@angular/core';
 import { Router } from '@angular/router';
+import { DestinoSlot, RegionalItem, RegionalListItem } from '@core/models/turno.model';
+import { SessionStore } from '@core/session/session.store';
+import { UserService } from '@core/services/user.service';
 import { TurnoFacade } from './turno.facade';
-import { RegionalListItem } from '@core/models/turno.model';
-import { UserService } from '../../core/services/user.service';
 
 @Component({
   selector: 'app-turnos',
   templateUrl: './turnos.page.html',
   styleUrls: ['./turnos.page.scss'],
 })
-export class TurnosPage implements OnInit {
-  // Observables expuestos desde TurnoFacade
+export class TurnosPage implements OnInit, OnDestroy {
   readonly origenGps$ = this.turnoFacade.origenGps$;
   readonly isLoadingGps$ = this.turnoFacade.isLoadingGps$;
   readonly errorGps$ = this.turnoFacade.errorGps$;
@@ -20,78 +20,121 @@ export class TurnosPage implements OnInit {
   readonly esArticulado$ = this.turnoFacade.esArticulado$;
   readonly slotsDestinos$ = this.turnoFacade.slotsDestinos$;
   readonly regionalesCalculadas$ = this.turnoFacade.regionalesCalculadas$;
+  readonly regionalesOrigenFiltradas$ = this.turnoFacade.regionalesOrigenFiltradas$;
   readonly filtroBusqueda$ = this.turnoFacade.filtroBusqueda$;
+  readonly filtroOrigen$ = this.turnoFacade.filtroOrigen$;
   readonly canSubmit$ = this.turnoFacade.canSubmit$;
   readonly puedeGuardarDestinos$ = this.turnoFacade.puedeGuardarDestinos$;
   readonly isSubmitting$ = this.turnoFacade.isSubmitting$;
-  readonly modalSelectorDestinosOpen$ = this.turnoFacade.modalSelectorDestinosOpen$;
+  readonly modalSelectorDestinosOpen$ = this.turnoFacade.modalSelectorDestinosTurnosOpen$;
+  readonly modalSelectorOrigenOpen$ = this.turnoFacade.modalSelectorOrigenOpen$;
 
   constructor(
-    private router: Router,
-    private userService: UserService,
-    public turnoFacade: TurnoFacade
+    private readonly router: Router,
+    private readonly userService: UserService,
+    public readonly turnoFacade: TurnoFacade,
+    @Optional() private readonly sessionStore?: SessionStore
   ) {}
 
-  async ngOnInit() {
-    if (!this.userService.getToken()) {
-      this.router.navigate(['/login']);
+  async ngOnInit(): Promise<void> {
+    const tieneSesion = Boolean(this.sessionStore?.isSessionValid() || this.userService.getToken());
+    if (!tieneSesion) {
+      await this.router.navigate(['/login']);
       return;
     }
 
-    // Inicializar ubicación y estado en el Facade
-    await this.turnoFacade.iniciarEnturnamiento();
+    await this.turnoFacade.iniciarEnturnamiento(undefined, 'turnos');
   }
 
-  refrescarGps() {
-    this.turnoFacade.detectarUbicacionGps();
+  ngOnDestroy(): void {
+    this.turnoFacade.cerrarSelectorDestinos();
+    this.turnoFacade.cerrarSelectorOrigen();
   }
 
-  abrirSelectorDestinos() {
-    this.turnoFacade.abrirSelectorDestinos();
+  refrescarGps(): void {
+    void this.turnoFacade.detectarUbicacionGps();
   }
 
-  cerrarSelectorDestinos() {
+  abrirSelectorOrigen(): void {
+    this.turnoFacade.abrirSelectorOrigen();
+  }
+
+  cerrarSelectorOrigen(): void {
+    this.turnoFacade.cerrarSelectorOrigen();
+  }
+
+  seleccionarOrigen(nombre: string): void {
+    this.turnoFacade.seleccionarOrigen(nombre);
+  }
+
+  abrirSelectorDestinos(): void {
+    this.turnoFacade.abrirSelectorDestinos('turnos');
+  }
+
+  cerrarSelectorDestinos(): void {
     this.turnoFacade.cerrarSelectorDestinos();
   }
 
-  onToggleDestino(reg: RegionalListItem) {
+  onToggleDestino(reg: RegionalListItem): void {
     if (!reg.bloqueada) {
       this.turnoFacade.toggleDestino(reg.nombre);
     }
   }
 
-  removerDestinoPorIndice(index: number) {
+  removerDestinoPorIndice(index: number): void {
     this.turnoFacade.removerDestinoPorIndice(index);
   }
 
-  guardarDestinos() {
+  guardarDestinos(): void {
     this.turnoFacade.guardarDestinos();
   }
 
-  limpiarDestinos() {
+  limpiarDestinos(): void {
     this.turnoFacade.limpiarDestinos();
   }
 
-  setViajaVacio(val: 'SI' | 'NO') {
+  setViajaVacio(val: 'SI' | 'NO'): void {
     this.turnoFacade.setViajaVacio(val);
   }
 
-  setTipoRemolque(val: 'CONTENEDOR' | 'PLANCHA') {
+  setTipoRemolque(val: 'CONTENEDOR' | 'PLANCHA'): void {
     this.turnoFacade.setTipoRemolque(val);
   }
 
-  onFiltroInput(event: any) {
-    this.turnoFacade.setFiltro(event?.target?.value || '');
+  onFiltroInput(event: Event): void {
+    const target = event.target as HTMLInputElement | null;
+    this.turnoFacade.setFiltro(target?.value || '');
   }
 
-  limpiarFiltro() {
+  limpiarFiltro(): void {
     this.turnoFacade.setFiltro('');
   }
 
-  async confirmarTurno() {
+  onFiltroOrigenInput(event: Event): void {
+    const target = event.target as HTMLInputElement | null;
+    this.turnoFacade.setFiltroOrigen(target?.value || '');
+  }
+
+  limpiarFiltroOrigen(): void {
+    this.turnoFacade.setFiltroOrigen('');
+  }
+
+  trackByRegional(_index: number, item: RegionalItem | RegionalListItem): string {
+    return item.nombre;
+  }
+
+  trackBySlot(_index: number, item: DestinoSlot): number {
+    return item.index;
+  }
+
+  trackByIndex(index: number): number {
+    return index;
+  }
+
+  async confirmarTurno(): Promise<void> {
     const result = await this.turnoFacade.confirmarTurno();
     if (result.success) {
-      this.router.navigate(['/home']);
+      await this.router.navigate(['/home']);
     }
   }
 }

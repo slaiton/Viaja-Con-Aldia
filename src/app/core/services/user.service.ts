@@ -256,9 +256,9 @@ export class UserService {
     private storage: StorageService,
     private router: Router,
     private conductorApi: ConductorApi,
+    private auth: AuthService,
     private coreLogger?: CoreLoggerService,
     @Optional() private sessionStore?: SessionStore) { }
-    private auth: AuthService) { }
 
   login(user: User): Observable<any> {
     return this.http.post("https://api.aldialogistica.com/api/auth/login-external", user);
@@ -272,7 +272,6 @@ export class UserService {
   getCedula() {
     const raw: any = this.storage.get('conductor') || localStorage.getItem("conductor");
     return raw ? (typeof raw === 'string' ? raw.replace(/^["']|["']$/g, '').trim() : raw) : null;
-    return this.storage.get<string>("conductor");
   }
 
   getUser(): Observable<any> {
@@ -318,7 +317,6 @@ export class UserService {
 
     const params = new HttpParams({
       fromString: 'documento=' + (this.getCedula() || '')
-      fromString: 'documento=' + this.storage.get<string>("conductor")
     });
 
     const headers = new HttpHeaders({
@@ -367,7 +365,6 @@ export class UserService {
   getFechas(token: any): Promise<any> {
     const params = new HttpParams({
       fromString: 'cedula=' + (this.getCedula() || '') + '&placa=' + (this.getPlaca() || '')
-      fromString: 'cedula=' + this.storage.get<string>("conductor") + '&placa=' +this.storage.get('placa')
     });
 
     const headers = new HttpHeaders({
@@ -391,27 +388,6 @@ export class UserService {
 
   getTercero3sL(token: any): Promise<any> {
     return this.conductorApi.getEnvelope3SL(undefined, undefined, token);
-
-    const params = new HttpParams({
-      fromString: 'cedula=' + this.storage.get<string>("conductor") + '&placa=' +this.storage.get('placa')
-    });
-
-    const headers = new HttpHeaders({
-      'Content-Type': 'application/json; charset=utf-8',
-      'Accept': 'application/json',
-      'Authorization': 'Bearer ' + token
-    });
-    const requestOptions = { headers: headers, params: params };
-
-    return this.http.get("https://api.3slogistica.com/api/ingresos", requestOptions)
-      .pipe(
-        timeout(5000),
-        retry(2),
-        catchError((err: any) => {
-          return throwError(() => err);
-        })
-      )
-      .toPromise()
   }
 
   get3SLbyplaca(placa: any, token: any): Observable<any> {
@@ -644,14 +620,7 @@ export class UserService {
   }
 
   logout() {
-    this.sessionStore?.clearSession();
-    localStorage.removeItem("token");
-    localStorage.removeItem("placa");
-    localStorage.removeItem("conductor");
-    this.router.navigate(['/login'], { replaceUrl: true });
-    this.menu.enable(false);
-    // Delega en AuthService: es la única implementación que invalida el
-    // token contra el backend antes de limpiar la sesión local.
+    // Delega en AuthService: invalida el token contra el backend antes de limpiar la sesión local.
     return this.auth.logout();
   }
 
@@ -738,6 +707,9 @@ export class UserService {
   }
 
   async getFechasDocs(token: any): Promise<any> {
+    if (this.sessionStore?.hasAldiaSession()) {
+      return { status: true, docs: [] };
+    }
     let docs = []
     let statusDoc = true;
     var text: any = []
@@ -797,6 +769,9 @@ export class UserService {
   }
 
   async validateCap(): Promise<any[]> {
+    if (this.sessionStore?.hasAldiaSession()) {
+      return [];
+    }
     const cedula = this.getCedula();
     try {
       const data = await this.getDataApi('lecturas=1&cedula=' + cedula, this.getToken(), 'api/capacitaciones');
