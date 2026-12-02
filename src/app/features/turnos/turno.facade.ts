@@ -1,16 +1,20 @@
-import { Injectable } from '@angular/core';
+import { Injectable, Optional } from '@angular/core';
 import { BehaviorSubject, Observable, combineLatest } from 'rxjs';
 import { map } from 'rxjs/operators';
 import { PlatformGeolocationService } from '@core/platform/geolocation-platform.service';
 import { TurnoApi } from '@domain/turno.api';
 import { TurnoMapper, REGIONALES_ALDIA } from '@domain/turno.mapper';
+import { VehiculoApi } from '@domain/vehiculo.api';
 import { StorageService } from '@core/services/storage.service';
 import { AlertService } from '@core/services/alert.service';
 import { LocalNotificationService } from '@core/services/local-notification.service';
 import { RegistroService } from '@core/services/registro.service';
+import { SessionStore } from '@core/session/session.store';
 import {
   DestinoSlot,
+  RegionalItem,
   RegionalListItem,
+  SelectorContext,
   TurnoSubmitResult,
   TurnoWizardState
 } from '@core/models/turno.model';
@@ -26,9 +30,13 @@ const INITIAL_STATE: TurnoWizardState = {
   tipoRemolque: '',
   esArticulado: false,
   filtroBusqueda: '',
+  filtroOrigen: '',
   isSubmitting: false,
   modalEnturnamientoOpen: false,
-  modalSelectorDestinosOpen: false
+  modalSelectorDestinosOpen: false,
+  modalSelectorOrigenOpen: false,
+  selectorContext: 'home',
+  regionalesCatalogo: REGIONALES_ALDIA
 };
 
 @Injectable({
@@ -47,8 +55,16 @@ export class TurnoFacade {
   readonly esArticulado$ = this.state$.pipe(map(s => s.esArticulado));
   readonly isSubmitting$ = this.state$.pipe(map(s => s.isSubmitting));
   readonly modalEnturnamientoOpen$ = this.state$.pipe(map(s => s.modalEnturnamientoOpen));
-  readonly modalSelectorDestinosOpen$ = this.state$.pipe(map(s => s.modalSelectorDestinosOpen));
+  readonly modalSelectorDestinosOpen$ = this.state$.pipe(
+    map(s => s.modalSelectorDestinosOpen && s.selectorContext === 'home')
+  );
+  readonly modalSelectorDestinosTurnosOpen$ = this.state$.pipe(
+    map(s => s.modalSelectorDestinosOpen && s.selectorContext === 'turnos')
+  );
+  readonly modalSelectorOrigenOpen$ = this.state$.pipe(map(s => s.modalSelectorOrigenOpen));
   readonly filtroBusqueda$ = this.state$.pipe(map(s => s.filtroBusqueda));
+  readonly filtroOrigen$ = this.state$.pipe(map(s => s.filtroOrigen));
+  readonly regionalesCatalogo$ = this.state$.pipe(map(s => s.regionalesCatalogo));
 
   readonly slotsDestinos$: Observable<DestinoSlot[]> = this.destinos$.pipe(
     map(destinos => TurnoMapper.calcularSlotsDestinos(destinos))
@@ -56,9 +72,19 @@ export class TurnoFacade {
 
   readonly regionalesCalculadas$: Observable<RegionalListItem[]> = combineLatest([
     this.destinos$,
-    this.filtroBusqueda$
+    this.filtroBusqueda$,
+    this.regionalesCatalogo$
   ]).pipe(
-    map(([destinos, query]) => TurnoMapper.filtrarRegionalesCalculadas(destinos, query))
+    map(([destinos, query, catalogo]) =>
+      TurnoMapper.filtrarRegionalesCalculadas(destinos, query, catalogo)
+    )
+  );
+
+  readonly regionalesOrigenFiltradas$: Observable<RegionalItem[]> = combineLatest([
+    this.regionalesCatalogo$,
+    this.filtroOrigen$
+  ]).pipe(
+    map(([catalogo, query]) => TurnoMapper.filtrarRegionalesOrigen(query, catalogo))
   );
 
   readonly canSubmit$: Observable<boolean> = this.state$.pipe(
@@ -80,7 +106,9 @@ export class TurnoFacade {
     private readonly alert: AlertService,
     private readonly localNoti: LocalNotificationService,
     private readonly reg: RegistroService,
-    private readonly geoPlatform: PlatformGeolocationService
+    private readonly geoPlatform: PlatformGeolocationService,
+    @Optional() private readonly sessionStore?: SessionStore,
+    @Optional() private readonly vehiculoApi?: VehiculoApi
   ) {}
 
   private get snapshot(): TurnoWizardState {
@@ -92,46 +120,104 @@ export class TurnoFacade {
   }
 
   private getPlaca(): string {
-    const p = this.storage.get<string>('placa') || '';
+    const p = this.sessionStore?.snapshot.placa || this.storage.get<string>('placa') || '';
     return String(p).replace(/^["']|["']$/g, '').trim().toUpperCase();
   }
 
-  async iniciarEnturnamiento(origenPrevio?: string): Promise<void> {
-    this.updateState({ modalEnturnamientoOpen: true, errorGps: null });
+  async iniciarEnturnamiento(origenPrevio?: string, context: SelectorContext = 'home'): Promise<void> {
+    this.updateState({
+      modalEnturnamientoOpen: context === 'home',
+      modalSelectorDestinosOpen: false,
+      modalSelectorOrigenOpen: false,
+      selectorContext: context,
+      errorGps: null
+    });
 
     if (origenPrevio && !this.snapshot.origen) {
       this.updateState({ origen: origenPrevio });
     }
 
-    try {
-      const placa = this.getPlaca();
-      if (placa) {
-        const vData = await this.reg.getDataVehiculo(placa);
-        const tipo = vData?.data?.[0]?.tipoxxVehiculo || '';
-        this.updateState({ esArticulado: tipo.toUpperCase() === 'ARTICULADO' });
-      }
-    } catch {
-      // Continuar con tipología por defecto
+    const placa = this.getPlaca();
+    if (placa) {
+      void this.cargarTipologiaVehiculo(placa);
     }
+
+    void this.cargarCatalogoRegionales();
 
     if (!this.snapshot.origen) {
       await this.detectarUbicacionGps();
     }
   }
 
+  private async cargarTipologiaVehiculo(placa: string): Promise<void> {
+    try {
+      const cachedOrRemote = this.vehiculoApi
+        ? await this.vehiculoApi.getDataVehiculoPorPlaca(placa)
+        : (await this.reg.getDataVehiculo(placa))?.data?.[0];
+      const tipo = String(cachedOrRemote?.tipoxxVehiculo || '').toUpperCase();
+      if (tipo) {
+        this.updateState({ esArticulado: tipo === 'ARTICULADO' });
+      }
+    } catch {
+      // Continuar con tipología por defecto
+    }
+  }
+
+  private async cargarCatalogoRegionales(): Promise<void> {
+    try {
+      const resp = await this.turnoApi.getZonas(this.snapshot.origen || '');
+      if (resp?.data?.length) {
+        this.updateState({ regionalesCatalogo: resp.data });
+      }
+    } catch {
+      this.updateState({ regionalesCatalogo: REGIONALES_ALDIA });
+    }
+  }
+
   cerrarEnturnamiento(): void {
     this.updateState({
       modalEnturnamientoOpen: false,
-      modalSelectorDestinosOpen: false
+      modalSelectorDestinosOpen: false,
+      modalSelectorOrigenOpen: false
     });
   }
 
-  abrirSelectorDestinos(): void {
-    this.updateState({ modalSelectorDestinosOpen: true, filtroBusqueda: '' });
+  abrirSelectorDestinos(context: SelectorContext = 'home'): void {
+    this.updateState({
+      selectorContext: context,
+      modalSelectorDestinosOpen: true,
+      modalSelectorOrigenOpen: false,
+      filtroBusqueda: ''
+    });
   }
 
   cerrarSelectorDestinos(): void {
     this.updateState({ modalSelectorDestinosOpen: false });
+  }
+
+  abrirSelectorOrigen(): void {
+    this.updateState({
+      modalSelectorOrigenOpen: true,
+      modalSelectorDestinosOpen: false,
+      filtroOrigen: ''
+    });
+  }
+
+  cerrarSelectorOrigen(): void {
+    this.updateState({ modalSelectorOrigenOpen: false });
+  }
+
+  seleccionarOrigen(nombre: string): void {
+    const limpio = (nombre || '').trim();
+    if (!limpio) {
+      return;
+    }
+    this.updateState({
+      origen: limpio,
+      isLoadingGps: false,
+      errorGps: null,
+      modalSelectorOrigenOpen: false
+    });
   }
 
   toggleDestino(nombre: string): void {
@@ -179,13 +265,17 @@ export class TurnoFacade {
     this.updateState({ filtroBusqueda: query });
   }
 
+  setFiltroOrigen(query: string): void {
+    this.updateState({ filtroOrigen: query });
+  }
+
   async detectarUbicacionGps(): Promise<string | null> {
     this.updateState({ isLoadingGps: true, errorGps: null });
 
     try {
       const position = await this.geoPlatform.getCurrentPosition({
         enableHighAccuracy: true,
-        timeout: 10000
+        timeout: 8000
       });
 
       const zonaGpsResp = await this.turnoApi.getZonaGps(
@@ -202,10 +292,16 @@ export class TurnoFacade {
         return regional;
       }
 
-      throw new Error('No se pudo identificar una regional cercana');
-    } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'GPS no disponible o desactivado';
-      this.updateState({ isLoadingGps: false, errorGps: msg });
+      this.updateState({
+        isLoadingGps: false,
+        errorGps: 'No se pudo identificar tu regional por GPS. Elígela manualmente.'
+      });
+      return null;
+    } catch {
+      this.updateState({
+        isLoadingGps: false,
+        errorGps: 'GPS no disponible. Selecciona tu regional de origen.'
+      });
       return null;
     }
   }
@@ -215,7 +311,7 @@ export class TurnoFacade {
     const placa = this.getPlaca();
 
     if (!placa) return { success: false, message: 'No hay placa vinculada al conductor' };
-    if (!state.origen) return { success: false, message: 'Debes validar tu regional de origen GPS' };
+    if (!state.origen) return { success: false, message: 'Debes seleccionar o validar tu regional de origen' };
     if (state.destinos.length !== 3) return { success: false, message: 'Debes seleccionar exactamente tus 3 destinos de preferencia' };
     if (state.esArticulado && !state.tipoRemolque) return { success: false, message: 'Selecciona el tipo de remolque (Contenedor o Plancha)' };
 
@@ -227,19 +323,42 @@ export class TurnoFacade {
       this.updateState({
         isSubmitting: false,
         modalEnturnamientoOpen: false,
-        modalSelectorDestinosOpen: false
+        modalSelectorDestinosOpen: false,
+        modalSelectorOrigenOpen: false
       });
 
       const mensajeExito = resp?.data || '¡Enturnamiento generado exitosamente!';
-      this.alert.presentAlert('Turno Confirmado', '', mensajeExito, 'Aceptar');
-      this.localNoti.executeNotification(1, 'ENTURNAMIENTO ALDIA', 'Turno generado con éxito', mensajeExito, '');
+      const tituloAlerta = resp?.offline ? 'Turno Guardado Offline' : 'Turno Confirmado';
+      this.alert.presentAlert(tituloAlerta, '', mensajeExito, 'Aceptar');
+      if (!resp?.offline) {
+        this.localNoti.executeNotification(1, 'ENTURNAMIENTO ALDIA', 'Turno generado con éxito', mensajeExito, '');
+      }
       return { success: true, message: mensajeExito, data: resp };
-    } catch (err: any) {
+    } catch (err: unknown) {
       this.updateState({ isSubmitting: false });
-      const errorMsg = err?.error?.data || err?.message || 'Error al procesar el enturnamiento';
+      const errorMsg = this.extraerMensajeError(err);
       this.alert.presentAlert('Novedad en Enturnamiento', 'No fue posible registrar el turno', errorMsg, 'Entendido');
       return { success: false, message: errorMsg, data: err };
     }
+  }
+
+  private extraerMensajeError(err: unknown): string {
+    if (err && typeof err === 'object') {
+      const httpErr = err as { error?: { data?: string; errors?: Record<string, string[]> }; message?: string };
+      if (httpErr.error?.data) {
+        return httpErr.error.data;
+      }
+      if (httpErr.error?.errors) {
+        const primerCampo = Object.values(httpErr.error.errors)[0];
+        if (Array.isArray(primerCampo) && primerCampo.length > 0) {
+          return primerCampo[0];
+        }
+      }
+      if (httpErr.message) {
+        return httpErr.message;
+      }
+    }
+    return 'Error al procesar el enturnamiento';
   }
 
   resetWizard(): void {

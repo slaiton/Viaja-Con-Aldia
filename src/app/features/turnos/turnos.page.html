@@ -1,51 +1,34 @@
 <ion-header class="ion-no-border">
   <ion-toolbar class="header-enturnamiento">
-    <ion-buttons slot="start">
-      <ion-back-button defaultHref="/home" text=""></ion-back-button>
-    </ion-buttons>
+    <ion-buttons slot="start"><ion-back-button defaultHref="/home" text=""></ion-back-button></ion-buttons>
     <ion-title class="title-enturnamiento">Hoja de Enturnamiento</ion-title>
   </ion-toolbar>
 </ion-header>
 
 <ion-content class="ion-padding content-enturnamiento">
   <div class="enturnamiento-form-wrap">
-
-    <!-- 1. CAJA ORIGEN GPS (Celeste #E5F4FC) -->
+    <!-- 1. CAJA ORIGEN (GPS + SELECCIÓN MANUAL) -->
     <div class="box-origen-gps">
       <div class="origen-left">
-        <div class="icon-gps-wrap">
-          <ion-icon name="navigate-circle" class="icon-gps"></ion-icon>
-        </div>
+        <div class="icon-gps-wrap"><ion-icon name="navigate-circle" class="icon-gps"></ion-icon></div>
         <div class="origen-texts">
-          <span class="origen-label">ORIGEN DETECTADO (GPS)</span>
+          <span class="origen-label">REGIONAL DE ORIGEN</span>
           <div class="origen-value" *ngIf="!(isLoadingGps$ | async)">
             <strong *ngIf="origenGps$ | async as orig">{{ orig }}</strong>
-            <span class="text-error" *ngIf="!(origenGps$ | async) && (errorGps$ | async) as err">
-              {{ err }}
-            </span>
-            <span class="text-muted" *ngIf="!(origenGps$ | async) && !(errorGps$ | async)">
-              Sin ubicación GPS
-            </span>
+            <span class="text-error" *ngIf="!(origenGps$ | async) && (errorGps$ | async) as err">{{ err }}</span>
+            <span class="text-muted" *ngIf="!(origenGps$ | async) && !(errorGps$ | async)">Selecciona tu regional o usa GPS</span>
           </div>
-          <div class="origen-loading" *ngIf="isLoadingGps$ | async">
-            <ion-spinner name="crescent" class="gps-spinner"></ion-spinner>
-            <span>Identificando regional...</span>
-          </div>
+          <div class="origen-loading" *ngIf="isLoadingGps$ | async"><ion-spinner name="crescent" class="gps-spinner"></ion-spinner><span>Identificando regional...</span></div>
         </div>
       </div>
-      <button
-        type="button"
-        class="btn-refresh-gps"
-        (click)="refrescarGps()"
-        [disabled]="isLoadingGps$ | async"
-        title="Refrescar ubicación GPS"
-      >
-        <ion-icon name="refresh-outline"></ion-icon>
-      </button>
+      <div class="origen-actions">
+        <button type="button" class="btn-elegir-origen" (click)="abrirSelectorOrigen()">{{ (origenGps$ | async) ? 'Cambiar' : 'Elegir' }}</button>
+        <button type="button" class="btn-refresh-gps" (click)="refrescarGps()" [disabled]="isLoadingGps$ | async" aria-label="Refrescar ubicación GPS"><ion-icon name="refresh-outline"></ion-icon></button>
+      </div>
     </div>
 
-    <!-- 2. CARD SELECTOR DE 3 DESTINOS -->
-    <div class="card-destinos-selector" (click)="abrirSelectorDestinos()">
+    <!-- 2. SELECTOR DE 3 DESTINOS -->
+    <button type="button" class="card-destinos-selector" (click)="abrirSelectorDestinos()">
       <div class="destinos-header">
         <div class="destinos-title-wrap">
           <ion-icon name="map-outline" class="icon-map"></ion-icon>
@@ -55,10 +38,8 @@
           {{ (destinos$ | async)?.length || 0 }} / 3
         </span>
       </div>
-
-      <!-- Chips de destinos seleccionados -->
       <div class="destinos-chips-row" *ngIf="(destinos$ | async)?.length; else noDestinosTpl">
-        <div class="chip-destino-item" *ngFor="let dest of (destinos$ | async); let i = index">
+        <div class="chip-destino-item" *ngFor="let dest of (destinos$ | async); let i = index; trackBy: trackByIndex">
           <span class="chip-prio-badge">{{ i + 1 }}°</span>
           <span class="chip-dest-name">{{ dest }}</span>
         </div>
@@ -69,214 +50,145 @@
           <span>Toca aquí para seleccionar tus 3 destinos ordenados</span>
         </div>
       </ng-template>
-
       <div class="destinos-action-footer">
-        <span class="destinos-action-hint">
-          {{ (destinos$ | async)?.length === 3 ? 'Modificar preferencias' : 'Elegir regionales' }}
-        </span>
+        <span class="destinos-action-hint">{{ (destinos$ | async)?.length === 3 ? 'Modificar preferencias' : 'Elegir regionales' }}</span>
         <ion-icon name="chevron-forward-outline"></ion-icon>
       </div>
-    </div>
+    </button>
 
     <!-- 3. CONTROLES: VIAJA VACÍO -->
     <div class="control-section">
       <label class="control-label">¿El vehículo viaja vacío?</label>
       <div class="chips-toggle-row">
-        <button
-          type="button"
-          class="chip-toggle-btn"
-          [class.chip-active]="(viajaVacio$ | async) === 'SI'"
-          (click)="setViajaVacio('SI')"
-        >
+        <button type="button" class="chip-toggle-btn" [class.chip-active]="(viajaVacio$ | async) === 'SI'" (click)="setViajaVacio('SI')">
           <ion-icon name="checkmark-circle-outline"></ion-icon>
           <span>SÍ (Vacío)</span>
         </button>
-        <button
-          type="button"
-          class="chip-toggle-btn"
-          [class.chip-active]="(viajaVacio$ | async) === 'NO'"
-          (click)="setViajaVacio('NO')"
-        >
+        <button type="button" class="chip-toggle-btn" [class.chip-active]="(viajaVacio$ | async) === 'NO'" (click)="setViajaVacio('NO')">
           <ion-icon name="cube-outline"></ion-icon>
           <span>NO (Con carga)</span>
         </button>
       </div>
     </div>
 
-    <!-- 4. CONTROLES: TIPO DE REMOLQUE (Para Articulados) -->
+    <!-- 4. CONTROLES: TIPO DE REMOLQUE -->
     <div class="control-section" *ngIf="esArticulado$ | async">
       <label class="control-label">Tipo de Remolque (Tractocamión)</label>
       <div class="chips-toggle-row">
-        <button
-          type="button"
-          class="chip-toggle-btn"
-          [class.chip-active]="(tipoRemolque$ | async) === 'CONTENEDOR'"
-          (click)="setTipoRemolque('CONTENEDOR')"
-        >
+        <button type="button" class="chip-toggle-btn" [class.chip-active]="(tipoRemolque$ | async) === 'CONTENEDOR'" (click)="setTipoRemolque('CONTENEDOR')">
           <ion-icon name="file-tray-stacked-outline"></ion-icon>
           <span>CONTENEDOR</span>
         </button>
-        <button
-          type="button"
-          class="chip-toggle-btn"
-          [class.chip-active]="(tipoRemolque$ | async) === 'PLANCHA'"
-          (click)="setTipoRemolque('PLANCHA')"
-        >
+        <button type="button" class="chip-toggle-btn" [class.chip-active]="(tipoRemolque$ | async) === 'PLANCHA'" (click)="setTipoRemolque('PLANCHA')">
           <ion-icon name="browsers-outline"></ion-icon>
           <span>PLANCHA</span>
         </button>
       </div>
     </div>
 
-    <!-- 5. NOTA LEGAL -->
+    <!-- 5. NOTA LEGAL & BOTÓN CONFIRMAR -->
     <div class="banner-legal-aviso">
       <ion-icon name="alert-circle-outline" class="icon-legal"></ion-icon>
-      <span class="text-legal">
-        De detectar que la información brindada no es cierta, incurrirá en sanciones drásticas según la normativa de la compañía.
-      </span>
+      <span class="text-legal">De detectar que la información brindada no es cierta, incurrirá en sanciones drásticas según la normativa de la compañía.</span>
     </div>
-
-    <!-- 6. BOTÓN CONFIRMAR TURNO -->
     <div class="btn-confirmar-wrap">
-      <button
-        type="button"
-        class="btn-confirmar-turno"
-        [disabled]="!(canSubmit$ | async)"
-        (click)="confirmarTurno()"
-      >
+      <button type="button" class="btn-confirmar-turno" [disabled]="!(canSubmit$ | async)" (click)="confirmarTurno()">
         <ion-spinner *ngIf="isSubmitting$ | async" name="crescent" class="submit-spinner"></ion-spinner>
         <ion-icon *ngIf="!(isSubmitting$ | async)" name="shield-checkmark" class="btn-confirm-icon"></ion-icon>
         <span>{{ (isSubmitting$ | async) ? 'Enturnando vehículo...' : 'Confirmar turno' }}</span>
       </button>
     </div>
-
   </div>
 </ion-content>
 
-<!-- ============================================================== -->
-<!-- MODAL: SELECTOR DE 3 DESTINOS (Mockup v4 - Pantalla 6)        -->
-<!-- ============================================================== -->
-<ion-modal
-  [isOpen]="modalSelectorDestinosOpen$ | async"
-  (didDismiss)="cerrarSelectorDestinos()"
-  class="modal-selector-destinos"
->
+<!-- MODAL: SELECTOR DE 3 DESTINOS -->
+<ion-modal [isOpen]="modalSelectorDestinosOpen$ | async" (didDismiss)="cerrarSelectorDestinos()" class="modal-selector-destinos modal-turnos-selector">
   <ng-template>
     <ion-header class="ion-no-border">
       <ion-toolbar class="header-selector">
         <ion-buttons slot="start">
-          <ion-button (click)="cerrarSelectorDestinos()">
-            <ion-icon name="arrow-back-outline"></ion-icon>
-          </ion-button>
+          <ion-button (click)="cerrarSelectorDestinos()" aria-label="Cerrar selector"><ion-icon name="arrow-back-outline"></ion-icon></ion-button>
         </ion-buttons>
         <ion-title class="title-selector">Selecciona 3 Destinos</ion-title>
       </ion-toolbar>
-
-      <!-- 3 SLOTS SUPERIORES FIJOS -->
       <div class="slots-destinos-container">
         <div class="slots-grid">
-          <div
-            class="slot-item"
-            *ngFor="let slot of (slotsDestinos$ | async)"
-            [class.slot-filled]="slot.regional"
-          >
+          <div class="slot-item" *ngFor="let slot of (slotsDestinos$ | async); trackBy: trackBySlot" [class.slot-filled]="slot.regional">
             <div class="slot-header">
               <span class="slot-prio-badge">{{ slot.prioridad }}°</span>
               <span class="slot-label">{{ slot.label }}</span>
-              <button
-                type="button"
-                class="btn-remove-slot"
-                *ngIf="slot.regional"
-                (click)="removerDestinoPorIndice(slot.index); $event.stopPropagation();"
-                title="Eliminar destino"
-              >
-                <ion-icon name="close-circle"></ion-icon>
-              </button>
+              <button type="button" class="btn-remove-slot" *ngIf="slot.regional" (click)="removerDestinoPorIndice(slot.index)" aria-label="Eliminar destino"><ion-icon name="close-circle"></ion-icon></button>
             </div>
             <div class="slot-body">
               <span class="slot-dest-name" *ngIf="slot.regional">{{ slot.regional }}</span>
-              <span class="slot-placeholder" *ngIf="!slot.regional">
-                <ion-icon name="add-outline"></ion-icon> Elegir...
-              </span>
+              <span class="slot-placeholder" *ngIf="!slot.regional"><ion-icon name="add-outline"></ion-icon> Elegir...</span>
             </div>
           </div>
         </div>
       </div>
-
-      <!-- BUSCADOR RÁPIDO DE REGIONALES -->
       <div class="search-regionales-wrap">
         <div class="search-input-box">
           <ion-icon name="search-outline" class="icon-search"></ion-icon>
-          <input
-            type="text"
-            class="search-input"
-            placeholder="Buscar regional (ej: Cali, Bogotá)..."
-            [value]="filtroBusqueda$ | async"
-            (input)="onFiltroInput($event)"
-          />
-          <button
-            type="button"
-            class="btn-clear-search"
-            *ngIf="filtroBusqueda$ | async"
-            (click)="limpiarFiltro()"
-          >
-            <ion-icon name="close-circle"></ion-icon>
-          </button>
+          <input type="text" class="search-input" placeholder="Buscar regional (ej: Cali, Bogotá)..." [value]="filtroBusqueda$ | async" (input)="onFiltroInput($event)" />
+          <button type="button" class="btn-clear-search" *ngIf="filtroBusqueda$ | async" (click)="limpiarFiltro()" aria-label="Limpiar búsqueda"><ion-icon name="close-circle"></ion-icon></button>
         </div>
       </div>
     </ion-header>
-
     <ion-content class="content-regionales">
       <div class="lista-regionales-wrap">
-        <div
-          class="regional-row-item"
-          *ngFor="let reg of (regionalesCalculadas$ | async)"
-          [class.row-selected]="reg.seleccionada"
-          [class.row-disabled]="reg.bloqueada"
-          (click)="onToggleDestino(reg)"
-        >
+        <button type="button" class="regional-row-item" *ngFor="let reg of (regionalesCalculadas$ | async); trackBy: trackByRegional" [class.row-selected]="reg.seleccionada" [class.row-disabled]="reg.bloqueada" [disabled]="reg.bloqueada" (click)="onToggleDestino(reg)">
           <div class="regional-info">
-            <ion-icon
-              [name]="reg.seleccionada ? 'location' : 'location-outline'"
-              class="icon-regional"
-              [class.icon-active]="reg.seleccionada"
-            ></ion-icon>
+            <ion-icon [name]="reg.seleccionada ? 'location' : 'location-outline'" class="icon-regional" [class.icon-active]="reg.seleccionada"></ion-icon>
             <span class="regional-name">{{ reg.nombre }}</span>
           </div>
-
           <div class="regional-action">
-            <span class="prio-circle-badge" *ngIf="reg.seleccionada">
-              {{ reg.prioridad }}°
-            </span>
+            <span class="prio-circle-badge" *ngIf="reg.seleccionada">{{ reg.prioridad }}°</span>
             <span class="circle-empty" *ngIf="!reg.seleccionada && !reg.bloqueada"></span>
             <ion-icon name="lock-closed" class="icon-locked" *ngIf="reg.bloqueada"></ion-icon>
           </div>
-        </div>
-
-        <div
-          class="empty-search-state"
-          *ngIf="(regionalesCalculadas$ | async)?.length === 0"
-        >
+        </button>
+        <div class="empty-search-state" *ngIf="(regionalesCalculadas$ | async)?.length === 0">
           <ion-icon name="search-outline"></ion-icon>
           <p>No se encontraron regionales con esa búsqueda</p>
         </div>
       </div>
     </ion-content>
-
     <ion-footer class="footer-selector ion-no-border">
       <div class="footer-actions-row">
-        <button type="button" class="btn-selector-clean" (click)="limpiarDestinos()">
-          Limpiar
-        </button>
-        <button
-          type="button"
-          class="btn-selector-save"
-          [disabled]="!(puedeGuardarDestinos$ | async)"
-          (click)="guardarDestinos()"
-        >
-          Guardar 3 destinos
-        </button>
+        <button type="button" class="btn-selector-clean" (click)="limpiarDestinos()">Limpiar</button>
+        <button type="button" class="btn-selector-save" [disabled]="!(puedeGuardarDestinos$ | async)" (click)="guardarDestinos()">Guardar 3 destinos</button>
       </div>
     </ion-footer>
+  </ng-template>
+</ion-modal>
+
+<!-- MODAL: SELECTOR MANUAL DE REGIONAL DE ORIGEN -->
+<ion-modal [isOpen]="modalSelectorOrigenOpen$ | async" (didDismiss)="cerrarSelectorOrigen()" class="modal-selector-destinos modal-turnos-selector">
+  <ng-template>
+    <ion-header class="ion-no-border">
+      <ion-toolbar class="header-selector">
+        <ion-buttons slot="start">
+          <ion-button (click)="cerrarSelectorOrigen()" aria-label="Cerrar selector de origen"><ion-icon name="arrow-back-outline"></ion-icon></ion-button>
+        </ion-buttons>
+        <ion-title class="title-selector">Regional de Origen</ion-title>
+      </ion-toolbar>
+      <div class="search-regionales-wrap">
+        <div class="search-input-box">
+          <ion-icon name="search-outline" class="icon-search"></ion-icon>
+          <input type="text" class="search-input" placeholder="Buscar regional de origen..." [value]="filtroOrigen$ | async" (input)="onFiltroOrigenInput($event)" />
+          <button type="button" class="btn-clear-search" *ngIf="filtroOrigen$ | async" (click)="limpiarFiltroOrigen()" aria-label="Limpiar búsqueda"><ion-icon name="close-circle"></ion-icon></button>
+        </div>
+      </div>
+    </ion-header>
+    <ion-content class="content-regionales">
+      <div class="lista-regionales-wrap">
+        <button type="button" class="regional-row-item" *ngFor="let reg of (regionalesOrigenFiltradas$ | async); trackBy: trackByRegional" [class.row-selected]="(origenGps$ | async) === reg.nombre" (click)="seleccionarOrigen(reg.nombre)">
+          <div class="regional-info">
+            <ion-icon [name]="(origenGps$ | async) === reg.nombre ? 'navigate-circle' : 'location-outline'" class="icon-regional" [class.icon-active]="(origenGps$ | async) === reg.nombre"></ion-icon>
+            <span class="regional-name">{{ reg.nombre }}</span>
+          </div>
+        </button>
+      </div>
+    </ion-content>
   </ng-template>
 </ion-modal>

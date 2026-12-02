@@ -1,4 +1,4 @@
-import { Injectable } from '@angular/core';
+import { Injectable, Optional } from '@angular/core';
 import { Router } from '@angular/router';
 import { HttpClient, HttpHeaders, HttpParams } from "@angular/common/http";
 import { Observable, catchError, retry, Subject, throwError, timeout } from 'rxjs';
@@ -7,6 +7,7 @@ import { MenuController } from '@ionic/angular';
 import { StorageService } from './storage.service';
 import { ConductorApi } from '@domain/conductor.api';
 import { CoreLoggerService } from './core-logger.service';
+import { SessionStore } from '@core/session/session.store';
 import { AuthService } from './auth.service';
 import { environment } from '@env/environment';
 
@@ -256,7 +257,8 @@ export class UserService {
     private router: Router,
     private conductorApi: ConductorApi,
     private auth: AuthService,
-    private coreLogger?: CoreLoggerService) { }
+    private coreLogger?: CoreLoggerService,
+    @Optional() private sessionStore?: SessionStore) { }
 
   login(user: User): Observable<any> {
     return this.http.post("https://api.aldialogistica.com/api/auth/login-external", user);
@@ -705,6 +707,9 @@ export class UserService {
   }
 
   async getFechasDocs(token: any): Promise<any> {
+    if (this.sessionStore?.hasAldiaSession()) {
+      return { status: true, docs: [] };
+    }
     let docs = []
     let statusDoc = true;
     var text: any = []
@@ -764,6 +769,9 @@ export class UserService {
   }
 
   async validateCap(): Promise<any[]> {
+    if (this.sessionStore?.hasAldiaSession()) {
+      return [];
+    }
     const cedula = this.getCedula();
     try {
       const data = await this.getDataApi('lecturas=1&cedula=' + cedula, this.getToken(), 'api/capacitaciones');

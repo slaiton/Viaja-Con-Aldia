@@ -18,6 +18,7 @@ export class ConductorApi {
 
   // Caché en memoria y deduplicación de peticiones concurrentes
   private inFlightRequest$: Observable<Conductor> | null = null;
+  private inFlightAldiaPromise: Promise<Conductor> | null = null;
   private inFlightCredentialsKey: string | null = null;
   private cachedConductor: Conductor | null = null;
 
@@ -156,6 +157,27 @@ export class ConductorApi {
       return this.cachedConductor;
     }
 
+    if (!forceRefresh && this.inFlightAldiaPromise && this.inFlightCredentialsKey === cacheKey) {
+      return this.inFlightAldiaPromise;
+    }
+
+    this.inFlightCredentialsKey = cacheKey;
+    const promise = this.fetchPerfilConductorAldia(cedula, placa, cacheKey);
+    this.inFlightAldiaPromise = promise;
+    try {
+      return await promise;
+    } finally {
+      if (this.inFlightAldiaPromise === promise) {
+        this.inFlightAldiaPromise = null;
+      }
+    }
+  }
+
+  private async fetchPerfilConductorAldia(
+    cedula: string,
+    placa: string,
+    cacheKey: string
+  ): Promise<Conductor> {
     try {
       const resp = await firstValueFrom(
         this.authConductorApi.obtenerPerfil().pipe(
@@ -309,6 +331,7 @@ export class ConductorApi {
   clearMemoryCache(): void {
     this.cachedConductor = null;
     this.inFlightRequest$ = null;
+    this.inFlightAldiaPromise = null;
     this.inFlightCredentialsKey = null;
   }
 }

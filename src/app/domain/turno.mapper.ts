@@ -57,12 +57,25 @@ export class TurnoMapper {
     ];
   }
 
-  static filtrarRegionalesCalculadas(destinos: string[], query?: string): RegionalListItem[] {
-    const q = (query || '').trim().toUpperCase();
-    const cuposLlenos = destinos.length >= 3;
+  private static normalizarTextoBusqueda(texto: string): string {
+    return (texto || '')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .trim()
+      .toUpperCase();
+  }
 
-    return REGIONALES_ALDIA
-      .filter(r => !q || r.nombre.toUpperCase().includes(q))
+  static filtrarRegionalesCalculadas(
+    destinos: string[],
+    query?: string,
+    catalogo: RegionalItem[] = REGIONALES_ALDIA
+  ): RegionalListItem[] {
+    const q = this.normalizarTextoBusqueda(query || '');
+    const cuposLlenos = destinos.length >= 3;
+    const baseLista = catalogo.length > 0 ? catalogo : REGIONALES_ALDIA;
+
+    return baseLista
+      .filter(r => !q || this.normalizarTextoBusqueda(r.nombre).includes(q))
       .map(r => {
         const indexEnSeleccion = destinos.indexOf(r.nombre);
         const seleccionada = indexEnSeleccion !== -1;
@@ -78,11 +91,22 @@ export class TurnoMapper {
       });
   }
 
+  static filtrarRegionalesOrigen(
+    query?: string,
+    catalogo: RegionalItem[] = REGIONALES_ALDIA
+  ): RegionalItem[] {
+    const q = this.normalizarTextoBusqueda(query || '');
+    const baseLista = catalogo.length > 0 ? catalogo : REGIONALES_ALDIA;
+    return baseLista.filter(r => !q || this.normalizarTextoBusqueda(r.nombre).includes(q));
+  }
+
   static normalizarCiudadOrigen(origen: string): string {
-    return origen
+    return (origen || '')
       .normalize('NFD')
-      .replace(/[\u0300-\u036f|.,\/#!$%\^&\*;:{}=\-_`~()]/g, '')
-      .replace(/ +/g, '-')
+      .replace(/[\u0300-\u036f.,/#!$%^&*;:{}=\-_`~()]/g, '')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .replace(/^REGIONAL\s+/i, '')
       .toLowerCase();
   }
 

@@ -85,7 +85,7 @@ export class DocumentosFacade {
     // 1. Consultar estado oficial en 3SL y datos de fechas en paralelo
     const [validacionFechas, envelope, vehiculoData] = await Promise.all([
       this.vehiculoApi.validateFechasDocumentos(cedula, placa, token),
-      this.conductorApi.getEnvelope3SL(token).catch(() => null),
+      this.conductorApi.getEnvelope3SL(cedula, placa, token).catch(() => null),
       this.vehiculoApi.getDataVehiculoPorPlaca(placa).catch(() => null)
     ]);
 
