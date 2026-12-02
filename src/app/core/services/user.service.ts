@@ -1,4 +1,4 @@
-import { Injectable, Optional } from '@angular/core';
+import { Injectable } from '@angular/core';
 import { Router } from '@angular/router';
 import { HttpClient, HttpHeaders, HttpParams } from "@angular/common/http";
 import { Observable, catchError, retry, Subject, throwError, timeout } from 'rxjs';
@@ -7,7 +7,6 @@ import { MenuController } from '@ionic/angular';
 import { StorageService } from './storage.service';
 import { ConductorApi } from '@domain/conductor.api';
 import { CoreLoggerService } from './core-logger.service';
-import { SessionStore } from '@core/session/session.store';
 import { AuthService } from './auth.service';
 import { environment } from '@env/environment';
 
@@ -256,9 +255,8 @@ export class UserService {
     private storage: StorageService,
     private router: Router,
     private conductorApi: ConductorApi,
-    private coreLogger?: CoreLoggerService,
-    @Optional() private sessionStore?: SessionStore) { }
-    private auth: AuthService) { }
+    private auth: AuthService,
+    private coreLogger?: CoreLoggerService) { }
 
   login(user: User): Observable<any> {
     return this.http.post("https://api.aldialogistica.com/api/auth/login-external", user);
@@ -272,7 +270,6 @@ export class UserService {
   getCedula() {
     const raw: any = this.storage.get('conductor') || localStorage.getItem("conductor");
     return raw ? (typeof raw === 'string' ? raw.replace(/^["']|["']$/g, '').trim() : raw) : null;
-    return this.storage.get<string>("conductor");
   }
 
   getUser(): Observable<any> {
@@ -318,7 +315,6 @@ export class UserService {
 
     const params = new HttpParams({
       fromString: 'documento=' + (this.getCedula() || '')
-      fromString: 'documento=' + this.storage.get<string>("conductor")
     });
 
     const headers = new HttpHeaders({
@@ -367,7 +363,6 @@ export class UserService {
   getFechas(token: any): Promise<any> {
     const params = new HttpParams({
       fromString: 'cedula=' + (this.getCedula() || '') + '&placa=' + (this.getPlaca() || '')
-      fromString: 'cedula=' + this.storage.get<string>("conductor") + '&placa=' +this.storage.get('placa')
     });
 
     const headers = new HttpHeaders({
@@ -391,27 +386,6 @@ export class UserService {
 
   getTercero3sL(token: any): Promise<any> {
     return this.conductorApi.getEnvelope3SL(undefined, undefined, token);
-
-    const params = new HttpParams({
-      fromString: 'cedula=' + this.storage.get<string>("conductor") + '&placa=' +this.storage.get('placa')
-    });
-
-    const headers = new HttpHeaders({
-      'Content-Type': 'application/json; charset=utf-8',
-      'Accept': 'application/json',
-      'Authorization': 'Bearer ' + token
-    });
-    const requestOptions = { headers: headers, params: params };
-
-    return this.http.get("https://api.3slogistica.com/api/ingresos", requestOptions)
-      .pipe(
-        timeout(5000),
-        retry(2),
-        catchError((err: any) => {
-          return throwError(() => err);
-        })
-      )
-      .toPromise()
   }
 
   get3SLbyplaca(placa: any, token: any): Observable<any> {
@@ -644,14 +618,7 @@ export class UserService {
   }
 
   logout() {
-    this.sessionStore?.clearSession();
-    localStorage.removeItem("token");
-    localStorage.removeItem("placa");
-    localStorage.removeItem("conductor");
-    this.router.navigate(['/login'], { replaceUrl: true });
-    this.menu.enable(false);
-    // Delega en AuthService: es la única implementación que invalida el
-    // token contra el backend antes de limpiar la sesión local.
+    // Delega en AuthService: invalida el token contra el backend antes de limpiar la sesión local.
     return this.auth.logout();
   }
 

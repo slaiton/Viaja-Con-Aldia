@@ -15,6 +15,23 @@ Plantilla:
 
 ---
 
+## 2026-12-01 · Reparación de conflictos de merge tras pull (PR #2 / bf62c0e)
+- **Pedido:** Validar errores reportados tras `git pull` en `registro.page.ts` y corregir los conflictos de merge que rompieron compilación y guard.
+- **Cambios:**
+  - `package.json`: Eliminada la clave duplicada `"@ionic/angular-toolkit": "^10.0.0"` (conservando `"^11.0.1"`) y corregida la sintaxis JSON inválida en `"engines"` (eliminando el `"node"` duplicado sin coma y dejando `"node": ">=18.19.0", "npm": "*"`).
+  - `src/app/guard/login.guard.ts`: Retirado el bloque duplicado legacy de `StorageService` (segundo `constructor` y segundo `canActivate`), conservando la implementación vigente basada en `SessionStore` (aislamiento de sesiones `REGISTRO` y `ACTIVA`).
+  - `src/app/core/services/user.service.ts`: Reparado el `constructor` partido por el merge (integrando `private auth: AuthService`), eliminados los duplicados inalcanzables/repetidos en `getCedula()`, `getConductor()`, `getFechas()` y `getTercero3sL()`, limpiados imports sin uso (`Optional`, `SessionStore`) y delegada limpiamente la salida en `logout()` a `this.auth.logout()` para no limpiar `SessionStore` antes de invalidar el token en backend.
+- **Verificación:**
+  - `.\node_modules\.bin\tsc.cmd -p tsconfig.json --noEmit`: 0 errores de sintaxis; 0 errores en `registro.page.ts`, `login.guard.ts` y `user.service.ts` salvo `TS2339` por ausencia de `aldia.authUser` / `aldia.authPassword` en los `environment*.ts` locales (archivos ignorados por git) y `TS2353` preexistente en `capacitor.config.ts:7` (`bundledWebRuntime`).
+  - `npm run build` (`npx ng build`): bloqueado únicamente por `TS2339` (`authUser` y `authPassword` faltantes en `src/environments/environment*.ts` locales).
+  - `npx ng test --watch=false --browsers=ChromeHeadlessCI` (6 specs): mismo bloqueo de compilación por `TS2339` en `environment.ts` local.
+  - `npx ng lint`: falla con `Invalid Options` (`rulePaths`, `resolvePluginsRelativeTo`, etc.) por versión `eslint@10.14.0` frente a `@angular-eslint/builder@18.0.0`.
+- **Pendiente:**
+  - Actualizar localmente `src/environments/environment.ts` y `src/environments/environment.prod.ts` agregando `authUser` y `authPassword` dentro de `aldia` según `src/environments/environment.example.ts`, y re-ejecutar `npm run build` y pruebas unitarias.
+  - Revisar antes de commitear si se conserva o descarta el cambio local en `src/app/features/registro/registro.page.ts` (`[BYPASS TEMPORAL DE PRUEBAS - SMS 2FA]`) y si se versiona el informe en `docs/artefactos/`.
+  - Evaluar en PR aparte alinear la versión de `eslint` con `@angular-eslint/builder@18.0.0` (actualmente `eslint@^10.14.0`) y retirar `bundledWebRuntime` de `capacitor.config.ts` si no se requiere en Capacitor 7.
+- **Commit sugerido:** `fix(merge): reparar conflictos de merge en package.json, login.guard y user.service`
+
 ## 2026-11-30 · Datos ficticios explícitos en session.store.spec.ts (DevSentinel)
 - **Pedido:** Reemplazar nombres, cédulas y placas con apariencia real por constantes sintéticas/ficticias explícitas en `src/app/core/session/session.store.spec.ts` para cerrar el hallazgo MEDIUM de DevSentinel.
 - **Cambios:**
