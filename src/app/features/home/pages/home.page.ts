@@ -5,7 +5,7 @@ import { ActionSheetController } from '@ionic/angular';
 import { CameraSource } from '@core/platform/camera-platform.service';
 import { ViajeFacade } from '../viaje.facade';
 import { TurnoFacade } from '../../turnos/turno.facade';
-import { RegionalListItem } from '@core/models/turno.model';
+import { RegionalItem, RegionalListItem } from '@core/models/turno.model';
 import { RemesaPOD } from '@core/models/viaje.model';
 import { FormBuilder, FormGroup, Validators } from '@angular/forms';
 import { AlertController, IonModal, LoadingController, ModalController, Platform } from '@ionic/angular';
@@ -147,6 +147,7 @@ export class HomePage implements OnInit {
   // Observables TurnoFacade (Mockup v4 - Pantalla 5 y 6)
   public readonly modalEnturnamientoOpen$ = this.turnoFacade.modalEnturnamientoOpen$;
   public readonly modalSelectorDestinosOpen$ = this.turnoFacade.modalSelectorDestinosOpen$;
+  public readonly modalSelectorOrigenOpen$ = this.turnoFacade.modalSelectorOrigenOpen$;
   public readonly origenGps$ = this.turnoFacade.origenGps$;
   public readonly isLoadingGps$ = this.turnoFacade.isLoadingGps$;
   public readonly errorGps$ = this.turnoFacade.errorGps$;
@@ -157,6 +158,8 @@ export class HomePage implements OnInit {
   public readonly slotsDestinos$ = this.turnoFacade.slotsDestinos$;
   public readonly regionalesCalculadas$ = this.turnoFacade.regionalesCalculadas$;
   public readonly filtroBusqueda$ = this.turnoFacade.filtroBusqueda$;
+  public readonly regionalesOrigenFiltradas$ = this.turnoFacade.regionalesOrigenFiltradas$;
+  public readonly filtroOrigen$ = this.turnoFacade.filtroOrigen$;
   public readonly canSubmit$ = this.turnoFacade.canSubmit$;
   public readonly puedeGuardarDestinos$ = this.turnoFacade.puedeGuardarDestinos$;
   public readonly isSubmitting$ = this.turnoFacade.isSubmitting$;
@@ -793,6 +796,35 @@ export class HomePage implements OnInit {
 
   refrescarGps() {
     this.turnoFacade.detectarUbicacionGps();
+  }
+
+  abrirSelectorOrigen() {
+    this.turnoFacade.abrirSelectorOrigen();
+  }
+
+  cerrarSelectorOrigen() {
+    this.turnoFacade.cerrarSelectorOrigen();
+  }
+
+  seleccionarOrigen(nombre: string) {
+    this.turnoFacade.seleccionarOrigen(nombre);
+  }
+
+  setFiltroOrigen(query: string) {
+    this.turnoFacade.setFiltroOrigen(query);
+  }
+
+  onFiltroOrigenInput(event: Event) {
+    const target = event.target as HTMLInputElement | null;
+    this.setFiltroOrigen(target?.value || '');
+  }
+
+  limpiarFiltroOrigen() {
+    this.setFiltroOrigen('');
+  }
+
+  trackByRegional(_index: number, item: RegionalItem | RegionalListItem): string {
+    return item.nombre;
   }
 
   abrirSelectorDestinos() {

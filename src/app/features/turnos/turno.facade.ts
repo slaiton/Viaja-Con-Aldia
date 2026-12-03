@@ -145,7 +145,7 @@ export class TurnoFacade {
     void this.cargarCatalogoRegionales();
 
     if (!this.snapshot.origen) {
-      await this.detectarUbicacionGps();
+      void this.detectarUbicacionGps();
     }
   }
 
@@ -270,6 +270,22 @@ export class TurnoFacade {
   }
 
   async detectarUbicacionGps(): Promise<string | null> {
+    const token3sl = String(this.storage.get<string>('token_3sl') || '')
+      .replace(/^["']|["']$/g, '')
+      .trim();
+    const tokenLegado = String(this.storage.get<string>('token') || '')
+      .replace(/^["']|["']$/g, '')
+      .trim();
+    const tieneSesionAldia = this.sessionStore?.hasAldiaSession() || false;
+
+    if (!token3sl && (tieneSesionAldia || !tokenLegado)) {
+      this.updateState({
+        isLoadingGps: false,
+        errorGps: 'GPS no disponible. Selecciona tu regional de origen.'
+      });
+      return null;
+    }
+
     this.updateState({ isLoadingGps: true, errorGps: null });
 
     try {
@@ -320,6 +336,15 @@ export class TurnoFacade {
 
     try {
       const resp = await this.turnoApi.crearTurno(payload);
+
+      const codigoRespuesta = String(resp?.code ?? '');
+      if (codigoRespuesta !== '200' && codigoRespuesta !== 'QUEUED') {
+        const mensaje = String(resp?.data || resp?.message || 'El servidor no confirmó el enturnamiento.');
+        this.updateState({ isSubmitting: false });
+        this.alert.presentAlert('Enturnamiento no confirmado', '', mensaje, 'Entendido');
+        return { success: false, message: mensaje, data: resp };
+      }
+
       this.updateState({
         isSubmitting: false,
         modalEnturnamientoOpen: false,

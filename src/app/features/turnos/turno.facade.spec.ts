@@ -68,16 +68,19 @@ describe('TurnoFacade', () => {
     facade.resetWizard();
   });
 
-  it('debe cargar las 24 regionales aunque falle el GPS y sin abrir el modal de HomePage en /turnos', async () => {
+  it('debe cargar las regionales y permitir el fallback inmediato sin token 3SL', async () => {
     await facade.iniciarEnturnamiento(undefined, 'turnos');
 
     const modalHome = await firstValueFrom(facade.modalEnturnamientoOpen$);
     const regionales = await firstValueFrom(facade.regionalesCalculadas$);
     const errorGps = await firstValueFrom(facade.errorGps$);
+    const isLoadingGps = await firstValueFrom(facade.isLoadingGps$);
 
     expect(modalHome).toBeFalse();
     expect(regionales.length).toBe(REGIONALES_ALDIA.length);
     expect(errorGps).toContain('Selecciona tu regional');
+    expect(isLoadingGps).toBeFalse();
+    expect(geoSpy.getCurrentPosition).not.toHaveBeenCalled();
   });
 
   it('debe aislar el selector de destinos de /turnos respecto al de /home', async () => {
@@ -159,5 +162,32 @@ describe('TurnoFacade', () => {
       'Sin conexión. Tu turno quedó guardado.',
       'Aceptar'
     );
+  });
+
+  it('no debe cerrar el modal ni reportar éxito cuando el backend responde code 204 en HTTP 200', async () => {
+    turnoApiSpy.crearTurno.and.resolveTo({
+      code: 204,
+      data: 'Token Inválido'
+    });
+
+    await facade.iniciarEnturnamiento(undefined, 'home');
+    facade.seleccionarOrigen('REGIONAL BOGOTA');
+    facade.toggleDestino('REGIONAL CALI');
+    facade.toggleDestino('REGIONAL MEDELLIN');
+    facade.toggleDestino('REGIONAL BARRANQUILLA');
+
+    const resultado = await facade.confirmarTurno();
+
+    expect(resultado.success).toBeFalse();
+    expect(resultado.message).toBe('Token Inválido');
+    expect(await firstValueFrom(facade.modalEnturnamientoOpen$)).toBeTrue();
+    expect(await firstValueFrom(facade.isSubmitting$)).toBeFalse();
+    expect(alertSpy.presentAlert).toHaveBeenCalledWith(
+      'Enturnamiento no confirmado',
+      '',
+      'Token Inválido',
+      'Entendido'
+    );
+    expect(localNotiSpy.executeNotification).not.toHaveBeenCalled();
   });
 });

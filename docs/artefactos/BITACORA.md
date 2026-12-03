@@ -15,6 +15,24 @@ Plantilla:
 
 ---
 
+## 2026-12-03 · Selector y confirmación de enturnamiento
+- **Pedido:** Comparar el flujo actual con la versión anterior y revisar por qué la selección y el envío del enturnamiento no completan.
+- **Cambios:**
+  - `src/app/features/turnos/turno.facade.ts`: `iniciarEnturnamiento()` lanza la detección GPS sin esperarla; `detectarUbicacionGps()` omite GPS cuando no hay un token 3SL utilizable y deja `isLoadingGps` en `false` en esa condición.
+  - `src/app/features/home/pages/home.page.ts` y `home.page.html`: expuestos los estados y acciones del selector de origen; agregado botón «Elegir/Cambiar» y modal reutilizando los métodos y catálogo de `TurnoFacade`.
+  - `src/app/features/home/pages/home.page.html`: añadidos accesos seguros `?.` en las dos expresiones de fecha/hora del resumen; el error de renderizado de Inicio impedía llegar al modal de enturnamiento. No se modificó la lógica de carga del preoperacional.
+  - `src/app/features/home/pages/home.page.html`: las opciones de destino pasaron de `div` clicables a botones con `trackBy`, estado `disabled` y el estilo táctil del selector `/turnos`, manteniendo la selección en `TurnoFacade`.
+  - `src/app/features/turnos/turno.facade.spec.ts`: añadidas aserciones para el fallback inmediato sin token 3SL.
+  - Comparación de la versión anterior: el formulario de Inicio usaba tres `ion-select` con valores `REGIONAL ...`; el flujo actual mantiene esos mismos valores para destinos y los envía en `ciudad_destino1/2/3`.
+  - Revisión del contrato: `POST /api/enturnamiento` está declarado en `routes/api.php` y llega a `EnturnamientoController::store`; éste valida los destinos por nombre y busca el origen exacto en `ciudad.cddnombre`.
+  - `src/app/features/turnos/turno.facade.ts`: ahora solo reporta éxito y cierra el modal con `code: 200` o `code: QUEUED`. El backend puede responder HTTP 200 con `code: 204` y `"Token Inválido"`; ese caso antes se mostraba erróneamente como turno confirmado. Ahora conserva el formulario abierto, no envía notificación de éxito y presenta el mensaje recibido.
+  - `src/app/features/turnos/turno.facade.spec.ts`: añadida prueba para la respuesta lógica `code: 204`.
+- **Verificación:** Se intentaron `npx ng build`, `npm run lint` y `npx ng test --watch=false --browsers=ChromeHeadlessCI --include=src/app/features/turnos/turno.facade.spec.ts`; el hook `preToolUse` del repositorio denegó los tres comandos (`hook errored`) antes de ejecutarlos. No hay resultado de compilación, lint, pruebas ni validación visual/API en vivo.
+- **Pendiente:** Confirmar en ejecución la respuesta real del POST en Network. Si devuelve `Token Inválido`, revisar configuración de autenticación del endpoint; si devuelve `422`/`Ciudad de Origen Invalida`/destino inválido, corregir el valor contra el catálogo real del backend. Los comandos de verificación siguen bloqueados por el hook.
+- **Commit sugerido:** `fix(turnos): mostrar rechazos del backend al confirmar enturnamiento`
+
+---
+
 ## 2026-12-02 · Corrección de Enturnamiento (`/turnos`) y selección de regionales
 - **Pedido:** Diagnosticar y corregir el módulo `/turnos` porque el conductor no podía escoger las regionales de origen/destino ni en sesión OTP Aldia ni en `ionic serve`.
 - **Cambios:**
