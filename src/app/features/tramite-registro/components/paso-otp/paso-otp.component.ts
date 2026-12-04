@@ -1,4 +1,6 @@
 import {
+  ChangeDetectionStrategy,
+  ChangeDetectorRef,
   Component,
   EventEmitter,
   Input,
@@ -36,6 +38,7 @@ export interface VerificacionOtpPayload {
   selector: 'app-paso-otp',
   templateUrl: './paso-otp.component.html',
   styleUrls: ['./paso-otp.component.scss'],
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class PasoOtpComponent implements OnInit, OnChanges, OnDestroy {
   @Input() cargando = false;
@@ -70,7 +73,10 @@ export class PasoOtpComponent implements OnInit, OnChanges, OnDestroy {
   private reenvioTimer: ReturnType<typeof setInterval> | null = null;
   private readonly destroy$ = new Subject<void>();
 
-  constructor(private readonly fb: FormBuilder) {}
+  constructor(
+    private readonly fb: FormBuilder,
+    private readonly changeDetector: ChangeDetectorRef,
+  ) {}
 
   ngOnInit(): void {
     this.datosForm = this.fb.group({
@@ -233,8 +239,10 @@ export class PasoOtpComponent implements OnInit, OnChanges, OnDestroy {
     this.reenvioTimer = setInterval(() => {
       if (this.tiempoRestanteReenvio > 0) {
         this.tiempoRestanteReenvio--;
+        this.changeDetector.markForCheck();
       } else {
         this.limpiarTemporizador();
+        this.changeDetector.markForCheck();
       }
     }, 1000);
   }

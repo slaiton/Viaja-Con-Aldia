@@ -55,39 +55,8 @@
   color: var(--ion-color-primary);
 }
 
-.habeas-step-label span {
-  color: var(--ion-color-medium);
-  letter-spacing: normal;
-}
-
 .habeas-intro .otp-card-sub {
   margin-bottom: 14px;
-}
-
-.habeas-progress {
-  display: flex;
-  gap: 6px;
-  margin-bottom: 16px;
-}
-
-.habeas-progress-step {
-  flex: 1;
-  height: 4px;
-  border-radius: 4px;
-  background: var(--ion-color-step-150);
-}
-
-.habeas-progress-step.is-complete,
-.habeas-progress-step.is-current {
-  background: var(--ion-color-primary);
-}
-
-.habeas-data {
-  margin-bottom: 14px;
-  padding: 14px;
-  border: 1px solid var(--ion-color-step-150);
-  border-radius: 16px;
-  background: var(--ion-background-color);
 }
 
 .habeas-document-heading {
@@ -103,11 +72,6 @@
   font-size: 15px;
   font-weight: 700;
   line-height: 1.3;
-}
-
-.habeas-document-icon {
-  color: var(--ion-color-primary);
-  font-size: 24px;
 }
 
 .habeas-data-content {
@@ -127,21 +91,6 @@
   -webkit-overflow-scrolling: touch;
 }
 
-.habeas-data-status,
-.habeas-data-error p {
-  margin: 0;
-  font-size: 14px;
-  line-height: 1.5;
-}
-
-.habeas-data-status {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 52px;
-  color: var(--ion-color-medium);
-}
-
 .habeas-data-acceptance {
   --background: var(--ion-color-primary-tint);
   --border-radius: 14px;
@@ -149,13 +98,9 @@
   --padding-start: 14px;
   --inner-padding-end: 14px;
   margin: 0;
-  border-radius: 14px;
-  font-size: 14px;
-  line-height: 1.4;
 }
 
 .habeas-data-acceptance ion-checkbox {
-  --size: 22px;
   margin-inline-end: 12px;
 }
 
@@ -163,7 +108,3 @@
   color: var(--ion-color-danger);
 }
 
-.habeas-actions .btn-login-submit {
-  min-height: 56px;
-  margin-top: 8px;
-}
