@@ -6,7 +6,6 @@ import { UserService } from '@core/services/user.service';
 import { TurnoFacade } from './turno.facade';
 
 @Component({
-  standalone: false,
   selector: 'app-turnos',
   templateUrl: './turnos.page.html',
   styleUrls: ['./turnos.page.scss'],

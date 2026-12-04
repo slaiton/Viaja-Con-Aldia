@@ -5,7 +5,6 @@ import { Camera, CameraResultType, CameraSource } from '@capacitor/camera';
 import { DocumentosFacade, DocumentoUI, SemaforoConteo, SubDocumentoItem } from './documentos.facade';
 
 @Component({
-  standalone: false,
   selector: 'app-datos',
   templateUrl: './datos.page.html',
   styleUrls: ['./datos.page.scss'],

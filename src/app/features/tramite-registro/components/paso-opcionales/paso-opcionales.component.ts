@@ -11,7 +11,6 @@ import {
 export type EntidadOpcionalSlug = 'trailer' | 'propietario' | 'tenedor';
 
 @Component({
-  standalone: false,
   selector: 'app-paso-opcionales',
   templateUrl: './paso-opcionales.component.html',
   styleUrls: ['./paso-opcionales.component.scss']

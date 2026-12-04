@@ -32,7 +32,6 @@ import { StorageService } from '@core/services/storage.service';
 
 
 @Component({
-  standalone: false,
   selector: 'app-home',
   templateUrl: './home.page.html',
   styleUrls: ['./home.page.scss'],

@@ -2,7 +2,6 @@ import { ChangeDetectionStrategy, Component, EventEmitter, Input, Output } from 
 import { EstadoTramite, TramiteDetalle } from '@core/models/tramite-registro.model';
 
 @Component({
-  standalone: false,
   selector: 'app-estado-tramite',
   templateUrl: './estado-tramite.component.html',
   styleUrls: ['./estado-tramite.component.scss'],
