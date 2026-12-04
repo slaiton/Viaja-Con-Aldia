@@ -4,32 +4,52 @@ import {
   CODIGO_HABEAS_DATA,
 } from './consentimiento.model';
 
-import {
-  AceptarConsentimientoResponseDto,
-  DocumentoConsentimientoDto,
-} from './consentimiento.dto';
-
 export class ConsentimientoMapper {
-  static mapDocumentoConsentimientoDto(
-    dto: DocumentoConsentimientoDto,
-  ): DocumentoConsentimiento {
+  static mapDocumentoConsentimientoDto(dto: unknown): DocumentoConsentimiento {
+    const respuesta = asRecord(dto);
+    const data = asRecord(respuesta?.['data']);
+    const contenido = data?.['contenido'];
+    if (
+      respuesta?.['success'] !== true ||
+      typeof data?.['id'] !== 'number' ||
+      typeof data['nombre'] !== 'string' ||
+      (contenido !== null && typeof contenido !== 'string') ||
+      typeof data['version'] !== 'number'
+    ) {
+      throw new Error('La respuesta del aviso de tratamiento de datos no es válida.');
+    }
+
     return {
-      id: dto.data.id,
+      id: data['id'],
       codigo: CODIGO_HABEAS_DATA,
-      nombre: dto.data.nombre,
-      contenido: dto.data.contenido ?? '',
-      version: dto.data.version,
+      nombre: data['nombre'],
+      contenido: contenido ?? '',
+      version: data['version'],
     };
   }
 
-  static mapAceptarConsentimientoDto(
-    dto: AceptarConsentimientoResponseDto,
-  ): AceptarConsentimientoResult {
+  static mapAceptarConsentimientoDto(dto: unknown): AceptarConsentimientoResult {
+    const respuesta = asRecord(dto);
+    if (
+      typeof respuesta?.['success'] !== 'boolean' ||
+      typeof respuesta['ya_existia'] !== 'boolean' ||
+      typeof respuesta['aceptacion_id'] !== 'number' ||
+      typeof respuesta['mensaje'] !== 'string'
+    ) {
+      throw new Error('La respuesta de aceptación de datos no es válida.');
+    }
+
     return {
-      success: dto.success,
-      yaExistia: dto.ya_existia,
-      aceptacionId: dto.aceptacion_id,
-      mensaje: dto.mensaje,
+      success: respuesta['success'],
+      yaExistia: respuesta['ya_existia'],
+      aceptacionId: respuesta['aceptacion_id'],
+      mensaje: respuesta['mensaje'],
     };
   }
+}
+
+function asRecord(value: unknown): Record<string, unknown> | null {
+  return value !== null && typeof value === 'object'
+    ? value as Record<string, unknown>
+    : null;
 }

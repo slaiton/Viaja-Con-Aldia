@@ -77,4 +77,25 @@ describe('ConsentimientosApi', () => {
       mensaje: 'Autorización registrada.'
     });
   });
+
+  it('debe propagar los errores HTTP al consultar el aviso', () => {
+    let error: unknown;
+    api.obtenerHabeasData().subscribe({ error: (respuesta) => (error = respuesta) });
+
+    httpMock.expectOne(url).flush('Servicio no disponible', {
+      status: 503,
+      statusText: 'Service Unavailable'
+    });
+
+    expect(error).toEqual(jasmine.objectContaining({ status: 503 }));
+  });
+
+  it('debe propagar el error si el backend devuelve una respuesta incompleta', () => {
+    let error: unknown;
+    api.obtenerHabeasData().subscribe({ error: (respuesta) => (error = respuesta) });
+
+    httpMock.expectOne(url).flush({ success: true });
+
+    expect(error).toEqual(jasmine.any(Error));
+  });
 });

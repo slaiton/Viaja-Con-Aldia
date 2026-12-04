@@ -15,12 +15,23 @@ Plantilla:
 
 ---
 
+## 2026-12-04 · Corregir hallazgos Sentinel del consentimiento
+- **Pedido:** Corregir los hallazgos del análisis DevSentinel para el flujo de Habeas Data.
+- **Cambios:**
+  - `src/environments/environment.example.ts`: Plantilla segura con URL pública y versión; sin nombres ni valores de credenciales de servicio o secretos.
+  - `src/app/features/tramite-registro/components/paso-otp/paso-otp.component.ts` y `.spec.ts`: `OnPush`, `markForCheck()` del temporizador y pruebas para el repintado, cancelación del intervalo y actualización del Input de aceptación.
+  - `src/app/features/tramite-registro/components/paso-otp/paso-otp.component.html` y `.scss`: El aviso mantiene estilos locales con tokens de Ionic; deja de depender de la clase global congelada `doc-card`.
+  - `src/app/domain/consentimiento.mapper.ts`, `.spec.ts` y `consentimientos.api.spec.ts`: Validación explícita de respuestas incompletas; pruebas de mapeo, contrato HTTP, errores HTTP y cuerpo POST sin datos personales en URL.
+- **Verificación:** Pendiente de repetir lint, build y pruebas focalizadas después de estos ajustes.
+- **Pendiente:** La remediación de CVE de Angular requiere aprobación para modificar dependencias; los avisos CSRF señalados son falsos positivos de reglas Django para plantillas Angular.
+- **Commit sugerido:** `fix(seguridad): atender hallazgos sentinel del consentimiento`
+
 ## 2026-12-04 · Mejorar la pantalla móvil de Habeas Data
 - **Pedido:** Aprovechar mejor el espacio disponible y embellecer el paso de autorización, manteniendo el estilo del registro.
 - **Cambios:**
   - `src/app/features/tramite-registro/components/paso-otp/paso-otp.component.html`: Jerarquía visual con icono, indicador de progreso, encabezado del documento, aceptación resaltada y acciones claras.
   - `src/app/features/tramite-registro/components/paso-otp/paso-otp.component.scss`: Lectura legal con mayor espacio y desplazamiento táctil, controles de al menos 48 px y ajuste para pantallas bajas.
-- **Verificación:** Pendiente de build, lint, pruebas focalizadas y revisión visual móvil.
+- **Verificación:** Build y pruebas focalizadas corridos antes de los últimos ajustes: compila con aviso de presupuesto de estilos (395 bytes sobre límite) y 19 pruebas del facade correctas. Lint no ejecutable por incompatibilidad preexistente de Angular ESLint con ESLint 10. Pendiente repetir build y revisar visualmente en móvil.
 - **Pendiente:** Ninguno identificado.
 - **Commit sugerido:** `style(registro): mejorar pantalla movil de habeas data`
 
