@@ -1,6 +1,7 @@
 import { Directive, OnChanges, SimpleChanges, TemplateRef, ViewContainerRef, Input } from '@angular/core';
 
 @Directive({
+  standalone: false,
   selector: '[appTipoDocumento]'
 })
 export class TipoDocumentoDirective implements OnChanges{

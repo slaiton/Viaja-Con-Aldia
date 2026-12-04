@@ -7,6 +7,7 @@ import {
 } from '@core/models/tramite-registro.model';
 
 @Component({
+  standalone: false,
   selector: 'app-paso-conductor',
   templateUrl: './paso-conductor.component.html',
   styleUrls: ['./paso-conductor.component.scss']

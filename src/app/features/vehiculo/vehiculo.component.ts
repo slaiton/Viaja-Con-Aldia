@@ -18,6 +18,7 @@ import { ImageCompressionService } from '@core/services/image-compression.servic
 import { VehiculoListItem } from '@core/models/vehiculo.model';
 
 @Component({
+  standalone: false,
   selector: 'app-vehiculo',
   templateUrl: './vehiculo.component.html',
   styleUrls: ['./vehiculo.component.scss']

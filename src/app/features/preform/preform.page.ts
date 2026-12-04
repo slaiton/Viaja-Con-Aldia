@@ -5,6 +5,7 @@ import { CameraSource } from '@capacitor/camera';
 import { PreoperacionalFacade } from './preoperacional.facade';
 
 @Component({
+  standalone: false,
   selector: 'app-preform',
   templateUrl: './preform.page.html',
   styleUrls: ['./preform.page.scss'],

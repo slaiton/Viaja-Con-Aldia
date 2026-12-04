@@ -7,6 +7,7 @@ import {
 } from '@core/models/tramite-registro.model';
 
 @Component({
+  standalone: false,
   selector: 'app-paso-vehiculo',
   templateUrl: './paso-vehiculo.component.html',
   styleUrls: ['./paso-vehiculo.component.scss']

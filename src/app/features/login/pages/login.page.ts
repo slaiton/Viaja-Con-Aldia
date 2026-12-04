@@ -11,6 +11,7 @@ import { AuthFacadeService } from '../services/auth-facade.service';
 import { OtpErrorResult, SolicitudOtpResult } from '@core/models/auth-conductor.model';
 
 @Component({
+  standalone: false,
   selector: 'app-login',
   templateUrl: './login.page.html',
   styleUrls: ['./login.page.scss']

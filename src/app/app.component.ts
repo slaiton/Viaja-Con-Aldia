@@ -18,6 +18,7 @@ import { DocumentosFacade } from './features/datos/documentos.facade';
 
 
 @Component({
+  standalone: false,
   selector: 'app-root',
   templateUrl: 'app.component.html',
   styleUrls: ['app.component.scss'],

@@ -110,6 +110,7 @@ const TITULOS_BLOQUE: Record<BloqueDocumentosId, string> = {
 };
 
 @Component({
+  standalone: false,
   selector: 'app-paso-documentos',
   templateUrl: './paso-documentos.component.html',
   styleUrls: ['./paso-documentos.component.scss'],

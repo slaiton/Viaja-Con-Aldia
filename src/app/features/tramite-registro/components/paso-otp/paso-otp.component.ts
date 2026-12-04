@@ -35,6 +35,7 @@ export interface VerificacionOtpPayload {
 }
 
 @Component({
+  standalone: false,
   selector: 'app-paso-otp',
   templateUrl: './paso-otp.component.html',
   styleUrls: ['./paso-otp.component.scss'],

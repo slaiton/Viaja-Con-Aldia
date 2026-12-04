@@ -18,6 +18,7 @@ import { EtapaRegistro, puedeAccederAEtapa } from '../services/tramite-registro-
 import { TramiteRegistroFacade, TramiteRegistroState } from '../services/tramite-registro.facade';
 
 @Component({
+  standalone: false,
   selector: 'app-tramite-registro',
   templateUrl: './tramite-registro.page.html',
   styleUrls: ['./tramite-registro.page.scss'],
