@@ -9,6 +9,7 @@ import { AuthService } from '@core/services/auth.service';
 import { CoreLoggerService } from '@core/services/core-logger.service';
 import { SessionStore } from '@core/session/session.store';
 import { UiFeedbackService } from '@core/ui/ui-feedback.service';
+import { ConsentimientosApi } from '@domain/consentimientos.api';
 import { TramiteRegistroApi } from '@domain/tramite-registro.api';
 import { TramiteRegistroFacade } from './tramite-registro.facade';
 import { CATALOGOS_VACIOS, TramiteRegistroRecursosService } from './tramite-registro-recursos.service';
@@ -16,6 +17,7 @@ import { CATALOGOS_VACIOS, TramiteRegistroRecursosService } from './tramite-regi
 describe('TramiteRegistroFacade', () => {
   let facade: TramiteRegistroFacade;
   let tramiteApiSpy: jasmine.SpyObj<TramiteRegistroApi>;
+  let consentimientosApiSpy: jasmine.SpyObj<ConsentimientosApi>;
   let recursosSpy: jasmine.SpyObj<TramiteRegistroRecursosService>;
   let sessionStoreSpy: jasmine.SpyObj<SessionStore>;
   let devicePlatformSpy: jasmine.SpyObj<DevicePlatformService>;
@@ -73,6 +75,27 @@ describe('TramiteRegistroFacade', () => {
       'eliminarArchivoTramite',
       'enviarTramite'
     ]);
+    consentimientosApiSpy = jasmine.createSpyObj<ConsentimientosApi>('ConsentimientosApi', [
+      'obtenerHabeasData',
+      'aceptarHabeasData'
+    ]);
+    consentimientosApiSpy.obtenerHabeasData.and.returnValue(
+      of({
+        id: 1,
+        codigo: 'HABEAS_DATA',
+        nombre: 'Tratamiento de datos personales',
+        contenido: 'Aviso legal de prueba.',
+        version: 1
+      })
+    );
+    consentimientosApiSpy.aceptarHabeasData.and.returnValue(
+      of({
+        success: true,
+        yaExistia: false,
+        aceptacionId: 7,
+        mensaje: 'Consentimiento registrado correctamente.'
+      })
+    );
     recursosSpy = jasmine.createSpyObj<TramiteRegistroRecursosService>('TramiteRegistroRecursosService', [
       'cargarCatalogos',
       'cargarLineasPorMarca',
@@ -111,6 +134,7 @@ describe('TramiteRegistroFacade', () => {
       providers: [
         TramiteRegistroFacade,
         { provide: TramiteRegistroApi, useValue: tramiteApiSpy },
+        { provide: ConsentimientosApi, useValue: consentimientosApiSpy },
         { provide: TramiteRegistroRecursosService, useValue: recursosSpy },
         { provide: SessionStore, useValue: sessionStoreSpy },
         { provide: DevicePlatformService, useValue: devicePlatformSpy },
@@ -132,6 +156,8 @@ describe('TramiteRegistroFacade', () => {
 
       expect(facade.snapshot.estadoRegistro).toBe('SIN_SESION');
       expect(tramiteApiSpy.obtenerEstadoRegistro).not.toHaveBeenCalled();
+      expect(consentimientosApiSpy.obtenerHabeasData).not.toHaveBeenCalled();
+      expect(facade.snapshot.documentoHabeasData).toBeNull();
     });
 
     it('debe hidratar tramite, pasos y cargar catálogos cuando el estado es BORRADOR', async () => {
@@ -179,18 +205,41 @@ describe('TramiteRegistroFacade', () => {
 
   describe('flujo OTP', () => {
     it('iniciarSolicitudOtp exitoso debe pasar a VERIFICACION con datos enmascarados', async () => {
-      tramiteApiSpy.iniciarRegistro.and.returnValue(
-        of({
+      const ordenLlamadas: string[] = [];
+      consentimientosApiSpy.aceptarHabeasData.and.callFake(() => {
+        ordenLlamadas.push('consentimiento');
+        return of({
+          success: true,
+          yaExistia: false,
+          aceptacionId: 7,
+          mensaje: 'Consentimiento registrado correctamente.'
+        });
+      });
+      tramiteApiSpy.iniciarRegistro.and.callFake(() => {
+        ordenLlamadas.push('otp');
+        return of({
           id: 5,
           celular: '******4567',
           expiraAt: '2026-11-27T12:00:00Z',
           expiraEnSegundos: 300,
           reenviarEnSegundos: 45
-        })
-      );
+        });
+      });
 
-      await facade.iniciarSolicitudOtp({ cedula: '10.123.456', placa: 'sxt-482', celular: '3001234567' });
+      await facade.cargarHabeasData();
+      await facade.aceptarHabeasData('10.123.456');
+      await facade.iniciarSolicitudOtp({
+        cedula: '10.123.456',
+        placa: 'sxt-482',
+        celular: '3001234567',
+        aceptaHabeasData: true
+      });
 
+      expect(consentimientosApiSpy.aceptarHabeasData).toHaveBeenCalledWith({
+        cedula: '10123456',
+        plataforma: 'ANDROID'
+      });
+      expect(ordenLlamadas).toEqual(['consentimiento', 'otp']);
       expect(tramiteApiSpy.iniciarRegistro).toHaveBeenCalledWith({
         cedula: '10123456',
         placa: 'SXT482',
@@ -201,7 +250,99 @@ describe('TramiteRegistroFacade', () => {
       expect(facade.snapshot.reenviarEnSegundos).toBe(45);
     });
 
+    it('debe registrar la aceptación explícita para la cédula antes de permitir continuar', async () => {
+      await facade.cargarHabeasData();
+
+      await facade.aceptarHabeasData('10.123.456');
+
+      expect(consentimientosApiSpy.aceptarHabeasData).toHaveBeenCalledWith({
+        cedula: '10123456',
+        plataforma: 'ANDROID'
+      });
+      expect(facade.snapshot.cedulaHabeasDataAceptada).toBe('10123456');
+      expect(facade.snapshot.cargando).toBeFalse();
+    });
+
+    it('debe impedir el OTP si falta aceptación explícita de Habeas Data', async () => {
+      await facade.cargarHabeasData();
+
+      await facade.iniciarSolicitudOtp({
+        cedula: '1012345678',
+        placa: 'SXT482',
+        celular: '3001234567',
+        aceptaHabeasData: false
+      });
+
+      expect(consentimientosApiSpy.aceptarHabeasData).not.toHaveBeenCalled();
+      expect(tramiteApiSpy.iniciarRegistro).not.toHaveBeenCalled();
+      expect(facade.snapshot.errorMensaje).toContain('acepta');
+    });
+
+    it('debe bloquear el flujo si el backend entrega el aviso sin contenido legal', async () => {
+      consentimientosApiSpy.obtenerHabeasData.and.returnValue(
+        of({
+          id: 1,
+          codigo: 'HABEAS_DATA',
+          nombre: 'Tratamiento de datos personales',
+          contenido: '',
+          version: 1
+        })
+      );
+      await facade.cargarHabeasData();
+
+      await facade.aceptarHabeasData('1012345678');
+      await facade.iniciarSolicitudOtp({
+        cedula: '1012345678',
+        placa: 'SXT482',
+        celular: '3001234567',
+        aceptaHabeasData: true
+      });
+
+      expect(facade.snapshot.documentoHabeasData).toBeNull();
+      expect(facade.snapshot.errorHabeasData).toContain('no está disponible');
+      expect(consentimientosApiSpy.aceptarHabeasData).not.toHaveBeenCalled();
+      expect(tramiteApiSpy.iniciarRegistro).not.toHaveBeenCalled();
+    });
+
+    it('no debe solicitar OTP si el backend no confirma el consentimiento', async () => {
+      await facade.cargarHabeasData();
+      consentimientosApiSpy.aceptarHabeasData.and.returnValue(
+        of({
+          success: false,
+          yaExistia: false,
+          aceptacionId: 0,
+          mensaje: 'No se confirmó la aceptación.'
+        })
+      );
+
+      await facade.aceptarHabeasData('1012345678');
+
+      expect(consentimientosApiSpy.aceptarHabeasData).toHaveBeenCalled();
+      expect(tramiteApiSpy.iniciarRegistro).not.toHaveBeenCalled();
+      expect(facade.snapshot.cargando).toBeFalse();
+      expect(facade.snapshot.errorMensaje).toBe('No se confirmó la aceptación.');
+    });
+
+    it('no debe solicitar OTP si el backend no registra el consentimiento', async () => {
+      await facade.cargarHabeasData();
+      consentimientosApiSpy.aceptarHabeasData.and.returnValue(
+        throwError(() => new HttpErrorResponse({
+          status: 500,
+          error: { message: 'No se pudo registrar la autorización.' }
+        }))
+      );
+
+      await facade.aceptarHabeasData('1012345678');
+
+      expect(consentimientosApiSpy.aceptarHabeasData).toHaveBeenCalled();
+      expect(tramiteApiSpy.iniciarRegistro).not.toHaveBeenCalled();
+      expect(facade.snapshot.cargando).toBeFalse();
+      expect(facade.snapshot.errorMensaje).toBeTruthy();
+    });
+
     it('iniciarSolicitudOtp con 409 YA_REGISTRADO y 429 ESPERA_REENVIO debe manejar confirmación y reenvío', async () => {
+      await facade.cargarHabeasData();
+      await facade.aceptarHabeasData('1012345678');
       uiSpy.confirm.and.resolveTo(true);
       tramiteApiSpy.iniciarRegistro.and.returnValue(
         throwError(
@@ -213,7 +354,12 @@ describe('TramiteRegistroFacade', () => {
         )
       );
 
-      await facade.iniciarSolicitudOtp({ cedula: '1012345678', placa: 'SXT482', celular: '3001234567' });
+      await facade.iniciarSolicitudOtp({
+        cedula: '1012345678',
+        placa: 'SXT482',
+        celular: '3001234567',
+        aceptaHabeasData: true
+      });
       expect(uiSpy.confirm).toHaveBeenCalled();
       expect(routerSpy.navigate).toHaveBeenCalledWith(['/login'], { replaceUrl: true });
 
@@ -227,7 +373,12 @@ describe('TramiteRegistroFacade', () => {
         )
       );
 
-      await facade.iniciarSolicitudOtp({ cedula: '1012345678', placa: 'SXT482', celular: '3001234567' });
+      await facade.iniciarSolicitudOtp({
+        cedula: '1012345678',
+        placa: 'SXT482',
+        celular: '3001234567',
+        aceptaHabeasData: true
+      });
       expect(facade.snapshot.subpasoOtp).toBe('VERIFICACION');
       expect(facade.snapshot.reenviarEnSegundos).toBe(33);
     });

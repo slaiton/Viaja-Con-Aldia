@@ -1,153 +1,177 @@
-<div class="login-form-card" *ngIf="subpaso === 'SOLICITUD'; else verificacionStep">
-  <h2 class="otp-card-title">Registro de Conductor Nuevo</h2>
-  <p class="otp-card-sub">
-    Ingresa tu cédula, placa del vehículo y celular con WhatsApp para verificar tu identidad e iniciar tu expediente.
-  </p>
+<ng-container *ngIf="subpaso === 'SOLICITUD'; else verificacionStep">
+  <div class="login-form-card" *ngIf="pantallaSolicitud === 'CEDULA'">
+    <h2 class="otp-card-title">Registro de Conductor Nuevo</h2>
+    <p class="otp-card-sub">Ingresa tu cédula para continuar con el registro.</p>
 
-  <form [formGroup]="datosForm" (ngSubmit)="enviarSolicitud()">
-    <div class="login-field-group">
-      <div class="login-field-header">
-        <label class="login-field-label">Cédula</label>
-        <span class="login-badge-numeric">Numérico</span>
+    <form [formGroup]="datosForm" (ngSubmit)="continuarDesdeCedula()">
+      <div class="login-field-group">
+        <div class="login-field-header">
+          <label for="registro-cedula" class="login-field-label">Cédula</label>
+          <span class="login-badge-numeric">Numérico</span>
+        </div>
+        <div class="login-input-wrapper">
+          <ion-icon name="card-outline" class="login-input-icon"></ion-icon>
+          <input
+            id="registro-cedula"
+            type="tel"
+            inputmode="numeric"
+            formControlName="cedula"
+            class="login-input-control"
+            placeholder="Número de documento"
+            autocomplete="off"
+          />
+        </div>
+        <p *ngIf="datosForm.get('cedula')?.touched && datosForm.get('cedula')?.invalid" class="otp-error-text">
+          Ingresa una cédula válida de 5 a 15 dígitos.
+        </p>
       </div>
-      <div class="login-input-wrapper">
-        <ion-icon name="card-outline" class="login-input-icon"></ion-icon>
-        <input
-          type="tel"
-          inputmode="numeric"
-          formControlName="cedula"
-          class="login-input-control"
-          placeholder="Número de documento"
-        />
-      </div>
+      <button type="submit" class="btn-login-submit" [disabled]="cargando || datosForm.get('cedula')?.invalid"><span>Continuar</span></button>
+    </form>
+
+    <div class="login-bottom-section">
+      <button type="button" class="btn-login-register" (click)="irALogin.emit()">
+        Ya tengo cuenta, ir a Iniciar Sesión
+      </button>
     </div>
-
-    <div class="login-field-group">
-      <div class="login-field-header">
-        <label class="login-field-label">Placa del Vehículo</label>
-        <span class="login-field-hint">Sin espacios</span>
-      </div>
-      <div class="login-input-wrapper">
-        <ion-icon name="car-sport-outline" class="login-input-icon"></ion-icon>
-        <input
-          type="text"
-          maxlength="8"
-          formControlName="placa"
-          class="login-input-control login-input-plate"
-          placeholder="SXT482"
-        />
-      </div>
-    </div>
-
-    <div class="login-field-group">
-      <div class="login-field-header">
-        <label class="login-field-label">Celular WhatsApp</label>
-        <span class="login-badge-numeric">10 dígitos</span>
-      </div>
-      <div class="login-input-wrapper">
-        <ion-icon name="logo-whatsapp" class="login-input-icon"></ion-icon>
-        <input
-          type="tel"
-          inputmode="numeric"
-          maxlength="10"
-          formControlName="celular"
-          class="login-input-control"
-          placeholder="3001234567"
-        />
-      </div>
-    </div>
-
-    <p *ngIf="errorMensaje" class="otp-error-text">
-      {{ errorMensaje }}
-    </p>
-
-    <button
-      type="submit"
-      class="btn-login-submit"
-      [disabled]="cargando || datosForm.invalid"
-    >
-      <ion-spinner *ngIf="cargando" name="crescent" color="light"></ion-spinner>
-      <span>{{ cargando ? 'Enviando código...' : 'Enviar código por WhatsApp' }}</span>
-    </button>
-  </form>
-
-  <div class="login-bottom-section">
-    <button type="button" class="btn-login-register" (click)="irALogin.emit()">
-      Ya tengo cuenta, ir a Iniciar Sesión
-    </button>
   </div>
-</div>
+
+  <div class="login-form-card" *ngIf="pantallaSolicitud === 'HABEAS_DATA'" [formGroup]="datosForm">
+    <div class="habeas-intro">
+      <div class="habeas-intro-icon" aria-hidden="true">
+        <ion-icon name="shield-checkmark-outline"></ion-icon>
+      </div>
+      <div class="habeas-step-label">PASO 2 DE 4 <span>· Privacidad</span></div>
+      <h2 class="otp-card-title">Tus datos, protegidos</h2>
+      <p class="otp-card-sub">Lee el aviso y autoriza el tratamiento de tus datos para continuar con tu registro.</p>
+    </div>
+
+    <ion-progress-bar value="0.5" color="primary" aria-label="Paso 2 de 4: autorización de datos"></ion-progress-bar>
+
+    <section class="habeas-data" aria-labelledby="habeas-data-title">
+      <div class="habeas-document-heading">
+        <span class="habeas-document-icon"><ion-icon name="document-text-outline"></ion-icon></span>
+        <div>
+          <span class="habeas-document-caption">AVISO DE PRIVACIDAD</span>
+          <h3 id="habeas-data-title">{{ documentoHabeasData?.nombre || 'Tratamiento de datos personales' }}</h3>
+        </div>
+      </div>
+      <p *ngIf="cargandoHabeasData" class="habeas-data-status">
+        <ion-spinner name="crescent" color="primary"></ion-spinner>
+        Cargando el aviso...
+      </p>
+      <div *ngIf="documentoDisponible" class="habeas-data-content" tabindex="0" aria-label="Aviso de tratamiento de datos; desplázate para leerlo completo">
+        <p>{{ documentoHabeasData?.contenido }}</p>
+      </div>
+      <p *ngIf="documentoHabeasData && !documentoDisponible" class="habeas-data-status">
+        El aviso no contiene información disponible, por lo que no puedes continuar.
+      </p>
+      <div *ngIf="errorHabeasData" class="habeas-data-error" role="alert">
+        <p>{{ errorHabeasData }}</p>
+        <ion-button
+          type="button"
+          fill="clear"
+          size="small"
+          (click)="reintentarCargaHabeasData.emit()"
+          [disabled]="cargandoHabeasData"
+        >
+          Reintentar
+        </ion-button>
+      </div>
+    </section>
+
+    <ion-item *ngIf="documentoDisponible" lines="none" class="habeas-data-acceptance">
+      <ion-checkbox slot="start" formControlName="aceptaHabeasData" [disabled]="cargando" aria-label="Acepto el tratamiento de mis datos personales"></ion-checkbox>
+      <ion-label>He leído el aviso y autorizo expresamente el tratamiento de mis datos personales.</ion-label>
+    </ion-item>
+
+    <div class="habeas-actions">
+      <p *ngIf="errorMensaje" class="otp-error-text" role="alert">{{ errorMensaje }}</p>
+      <button type="button" class="btn-login-submit" (click)="aceptarAviso()" [disabled]="cargando || cargandoHabeasData || !documentoDisponible || !datosForm.get('aceptaHabeasData')?.value">
+        <ion-spinner *ngIf="cargando" name="crescent" color="light"></ion-spinner>
+        <span>{{ cargando ? 'Registrando aceptación...' : 'Aceptar y continuar' }}</span>
+        <ion-icon *ngIf="!cargando" name="arrow-forward-outline"></ion-icon>
+      </button>
+      <ion-button type="button" fill="clear" expand="block" (click)="volverACedula()">
+        <ion-icon name="arrow-back-outline" slot="start"></ion-icon>
+        Cambiar cédula
+      </ion-button>
+    </div>
+  </div>
+
+  <div class="login-form-card" *ngIf="pantallaSolicitud === 'DATOS'">
+    <h2 class="otp-card-title">Completa tu registro</h2>
+    <p class="otp-card-sub">Ingresa los datos del vehículo y tu celular con WhatsApp para verificar tu identidad.</p>
+    <p class="habeas-data-status">Autorización de tratamiento de datos registrada.</p>
+
+    <form [formGroup]="datosForm" (ngSubmit)="enviarSolicitud()">
+      <div class="login-field-group">
+        <div class="login-field-header">
+          <label for="registro-placa" class="login-field-label">Placa del vehículo</label>
+          <span class="login-field-hint">Sin espacios</span>
+        </div>
+        <div class="login-input-wrapper">
+          <ion-icon name="car-sport-outline" class="login-input-icon"></ion-icon>
+          <input
+            id="registro-placa"
+            type="text"
+            maxlength="8"
+            formControlName="placa"
+            class="login-input-control login-input-plate"
+            placeholder="SXT482"
+          />
+        </div>
+      </div>
+
+      <div class="login-field-group">
+        <div class="login-field-header">
+          <label for="registro-celular" class="login-field-label">Celular WhatsApp</label>
+          <span class="login-badge-numeric">10 dígitos</span>
+        </div>
+        <div class="login-input-wrapper">
+          <ion-icon name="logo-whatsapp" class="login-input-icon"></ion-icon>
+          <input
+            id="registro-celular"
+            type="tel"
+            inputmode="numeric"
+            maxlength="10"
+            formControlName="celular"
+            class="login-input-control"
+            placeholder="3001234567"
+          />
+        </div>
+      </div>
+
+      <p *ngIf="errorMensaje" class="otp-error-text" role="alert">{{ errorMensaje }}</p>
+      <button type="submit" class="btn-login-submit" [disabled]="cargando || datosForm.invalid">
+        <ion-spinner *ngIf="cargando" name="crescent" color="light"></ion-spinner>
+        <span>{{ cargando ? 'Enviando código...' : 'Enviar código por WhatsApp' }}</span>
+      </button>
+    </form>
+    <button type="button" class="btn-login-register" (click)="volverACedula()">Cambiar cédula</button>
+  </div>
+</ng-container>
 
 <ng-template #verificacionStep>
   <div class="login-form-card otp-card-center">
-    <div class="otp-icon-shield">
-      <ion-icon name="shield-checkmark-outline" size="large"></ion-icon>
-    </div>
-
+    <div class="otp-icon-shield"><ion-icon name="shield-checkmark-outline" size="large"></ion-icon></div>
     <h3 class="otp-card-title">Código de Verificación</h3>
-    <p class="otp-card-sub">
-      Enviamos un código de 6 dígitos por WhatsApp al número terminado en
-      <span class="otp-badge-phone">{{ celularMask }}</span>
-    </p>
-
+    <p class="otp-card-sub">Enviamos un código de 6 dígitos por WhatsApp al número terminado en <span class="otp-badge-phone">{{ celularMask }}</span></p>
     <div class="otp-input-container">
       <div class="otp-grid">
-        <div
-          *ngFor="let idx of [0, 1, 2, 3, 4, 5]"
-          class="otp-box"
-          [ngClass]="{
-            'otp-box-filled': (codigoControl.value || '')[idx],
-            'otp-box-active': (codigoControl.value || '').length === idx,
-            'otp-box-empty': !(codigoControl.value || '')[idx] && (codigoControl.value || '').length !== idx
-          }"
-        >
-          {{ (codigoControl.value || '')[idx] || '' }}
-        </div>
+        <div *ngFor="let idx of [0, 1, 2, 3, 4, 5]" class="otp-box" [ngClass]="{
+          'otp-box-filled': (codigoControl.value || '')[idx],
+          'otp-box-active': (codigoControl.value || '').length === idx,
+          'otp-box-empty': !(codigoControl.value || '')[idx] && (codigoControl.value || '').length !== idx
+        }">{{ (codigoControl.value || '')[idx] || '' }}</div>
       </div>
-      <input
-        type="tel"
-        inputmode="numeric"
-        maxlength="6"
-        autocomplete="one-time-code"
-        [formControl]="codigoControl"
-        (input)="onOtpInput($event)"
-        class="otp-hidden-input"
-        aria-label="Código de verificación de 6 dígitos"
-      />
+      <input type="tel" inputmode="numeric" maxlength="6" autocomplete="one-time-code" [formControl]="codigoControl" (input)="onOtpInput($event)" class="otp-hidden-input" aria-label="Código de verificación de 6 dígitos" />
     </div>
-
-    <p *ngIf="errorMensaje" class="otp-error-text">
-      {{ errorMensaje }}
-      <span *ngIf="intentosRestantes !== null"> (Intentos restantes: {{ intentosRestantes }})</span>
-    </p>
-
-    <div *ngIf="tiempoRestanteReenvio > 0" class="otp-resend-pill">
-      <span>Reenviar código en <strong class="text-aldia-primary">{{ tiempoFormateado }}</strong></span>
-    </div>
-
-    <ion-button
-      *ngIf="tiempoRestanteReenvio === 0"
-      fill="outline"
-      size="small"
-      shape="round"
-      (click)="reenviarCodigo()"
-      [disabled]="cargando"
-    >
-      Reenviar código por WhatsApp
-    </ion-button>
-
-    <button
-      type="button"
-      class="btn-login-submit"
-      (click)="validarCodigo()"
-      [disabled]="cargando || codigoControl.invalid"
-    >
-      <ion-spinner *ngIf="cargando" name="crescent" color="light"></ion-spinner>
-      <span>{{ cargando ? 'Verificando...' : 'Confirmar y Continuar' }}</span>
+    <p *ngIf="errorMensaje" class="otp-error-text">{{ errorMensaje }}<span *ngIf="intentosRestantes !== null"> (Intentos restantes: {{ intentosRestantes }})</span></p>
+    <div *ngIf="tiempoRestanteReenvio > 0" class="otp-resend-pill"><span>Reenviar código en <strong class="text-aldia-primary">{{ tiempoFormateado }}</strong></span></div>
+    <ion-button *ngIf="tiempoRestanteReenvio === 0" fill="outline" size="small" shape="round" (click)="reenviarCodigo()" [disabled]="cargando">Reenviar código por WhatsApp</ion-button>
+    <button type="button" class="btn-login-submit" (click)="validarCodigo()" [disabled]="cargando || codigoControl.invalid">
+      <ion-spinner *ngIf="cargando" name="crescent" color="light"></ion-spinner><span>{{ cargando ? 'Verificando...' : 'Confirmar y Continuar' }}</span>
     </button>
-
-    <ion-button fill="clear" size="small" color="medium" (click)="volverASolicitud()">
-      Cambiar datos
-    </ion-button>
+    <ion-button fill="clear" size="small" color="medium" (click)="volverASolicitud()">Cambiar datos</ion-button>
   </div>
 </ng-template>

@@ -62,11 +62,19 @@
           [celularMask]="state.celularEnmascarado"
           [reenviarEnSegundos]="state.reenviarEnSegundos"
           [intentosRestantes]="state.intentosRestantesOtp"
+          [documentoHabeasData]="state.documentoHabeasData"
+          [cargandoHabeasData]="state.cargandoHabeasData"
+          [errorHabeasData]="state.errorHabeasData"
+          [cedulaHabeasDataAceptada]="state.cedulaHabeasDataAceptada"
           (solicitarOtp)="onSolicitarOtp($event)"
           (verificarOtp)="onVerificarOtp($event)"
           (cambiarDatos)="onCambiarDatosOtp()"
           (irALogin)="onIrALogin()"
           (limpiarError)="onLimpiarErrorOtp()"
+          (reintentarCargaHabeasData)="onReintentarCargaHabeasData()"
+          (cargarHabeasData)="onReintentarCargaHabeasData()"
+          (aceptarHabeasData)="onAceptarHabeasData($event)"
+          (limpiarAceptacionHabeasData)="onLimpiarAceptacionHabeasData()"
         ></app-paso-otp>
 
         <app-estado-tramite
