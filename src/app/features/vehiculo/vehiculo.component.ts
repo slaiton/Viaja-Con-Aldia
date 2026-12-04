@@ -1,9 +1,10 @@
-import {
-  Component, Input, OnInit, Output, EventEmitter
-} from '@angular/core';
+import { Component, Input, OnInit, Output, EventEmitter } from '@angular/core';
 import { Router } from '@angular/router';
 import {
-  ActionSheetController, AlertController, LoadingController, Platform
+  ActionSheetController,
+  AlertController,
+  LoadingController,
+  Platform,
 } from '@ionic/angular';
 import { PhotoService } from '@core/services/photo.service';
 import { UserService } from '@core/services/user.service';
@@ -19,17 +20,16 @@ import { VehiculoListItem } from '@core/models/vehiculo.model';
 
 @Component({
   selector: 'app-vehiculo',
+  standalone: false,
   templateUrl: './vehiculo.component.html',
-  styleUrls: ['./vehiculo.component.scss']
-  // ShadowDom eliminado: los tokens globales del Mockup ahora penetran correctamente
+  styleUrls: ['./vehiculo.component.scss'],
 })
 export class VehiculoComponent implements OnInit {
-
   @Input() public dataTercero: any;
   @Output() dismissChange = new EventEmitter<boolean>();
 
   // ─── Estado UI ──────────────────────────────────────────────────────────
-  isModalOpen   = false;
+  isModalOpen = false;
   modalCodeOpen = false;
   nuevoVehiculo = true;
   codeValidation = false;
@@ -44,20 +44,37 @@ export class VehiculoComponent implements OnInit {
 
   // Datos del vehículo en proceso de cambio/registro
   vehiculo: any = {
-    placa: '', claseVehiculo: '', celularPropietario: '',
-    celularPropietariox3: '', celularPropietarioLast: '',
-    codigoTerce: '', articulado: false, modelo: '',
-    marca: '', linea: '', color: '', carroceria: '',
-    codigoClase: '', codigoMarca: '', codigoLinea: '',
-    codigoColor: '', codigoCarroceria: '', codigoSatelital: '',
-    empresaSatelital: '', usuarioSatelital: '', claveSatelital: '',
-    cuentaSatelital: '', fechaSoat: '', fechaTecno: '', remolque: '',
-    foto: null
+    placa: '',
+    claseVehiculo: '',
+    celularPropietario: '',
+    celularPropietariox3: '',
+    celularPropietarioLast: '',
+    codigoTerce: '',
+    articulado: false,
+    modelo: '',
+    marca: '',
+    linea: '',
+    color: '',
+    carroceria: '',
+    codigoClase: '',
+    codigoMarca: '',
+    codigoLinea: '',
+    codigoColor: '',
+    codigoCarroceria: '',
+    codigoSatelital: '',
+    empresaSatelital: '',
+    usuarioSatelital: '',
+    claveSatelital: '',
+    cuentaSatelital: '',
+    fechaSoat: '',
+    fechaTecno: '',
+    remolque: '',
+    foto: null,
   };
 
   hubImag: any = {
-    fotovehi1:  { webviewPath: false },
-    fotoremol:  { webviewPath: false },
+    fotovehi1: { webviewPath: false },
+    fotoremol: { webviewPath: false },
     tarjePror1: { webviewPath: false },
     tarjePror2: { webviewPath: false },
   };
@@ -93,32 +110,32 @@ export class VehiculoComponent implements OnInit {
     private auth: AuthService,
     private platform: Platform,
     private facade: VehiculosFacade,
-    private imageCompressor: ImageCompressionService
+    private imageCompressor: ImageCompressionService,
   ) {
     this.platform.ready().then(() => this.setStatusBarColor());
 
     this.formVehicle = this.fb.group({
-      claseVehiculo:    ['', Validators.required],
-      carroceria:       ['', Validators.required],
-      linea:            ['', Validators.required],
-      color:            ['', Validators.required],
-      fechaSoat:        [''],
-      fechaTecno:       [''],
-      marca:            ['', Validators.required],
-      modelo:           ['', Validators.required],
-      remolque:         [''],
+      claseVehiculo: ['', Validators.required],
+      carroceria: ['', Validators.required],
+      linea: ['', Validators.required],
+      color: ['', Validators.required],
+      fechaSoat: [''],
+      fechaTecno: [''],
+      marca: ['', Validators.required],
+      modelo: ['', Validators.required],
+      remolque: [''],
       empresaSatelital: ['', Validators.required],
       usuarioSatelital: ['', Validators.required],
-      claveSatelital:   ['', Validators.required],
-      cuentaSatelital:  [''],
-      codigoPropietario:[''],
-      placa:            ['']
+      claveSatelital: ['', Validators.required],
+      cuentaSatelital: [''],
+      codigoPropietario: [''],
+      placa: [''],
     });
 
     this.formPlaca = this.fb.group({ placa: ['', Validators.required] });
     this.formSendCode = this.fb.group({ codigo: ['', Validators.required] });
 
-    this.documents_vehiculo  = this.user.documents_vehiculo;
+    this.documents_vehiculo = this.user.documents_vehiculo;
     this.documents_conductor = this.user.documents_conductor;
   }
 
@@ -133,7 +150,9 @@ export class VehiculoComponent implements OnInit {
   // ─── Carga de lista ─────────────────────────────────────────────────────
 
   private async cargarVehiculos(): Promise<void> {
-    const loadingData = await this.loading.create({ message: 'Generando datos...' });
+    const loadingData = await this.loading.create({
+      message: 'Generando datos...',
+    });
     await loadingData.present();
     try {
       this.dataVehiculos = await this.facade.getListaVehiculos();
@@ -152,23 +171,45 @@ export class VehiculoComponent implements OnInit {
   }
 
   async changeVehicleDriver(placa: string, cedulaVH: string): Promise<void> {
-    const loadingData = await this.loading.create({ message: 'Validando Datos...' });
+    const loadingData = await this.loading.create({
+      message: 'Validando Datos...',
+    });
     await loadingData.present();
     try {
       await this.facade.cambiarVehiculo(placa, cedulaVH);
-      await this.presentAlert('Vehículo Asignado', 'Por favor inicia sesión con el nuevo vehículo.', '', 'Cerrar');
+      await this.presentAlert(
+        'Vehículo Asignado',
+        'Por favor inicia sesión con el nuevo vehículo.',
+        '',
+        'Cerrar',
+      );
       this.onDismissChange(true);
       this.setOpenVehiculo(false);
       this.auth.logout();
     } catch (err: any) {
       if (err?.message === 'SMS_PENDIENTE') {
-        await this.presentAlert('Alerta', 'Proceso pendiente', 'Ingrese el código recibido', 'Cerrar');
+        await this.presentAlert(
+          'Alerta',
+          'Proceso pendiente',
+          'Ingrese el código recibido',
+          'Cerrar',
+        );
         this.setOpenCode(true);
       } else if (err?.message === 'PLACA_OTRO_CONDUCTOR') {
-        await this.presentAlert('Alerta', '', 'La placa que intenta registrar está asociada a otro conductor.', 'Cerrar');
+        await this.presentAlert(
+          'Alerta',
+          '',
+          'La placa que intenta registrar está asociada a otro conductor.',
+          'Cerrar',
+        );
         this.setOpenCode(true);
       } else {
-        await this.presentAlert('Error', '', 'Ocurrió un evento inesperado', 'Cerrar');
+        await this.presentAlert(
+          'Error',
+          '',
+          'Ocurrió un evento inesperado',
+          'Cerrar',
+        );
       }
     } finally {
       await loadingData.dismiss();
@@ -178,21 +219,24 @@ export class VehiculoComponent implements OnInit {
   async approveCode(): Promise<void> {
     const json = {
       cedula: this.user.getCedula(),
-      placa:  this.vehiculo.placa,
-      codigo: this.formSendCode.value.codigo
+      placa: this.vehiculo.placa,
+      codigo: this.formSendCode.value.codigo,
     };
     const data = await this.reg.validateCode(json, this.user.getToken());
     if (data.status) {
-      await this.facade.cambiarVehiculoActivo({ placa: this.vehiculo.placa, cedula: this.user.getCedula() });
+      await this.facade.cambiarVehiculoActivo({
+        placa: this.vehiculo.placa,
+        cedula: this.user.getCedula(),
+      });
       this.setOpenCode(false);
     }
   }
 
   async sendCodeValidation(): Promise<void> {
     const json = {
-      cedula:   this.user.getCedula(),
-      placa:    this.vehiculo.placa,
-      telefono: this.vehiculo.celularPropietario
+      cedula: this.user.getCedula(),
+      placa: this.vehiculo.placa,
+      telefono: this.vehiculo.celularPropietario,
     };
     const data = await this.reg.sendCode(json, this.user.getToken());
     if (data?.status_sms === 202 || data?.code) {
@@ -201,7 +245,9 @@ export class VehiculoComponent implements OnInit {
   }
 
   async deleteVehicle(placa: string): Promise<void> {
-    const loadingData = await this.loading.create({ message: 'Cargando Datos...' });
+    const loadingData = await this.loading.create({
+      message: 'Cargando Datos...',
+    });
     await loadingData.present();
     try {
       await this.facade.eliminarVehiculo(placa);
@@ -216,12 +262,16 @@ export class VehiculoComponent implements OnInit {
   // ─── Búsqueda de nueva placa ────────────────────────────────────────────
 
   async changeVehicle(): Promise<void> {
-    const loadingData = await this.loading.create({ message: 'Validando Datos...' });
+    const loadingData = await this.loading.create({
+      message: 'Validando Datos...',
+    });
     await loadingData.present();
     try {
       this.nuevoVehiculo = true;
       this.formVehicle.reset();
-      const placaEl = document.getElementById('placa') as HTMLInputElement | null;
+      const placaEl = document.getElementById(
+        'placa',
+      ) as HTMLInputElement | null;
       const placaText = placaEl?.value?.trim() ?? '';
       if (placaText.length > 5) {
         this.vehiculo.placa = placaText;
@@ -230,7 +280,8 @@ export class VehiculoComponent implements OnInit {
           this.vehiculo.claseVehiculo = datos.nombreClaseVeh;
           this.vehiculo.celularPropietario = datos.celularPropietario;
           this.vehiculo.codigoTerce = datos.codigoTercerox;
-          if (datos.celularPropietario) this.chartsCelular(datos.celularPropietario);
+          if (datos.celularPropietario)
+            this.chartsCelular(datos.celularPropietario);
           this.nuevoVehiculo = false;
         }
       }
@@ -245,7 +296,9 @@ export class VehiculoComponent implements OnInit {
   // ─── Formulario de registro de vehículo nuevo ───────────────────────────
 
   async editVehicule(placa: string): Promise<void> {
-    const loadingData = await this.loading.create({ message: 'Generando datos...' });
+    const loadingData = await this.loading.create({
+      message: 'Generando datos...',
+    });
     this.vehiculo.placa = placa;
     await loadingData.present();
     try {
@@ -255,17 +308,23 @@ export class VehiculoComponent implements OnInit {
         this.facade.getCatalogoClases(),
         this.facade.getCatalogoMarcas(),
         this.facade.getCatalogoColores(),
-        this.facade.getCatalogoSatelital()
+        this.facade.getCatalogoSatelital(),
       ]);
       this.dataClases = clases;
       this.dataMarcas = marcas;
       this.dataColores = colores;
       this.dataSatelital = satelital;
       if (datos) {
-        const obj2 = clases.find(c => c.name === datos.nombreClaseVeh);
-        if (obj2) { this.vehiculo.codigoClase = obj2.id; this.dataCarroc = await this.facade.getCarrocerias(obj2.id); }
-        const obj1 = marcas.find(m => m.name === datos.nombreVehmarca);
-        if (obj1) { this.vehiculo.codigoMarca = obj1.id; this.dataLineas = await this.facade.getLineas(obj1.id); }
+        const obj2 = clases.find((c) => c.name === datos.nombreClaseVeh);
+        if (obj2) {
+          this.vehiculo.codigoClase = obj2.id;
+          this.dataCarroc = await this.facade.getCarrocerias(obj2.id);
+        }
+        const obj1 = marcas.find((m) => m.name === datos.nombreVehmarca);
+        if (obj1) {
+          this.vehiculo.codigoMarca = obj1.id;
+          this.dataLineas = await this.facade.getLineas(obj1.id);
+        }
       }
     } finally {
       await loadingData.dismiss();
@@ -297,21 +356,51 @@ export class VehiculoComponent implements OnInit {
 
     const jsonDocs: any = { files: [] };
     if (this.hubImag['fotovehi1']?.base64) {
-      jsonDocs.files.push({ codigo: this.vehiculo.placa, tipo: 'fotovehi1', tipoRegistro: 'vehiculo', data64: this.hubImag['fotovehi1'].base64 });
+      jsonDocs.files.push({
+        codigo: this.vehiculo.placa,
+        tipo: 'fotovehi1',
+        tipoRegistro: 'vehiculo',
+        data64: this.hubImag['fotovehi1'].base64,
+      });
     } else {
       validate = false;
       text += '<li>Foto Vehículo</li>';
     }
-    if (this.hubImag?.fotoremol?.base64)  jsonDocs.files.push({ codigo: this.vehiculo.remolque, tipo: 'fotoremol',  tipoRegistro: 'remolque', data64: this.hubImag.fotoremol.base64 });
-    if (this.hubImag?.tarjePror1?.base64) jsonDocs.files.push({ codigo: this.vehiculo.remolque, tipo: 'tarjePro1', tipoRegistro: 'remolque', data64: this.hubImag.tarjePror1.base64 });
-    if (this.hubImag?.tarjePror2?.base64) jsonDocs.files.push({ codigo: this.vehiculo.remolque, tipo: 'tarjePro2', tipoRegistro: 'remolque', data64: this.hubImag.tarjePror2.base64 });
+    if (this.hubImag?.fotoremol?.base64)
+      jsonDocs.files.push({
+        codigo: this.vehiculo.remolque,
+        tipo: 'fotoremol',
+        tipoRegistro: 'remolque',
+        data64: this.hubImag.fotoremol.base64,
+      });
+    if (this.hubImag?.tarjePror1?.base64)
+      jsonDocs.files.push({
+        codigo: this.vehiculo.remolque,
+        tipo: 'tarjePro1',
+        tipoRegistro: 'remolque',
+        data64: this.hubImag.tarjePror1.base64,
+      });
+    if (this.hubImag?.tarjePror2?.base64)
+      jsonDocs.files.push({
+        codigo: this.vehiculo.remolque,
+        tipo: 'tarjePro2',
+        tipoRegistro: 'remolque',
+        data64: this.hubImag.tarjePror2.base64,
+      });
 
     if (!validate) {
-      await this.presentAlert('Error', 'Es necesario ingresar:', text, 'Cerrar');
+      await this.presentAlert(
+        'Error',
+        'Es necesario ingresar:',
+        text,
+        'Cerrar',
+      );
       return;
     }
 
-    const loadingData = await this.loading.create({ message: 'Guardando Datos...' });
+    const loadingData = await this.loading.create({
+      message: 'Guardando Datos...',
+    });
     await loadingData.present();
     try {
       await firstValueFrom(this.user.cargaDocumentos(jsonDocs));
@@ -320,7 +409,12 @@ export class VehiculoComponent implements OnInit {
       this.setOpenVehiculo(false);
       await this.cargarVehiculos();
     } catch {
-      await this.presentAlert('Error', 'Se ha presentado un error cargando la foto', '', 'Cerrar');
+      await this.presentAlert(
+        'Error',
+        'Se ha presentado un error cargando la foto',
+        '',
+        'Cerrar',
+      );
     } finally {
       await loadingData.dismiss();
     }
@@ -337,7 +431,7 @@ export class VehiculoComponent implements OnInit {
       this.facade.getCatalogoClases(),
       this.facade.getCatalogoMarcas(),
       this.facade.getCatalogoColores(),
-      this.facade.getCatalogoSatelital()
+      this.facade.getCatalogoSatelital(),
     ]);
     this.dataClases = clases;
     this.dataMarcas = marcas;
@@ -347,17 +441,43 @@ export class VehiculoComponent implements OnInit {
 
   selectEvent(e: any): void {
     this.vehiculo.claseVehiculo = e.name;
-    this.vehiculo.codigoClase   = e.id;
-    if (e.tipo === 'ARTICULADO') { this.vehiculo.articulado = true; this.formVehicle.get('remolque')?.setValidators(Validators.required); }
-    else { this.vehiculo.articulado = false; this.vehiculo.remolque = ''; this.formVehicle.patchValue({ remolque: '' }); }
-    this.facade.getCarrocerias(e.id).then(d => { this.dataCarroc = d; });
+    this.vehiculo.codigoClase = e.id;
+    if (e.tipo === 'ARTICULADO') {
+      this.vehiculo.articulado = true;
+      this.formVehicle.get('remolque')?.setValidators(Validators.required);
+    } else {
+      this.vehiculo.articulado = false;
+      this.vehiculo.remolque = '';
+      this.formVehicle.patchValue({ remolque: '' });
+    }
+    this.facade.getCarrocerias(e.id).then((d) => {
+      this.dataCarroc = d;
+    });
   }
 
-  selectMarca(e: any):    void { this.vehiculo.marca = e.name; this.vehiculo.codigoMarca = e.id; this.facade.getLineas(e.id).then(d => { this.dataLineas = d; }); }
-  selectLinea(e: any):    void { this.vehiculo.linea = e.name; this.vehiculo.codigoLinea = e.id; }
-  selectColor(e: any):    void { this.vehiculo.color = e.name; this.vehiculo.codigoColor = e.id; }
-  selectCarroceria(e: any): void { this.vehiculo.carroceria = e.name; this.vehiculo.codigoCarroceria = e.id; }
-  selectSatelital(e: any):  void { this.vehiculo.empresaSatelital = e.name; this.vehiculo.codigoSatelital = e.id; }
+  selectMarca(e: any): void {
+    this.vehiculo.marca = e.name;
+    this.vehiculo.codigoMarca = e.id;
+    this.facade.getLineas(e.id).then((d) => {
+      this.dataLineas = d;
+    });
+  }
+  selectLinea(e: any): void {
+    this.vehiculo.linea = e.name;
+    this.vehiculo.codigoLinea = e.id;
+  }
+  selectColor(e: any): void {
+    this.vehiculo.color = e.name;
+    this.vehiculo.codigoColor = e.id;
+  }
+  selectCarroceria(e: any): void {
+    this.vehiculo.carroceria = e.name;
+    this.vehiculo.codigoCarroceria = e.id;
+  }
+  selectSatelital(e: any): void {
+    this.vehiculo.empresaSatelital = e.name;
+    this.vehiculo.codigoSatelital = e.id;
+  }
 
   onChangeSearch(_: any) {}
   onFocused(_: any) {}
@@ -372,23 +492,35 @@ export class VehiculoComponent implements OnInit {
   onChangeSatelital(_: any) {}
   onFocusedSatelital(_: any) {}
 
-  reseteVehicle(): void { this.nuevoVehiculo = true; this.vehiculo.placa = ''; this.vehiculo.claseVehiculo = ''; }
-  resetVehicle():  void {
+  reseteVehicle(): void {
+    this.nuevoVehiculo = true;
+    this.vehiculo.placa = '';
+    this.vehiculo.claseVehiculo = '';
+  }
+  resetVehicle(): void {
     this.formVehicle.reset();
-    Object.keys(this.vehiculo).forEach(k => this.vehiculo[k] = '');
+    Object.keys(this.vehiculo).forEach((k) => (this.vehiculo[k] = ''));
     this.vehiculo.articulado = false;
     this.hubImag.fotovehi1.webviewPath = '';
   }
 
-  upperPlaca(e: any):   void { this.searchTerm = e.detail.value?.toUpperCase() ?? ''; }
+  upperPlaca(e: any): void {
+    this.searchTerm = e.detail.value?.toUpperCase() ?? '';
+  }
   chartsCelular(cel: string): void {
-    this.vehiculo.celularPropietariox3   = cel.slice(0, 3);
+    this.vehiculo.celularPropietariox3 = cel.slice(0, 3);
     this.vehiculo.celularPropietarioLast = cel.charAt(cel.length - 1);
   }
 
-  setOpenVehiculo(v: boolean): void { this.isModalOpen = v; }
-  setOpenCode(v: boolean):     void { this.modalCodeOpen = v; }
-  onWillPresent():             void { this.canDismissOverride = false; }
+  setOpenVehiculo(v: boolean): void {
+    this.isModalOpen = v;
+  }
+  setOpenCode(v: boolean): void {
+    this.modalCodeOpen = v;
+  }
+  onWillPresent(): void {
+    this.canDismissOverride = false;
+  }
   onDismissChange(v: boolean): void {
     this.dismissChange.emit(v);
     this.canDismissOverride = v;
@@ -405,8 +537,8 @@ export class VehiculoComponent implements OnInit {
       header: '¿Seguro desea salir?',
       buttons: [
         { text: 'Sí', role: 'confirm', handler: () => this.resetVehicle() },
-        { text: 'No', role: 'cancel' }
-      ]
+        { text: 'No', role: 'cancel' },
+      ],
     });
     await actionSheet.present();
     const { role } = await actionSheet.onWillDismiss();
@@ -414,8 +546,13 @@ export class VehiculoComponent implements OnInit {
   };
 
   async addToCamera(name: string, rotate: any): Promise<void> {
-    this.loadingData = await this.loading.create({ message: 'Guardando Foto..' });
-    this.photo.addNewToCamera(name).then(da => { this.loadingData.present(); this.processImage(da, name, rotate); });
+    this.loadingData = await this.loading.create({
+      message: 'Guardando Foto..',
+    });
+    this.photo.addNewToCamera(name).then((da) => {
+      this.loadingData.present();
+      this.processImage(da, name, rotate);
+    });
   }
 
   async processImage(da: any, name: string, rotate: any): Promise<void> {
@@ -428,7 +565,7 @@ export class VehiculoComponent implements OnInit {
       const compressed = await this.imageCompressor.compressImage(rawSource, {
         maxDimension: 1024,
         quality: 0.8,
-        preferredFormat: 'image/webp'
+        preferredFormat: 'image/webp',
       });
       da.webviewPath = compressed.dataUrl;
       da.base64 = compressed.dataUrl;
@@ -440,42 +577,56 @@ export class VehiculoComponent implements OnInit {
     }
   }
 
-  async cambiarVehiculoActivo(json: { placa: string; cedula: string }): Promise<void> {
+  async cambiarVehiculoActivo(json: {
+    placa: string;
+    cedula: string;
+  }): Promise<void> {
     await this.facade.cambiarVehiculoActivo(json);
   }
 
-  async presentAlert(title: string, subheader: string, desc: string, botton: string): Promise<void> {
-    const alert = await this.alertController.create({ header: title, subHeader: subheader, message: desc, buttons: [botton] });
+  async presentAlert(
+    title: string,
+    subheader: string,
+    desc: string,
+    botton: string,
+  ): Promise<void> {
+    const alert = await this.alertController.create({
+      header: title,
+      subHeader: subheader,
+      message: desc,
+      buttons: [botton],
+    });
     await alert.present();
   }
 
   private setStatusBarColor(): void {
-    if (this.platform.is('android')) StatusBar.setBackgroundColor({ color: '#0094DA' });
+    if (this.platform.is('android'))
+      StatusBar.setBackgroundColor({ color: '#0094DA' });
     else if (this.platform.is('ios')) StatusBar.setStyle({ style: Style.Dark });
   }
 
   private populateFormFromData(datos: any): void {
-    this.vehiculo.codigoTerce        = datos.codigoTercerox;
-    this.vehiculo.codigoMarca        = datos.codigoVehmarca;
-    this.vehiculo.codigoLinea        = datos.codigoVehlinea;
-    this.vehiculo.codigoClase        = datos.codigoVehclase;
-    this.vehiculo.codigoColor        = datos.codigoVehcolor;
-    this.vehiculo.codigoCarroceria   = datos.codigoVehcarro;
-    this.vehiculo.marca              = datos.nombreVehmarca;
-    this.vehiculo.carroceria         = datos.nombreVehcarro;
-    this.vehiculo.claseVehiculo      = datos.nombreClaseVeh;
-    this.vehiculo.linea              = datos.nombreVehlinea;
-    this.vehiculo.color              = datos.nombreVehcolor;
-    this.vehiculo.modelo             = datos.numeroModeloxx;
-    this.vehiculo.usuarioSatelital   = datos.sateliUsuariox;
-    this.vehiculo.claveSatelital     = datos.satelContrasen;
-    this.vehiculo.codigoSatelital    = datos.sateliEmpresax;
-    this.vehiculo.empresaSatelital   = datos.nombreAppempgp;
-    this.vehiculo.cuentaSatelital    = datos.satelCuentaxx;
+    this.vehiculo.codigoTerce = datos.codigoTercerox;
+    this.vehiculo.codigoMarca = datos.codigoVehmarca;
+    this.vehiculo.codigoLinea = datos.codigoVehlinea;
+    this.vehiculo.codigoClase = datos.codigoVehclase;
+    this.vehiculo.codigoColor = datos.codigoVehcolor;
+    this.vehiculo.codigoCarroceria = datos.codigoVehcarro;
+    this.vehiculo.marca = datos.nombreVehmarca;
+    this.vehiculo.carroceria = datos.nombreVehcarro;
+    this.vehiculo.claseVehiculo = datos.nombreClaseVeh;
+    this.vehiculo.linea = datos.nombreVehlinea;
+    this.vehiculo.color = datos.nombreVehcolor;
+    this.vehiculo.modelo = datos.numeroModeloxx;
+    this.vehiculo.usuarioSatelital = datos.sateliUsuariox;
+    this.vehiculo.claveSatelital = datos.satelContrasen;
+    this.vehiculo.codigoSatelital = datos.sateliEmpresax;
+    this.vehiculo.empresaSatelital = datos.nombreAppempgp;
+    this.vehiculo.cuentaSatelital = datos.satelCuentaxx;
     this.vehiculo.celularPropietario = datos.celularPropietario;
-    this.vehiculo.fechaSoat          = datos.fechaxSoatxxxx ?? '';
-    this.vehiculo.fechaTecno         = datos.fechaxTecnimec ?? '';
-    this.vehiculo.articulado         = datos.tipoxxVehiculo === 'ARTICULADO';
+    this.vehiculo.fechaSoat = datos.fechaxSoatxxxx ?? '';
+    this.vehiculo.fechaTecno = datos.fechaxTecnimec ?? '';
+    this.vehiculo.articulado = datos.tipoxxVehiculo === 'ARTICULADO';
     if (datos.celularPropietario) this.chartsCelular(datos.celularPropietario);
   }
 }

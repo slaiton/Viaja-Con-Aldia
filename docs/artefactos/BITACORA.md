@@ -6,6 +6,7 @@ Plantilla:
 
 ```md
 ## AAAA-MM-DD · Título corto
+
 - **Pedido:** qué se pidió, en una línea.
 - **Cambios:** archivos tocados y qué cambió en cada uno.
 - **Verificación:** qué se probó (lint, build, pruebas, app) y el resultado. Lo que no se verificó, se dice.
@@ -15,7 +16,27 @@ Plantilla:
 
 ---
 
+Hola FerneyTF,
+
+DevSentinel AI analizó tu push a feature/hd (commit 03dffc7): ❌ NO APTO.
+
+Score: 24/100 — Riesgo: high
+
+La intención de revertir Angular 21 a Angular 18 coincide con el stack obligatorio y los cambios de metadatos standalone son coherentes con NgModules. Sin embargo, el lockfile queda en Angular 18.2.14, versión marcada por Trivy con múltiples vulnerabilidades altas, incluidas XSS y fugas de datos. La reversión también mantiene un toolchain de lint conocido como incompatible, usa rangos abiertos, reduce cobertura de pruebas de dominio y no registra el trabajo ni sus verificaciones en la bitácora obligatoria. Los avisos CSRF de Semgrep no se reportan como defectos del commit porque son preexistentes y la regla aplicada corresponde a plantillas Django, no a Angular.
+
+[CRITICAL] El lockfile incorpora una versión de Angular afectada por múltiples vulnerabilidades altas (package-lock.json)
+El cambio resuelve @angular/common, @angular/compiler y @angular/core a 18.2.14 (package-lock.json:621-624, 637-640 y 735-738). Trivy confirma que esta resolución introduce vulnerabilidades nuevas de XSS, fuga de tokens XSRF, filtración o reutilización de respuestas, envenenamiento de caché y denegación de servicio, incluidas CVE-2025-66035, CVE-2026-22610, CVE-2026-27970, CVE-2026-32635, CVE-2026-50170 y CVE-2026-69151. Varias afectan directamente componentes runtime del cliente y compilador de plantillas; por tanto, publicar esta resolución mantendría una superficie de ataque conocida.
+[HIGH] La reversión usa rangos abiertos y deja el toolchain Angular/ESLint sin una resolución reproducible (package.json)
+Aunque volver a Angular 18 concuerda con el perfil declarado, package.json:16-21 y 52-60 usa ^18.2.0, por lo que una instalación futura puede resolver minors distintos a los auditados. Además, el conjunto de lint mezcla builder 18, plugins 17/18, TypeScript ESLint 6 y ESLint 10 (package.json:53-68). La bitácora ya documenta que lint no era ejecutable por incompatibilidad de @angular-eslint/builder con ESLint 10 (docs/artefactos/BITACORA.md:28). Mantener esa combinación al revertir el toolchain conserva una validación obligatoria rota y permite que el resultado de instalación varíe con el tiempo.
+[HIGH] La reversión elimina pruebas obligatorias de validación de DTO incompleto (src/app/domain/consentimiento.mapper.spec.ts)
+En el commit analizado se revierten cambios del commit 55c74d3, incluida la cobertura del mapper de consentimiento. En el estado resultante aún aparecen las pruebas de rechazo en src/app/domain/consentimiento.mapper.spec.ts:25-29 y 47-50, pero el diff completo del commit muestra que fueron retiradas respecto del padre inmediato durante la reversión. Estas pruebas protegen el límite entre DTO y modelo frente a respuestas nulas o incompletas y pertenecen a domain/, donde el perfil exige pruebas unitarias sustantivas. Eliminarlas reduce la protección de un contrato de datos sensible sin que la reversión de Angular justifique cambiar comportamiento o cobertura de dominio.
+[MEDIUM] El commit modifica archivos sin registrar la reversión en la bitácora obligatoria (docs/artefactos/BITACORA.md)
+El commit cambia package.json, package-lock.json, tsconfig.json y numerosos archivos TypeScript, pero la primera entrada visible de docs/artefactos/BITACORA.md:18-30 describe correcciones de consentimiento y no esta reversión de Angular. Tampoco BITACORA.md figura entre los archivos modificados. Falta registrar qué se revirtió, qué verificaciones se ejecutaron y qué quedó pendiente, lo cual impide auditar build, lint, pruebas y escaneo tras un cambio transversal de toolchain.
+[MEDIUM] El ajuste NgModule de Login es correcto, pero su única prueba no valida el flujo afectado (src/app/features/login/pages/login.page.ts)
+Quitar standalone:false es compatible con Angular 18 y con la declaración explícita de LoginPage en src/app/features/login/login.module.ts:11-20. Sin embargo, login.page.spec.ts:21-23 solo contiene should create, prueba que la estrategia del proyecto declara insuficiente. El archivo de autenticación maneja sesión, auto-login, OTP y navegación (login.page.ts:39-68), pero la reversión del framework no aporta evidencia automatizada de que estos comportamientos sigan funcionando con Angular 18.
+
 ## 2026-12-04 · Corregir hallazgos Sentinel del consentimiento
+
 - **Pedido:** Corregir los hallazgos del análisis DevSentinel para el flujo de Habeas Data.
 - **Cambios:**
   - `src/environments/environment.example.ts`: Plantilla segura con URL pública y versión; sin nombres ni valores de credenciales de servicio o secretos.
@@ -30,6 +51,7 @@ Plantilla:
 - **Commit sugerido:** `fix(seguridad): atender hallazgos sentinel del consentimiento`
 
 ## 2026-12-04 · Mejorar la pantalla móvil de Habeas Data
+
 - **Pedido:** Aprovechar mejor el espacio disponible y embellecer el paso de autorización, manteniendo el estilo del registro.
 - **Cambios:**
   - `src/app/features/tramite-registro/components/paso-otp/paso-otp.component.html`: Jerarquía visual con icono, indicador de progreso, encabezado del documento, aceptación resaltada y acciones claras.
@@ -39,6 +61,7 @@ Plantilla:
 - **Commit sugerido:** `style(registro): mejorar pantalla movil de habeas data`
 
 ## 2026-12-04 · Mostrar Habeas Data después de validar la cédula
+
 - **Pedido:** Al iniciar un registro nuevo, pedir primero la cédula y mostrar después una pantalla independiente de Habeas Data para aceptar.
 - **Cambios:**
   - `src/app/features/tramite-registro/components/paso-otp/paso-otp.component.ts` y `.html`: El flujo inicial ahora separa cédula, aviso/aceptación y datos de placa/celular; la aceptación exitosa desbloquea el formulario de datos.
@@ -54,6 +77,7 @@ Plantilla:
 - **Commit sugerido:** `fix(registro): mostrar habeas data después de validar la cédula`
 
 ## 2026-12-03 · Integración de Habeas Data en registro de conductor
+
 - **Pedido:** Consumir en el frontend el aviso y el registro de aceptación de Habeas Data existentes en el backend para el flujo de registro.
 - **Cambios:**
   - `src/app/features/tramite-registro/services/tramite-registro.facade.ts` y `tramite-registro-error.helper.ts`: Carga del aviso público al llegar al paso sin sesión; registro de la aceptación explícita antes de solicitar el OTP; bloquea la solicitud si falta aviso, contenido o aceptación y muestra errores/reintento.
@@ -68,6 +92,7 @@ Plantilla:
 - **Commit sugerido:** `feat(registro): integrar consentimiento de habeas data antes del otp`
 
 ## 2026-12-02 · Corrección de Enturnamiento (`/turnos`) y selección de regionales
+
 - **Pedido:** Diagnosticar y corregir el módulo `/turnos` porque el conductor no podía escoger las regionales de origen/destino ni en sesión OTP Aldia ni en `ionic serve`.
 - **Cambios:**
   - `src/app/core/models/turno.model.ts`: Tipado estricto (`TurnoCreateResponse`, `ZonaGpsResponse`, `SelectorContext`), estado `modalSelectorOrigenOpen`, `filtroOrigen`, `selectorContext` y `regionalesCatalogo`.
@@ -87,6 +112,7 @@ Plantilla:
 - **Commit sugerido:** `fix(turnos): habilitar seleccion manual de origen, aislar modales y desbloquear regionales en sesion OTP`
 
 ## 2026-12-02 · Restauración funcional de fotos, documentos y tiempos de respuesta
+
 - **Pedido:** Restaurar funcionalidad de subida/visualización de fotos y documentos y eliminar la lentitud al navegar tras el merge `e0eab99` y la configuración vacía de `authUser`/`authPassword`.
 - **Cambios:**
   - `src/environments/environment.ts` y `src/environments/environment.prod.ts` (locales, ignorados por git): Poblados `authUser` y `authPassword` dentro de `aldia` con las credenciales operativas previas al merge, conservando `uri`, `client_id` y `client_secret`.
@@ -105,6 +131,7 @@ Plantilla:
 - **Commit sugerido:** `fix(datos,performance): corregir llamadas duplicadas, caché de vehículo y omisión 3SL en sesión Aldia`
 
 ## 2026-12-01 · Reparación de conflictos de merge tras pull (PR #2 / bf62c0e)
+
 - **Pedido:** Validar errores reportados tras `git pull` en `registro.page.ts` y corregir los conflictos de merge que rompieron compilación y guard.
 - **Cambios:**
   - `package.json`: Eliminada la clave duplicada `"@ionic/angular-toolkit": "^10.0.0"` (conservando `"^11.0.1"`) y corregida la sintaxis JSON inválida en `"engines"` (eliminando el `"node"` duplicado sin coma y dejando `"node": ">=18.19.0", "npm": "*"`).
@@ -122,6 +149,7 @@ Plantilla:
 - **Commit sugerido:** `fix(merge): reparar conflictos de merge en package.json, login.guard y user.service`
 
 ## 2026-11-30 · Datos ficticios explícitos en session.store.spec.ts (DevSentinel)
+
 - **Pedido:** Reemplazar nombres, cédulas y placas con apariencia real por constantes sintéticas/ficticias explícitas en `src/app/core/session/session.store.spec.ts` para cerrar el hallazgo MEDIUM de DevSentinel.
 - **Cambios:**
   - `src/app/core/session/session.store.spec.ts`: Declaradas constantes explícitas (`FICTITIOUS_CONDUCTOR_NAME`, `FICTITIOUS_CEDULA`, `FICTITIOUS_PLACA`, `FICTITIOUS_PLACA_RAW`, `FICTITIOUS_ACCESS_TOKEN`, `FICTITIOUS_REFRESH_TOKEN`, `FICTITIOUS_ROTATED_ACCESS_TOKEN`, `FICTITIOUS_ROTATED_REFRESH_TOKEN`, `FICTITIOUS_LEGACY_TOKEN`, `FICTITIOUS_LEGACY_CONDUCTOR`, `FICTITIOUS_LEGACY_PLACA`, `FICTITIOUS_LEGACY_3SL`) y utilizadas en los 5 casos de prueba en sustitución de literales con apariencia real.
@@ -130,6 +158,7 @@ Plantilla:
 - **Commit sugerido:** `test(session): emplear datos ficticios explicitos en pruebas unitarias de session store`
 
 ## 2026-11-30 · Pulido final DevSentinel: OnPush, tokens CSS, compactación HTML y limpieza setAldiaSession
+
 - **Pedido:** Subsanar los 4 hallazgos menores del diff (ChangeDetectionStrategy.OnPush, tokens CSS sin literales en SCSS, compactación de tramite-registro.page.html < 190 líneas y eliminación de escrituras duplicadas localStorage.setItem en setAldiaSession con prueba unitaria).
 - **Cambios:**
   - `src/app/features/tramite-registro/components/estado-tramite/estado-tramite.component.ts`: Incorporado `changeDetection: ChangeDetectionStrategy.OnPush`.
@@ -142,6 +171,7 @@ Plantilla:
 - **Commit sugerido:** `refactor(registro): pulido onpush, tokens css, compactacion html y limpieza de setAldiaSession`
 
 ## 2026-11-30 · Cierre definitivo DevSentinel: Alternativa A (aislamiento total de REGISTRO)
+
 - **Pedido:** Aplicar la Alternativa A para eliminar la promoción y persistencia artificial en cliente, aislar REGISTRO 100% en memoria con clearRegistroSession(), mostrar estado APROBADO en estado-tramite para redirigir a /login y cerrar definitivamente los hallazgos de DevSentinel.
 - **Cambios:**
   - `src/app/core/session/session.store.ts`: Eliminados `promoteRegistroToActiva()` y `persistActivaSession()`; `setAldiaSession()` restablecido directo para login `ACTIVA`; agregado método explícito `clearRegistroSession()` que resetea el estado en memoria sin tocar `token_3sl` ni `localStorage`; `setAldiaRegistroSession()` mantiene aislamiento 100% en memoria preservando `token_3sl`.
@@ -154,6 +184,7 @@ Plantilla:
 - **Commit sugerido:** `fix(registro): aislamiento total de sesion registro y redireccion a login tras aprobacion`
 
 ## 2026-11-27 · Ajuste quirúrgico DevSentinel: Promoción ACTIVA persistente y preservación de `token_3sl`
+
 - **Pedido:** Preservar `token_3sl` al iniciar sesión `REGISTRO`, persistir las llaves operativas y legacy al promover `REGISTRO` → `ACTIVA` para sobrevivir recargas, y validar recarga/promoción en `session.store.spec.ts`.
 - **Cambios:**
   - `src/app/core/session/session.store.ts`: Separadas las listas `ALDIA_OPERATIONAL_STORAGE_KEYS` (sin `token_3sl`) y `ALL_STORAGE_KEYS` (`[...ALDIA_OPERATIONAL_STORAGE_KEYS, KEY_LEGACY_TOKEN_3SL]`). `setAldiaRegistroSession()` limpia únicamente `ALDIA_OPERATIONAL_STORAGE_KEYS` manteniendo `token_3sl`; extraído `persistActivaSession()` compartido entre `setAldiaSession()` y `promoteRegistroToActiva()` para desactivar `inMemoryOnly`, persistir claves `ACTIVA` + legacy (`token`, `conductor`, `placa`), eliminar `aldia_tramite_id` y permitir que `updateRotatedTokens()` persista tras la promoción.
@@ -163,6 +194,7 @@ Plantilla:
 - **Commit sugerido:** `fix(session): persistir sesion ACTIVA al promover REGISTRO y preservar token_3sl`
 
 ## 2026-11-27 · Bloque 4 DevSentinel (Final): Sesión REGISTRO en memoria y cierre de Gate
+
 - **Pedido:** Aislar completamente la sesión `REGISTRO` en memoria dentro de `SessionStore` sin escribir tokens/llaves en `localStorage`, retirar el puente `snake_case` residual y cerrar el gate DevSentinel con pruebas y build en verde.
 - **Cambios:**
   - `src/app/core/session/session.store.ts`: `setAldiaRegistroSession()` recibe directamente `VerificarRegistroResult` (`camelCase`), limpia cualquier residuo previo en `StorageService`/`localStorage` mediante `clearPersistedKeys()` y almacena la sesión únicamente en memoria (`inMemoryOnly = true`). `updateRotatedTokens()` mantiene los tokens renovados en memoria mientras sea sesión `REGISTRO` o `inMemoryOnly`. `promoteRegistroToActiva()` promueve a `'ACTIVA'` y `tramiteId: null` en memoria sin persistir tokens en `localStorage`. `hasAldiaSession()`, `isSessionValid()`, `getAldiaAccessToken()`, `getAldiaRefreshToken()` y los getters `accessToken` / `refreshToken` evalúan primero el snapshot en memoria; `setAldiaSession()` operativo (`ACTIVA`) permanece intacto.
@@ -173,6 +205,7 @@ Plantilla:
 - **Commit sugerido:** `feat(session,gate): aislar sesion REGISTRO en memoria en SessionStore y cerrar gate DevSentinel`
 
 ## 2026-11-27 · Bloque 3 DevSentinel: Pruebas unitarias sustantivas (Domain + Facade + Interceptor)
+
 - **Pedido:** Crear pruebas unitarias sustantivas para las APIs de dominio, mapper, `TramiteRegistroFacade` y `AuthInterceptor` sin modificar código de producción ni archivos congelados.
 - **Cambios:**
   - `src/app/domain/tramite-registro.mapper.spec.ts`: Cobertura DTO → Dominio (`BORRADOR`, `APROBADO`, listas y nulos), Dominio → DTO (payloads `snake_case`) y `mapHttpError` (`409`, `422`, `429`).
@@ -185,6 +218,7 @@ Plantilla:
 - **Commit sugerido:** `test(registro,domain,auth): pruebas unitarias de mapper, apis, facade e interceptor`
 
 ## 2026-11-27 · Bloque 2 DevSentinel: Arquitectura limpia de `tramite-registro`
+
 - **Pedido:** Desacoplar `TramiteRegistroFacade`, convertir los 5 componentes hijos en presentacionales puros (`@Input`/`@Output`), limpiar `TramiteRegistroPage`, centralizar feedback en `UiFeedbackService` y bloquear saltos sin prerrequisitos en el stepper.
 - **Cambios:**
   - `src/app/features/tramite-registro/services/tramite-registro-error.helper.ts`: Funciones puras `parsearErrorTramite`, `recalcularPasosTramite`, `tieneEntidadConDatos` y `puedeAccederAEtapa`.
@@ -198,6 +232,7 @@ Plantilla:
 - **Commit sugerido:** `refactor(tramite-registro): arquitectura limpia con presentacionales puros, recursos y helper de errores`
 
 ## 2026-11-27 · Bloque 1 DevSentinel: Core, Interceptor, Mappers/shareReplay y capa Core/UI
+
 - **Pedido:** Resolver hallazgos Core/Dominio de la auditoría DevSentinel sin alterar funcionalidad ni tocar `session.store.ts`, `storage.service.ts` ni archivos congelados.
 - **Cambios:**
   - `src/app/core/services/core-logger.service.ts`: Retirado `console.info(...)` en `info()`; mantiene exclusivamente el buffer circular en memoria.
@@ -211,6 +246,7 @@ Plantilla:
 - **Commit sugerido:** `refactor(core,domain): hardening interceptor, shareReplay catalogos, mappers tramite y ui-feedback`
 
 ## 2026-11-27 · Pulido final Paso 4: exclusión de soportes técnicos/redundantes y orden lógico por bloques
+
 - **Pedido:** Excluir `foto_diferencial`, `recibo_bascula`, `contrato_autorizacion` y `foto_conductor_cara` del Paso 4 y organizar los soportes en bloques ordenados con etiquetas claras y pares frontal/posterior contiguos.
 - **Cambios:**
   - `src/app/features/tramite-registro/components/paso-documentos/paso-documentos.component.ts` y `.html`:
@@ -222,6 +258,7 @@ Plantilla:
 - **Commit sugerido:** `refactor(registro): ordenar soportes en bloques lógicos y excluir documentos técnicos en Paso 4`
 
 ## 2026-11-27 · Paso 4: selector nativo Cámara/Galería y exclusión de soportes backoffice
+
 - **Pedido:** Ofrecer selector dual nativo Cámara/Galería al adjuntar fotos en Paso 4 y excluir soportes administrativos/externos de backoffice de las tarjetas visibles al conductor.
 - **Cambios:**
   - `src/app/features/tramite-registro/components/paso-documentos/paso-documentos.component.ts`:
@@ -232,6 +269,7 @@ Plantilla:
 - **Commit sugerido:** `feat(registro): selector CameraSource.Prompt y exclusión de soportes backoffice en Paso 4`
 
 ## 2026-11-27 · Eliminación de bucle infinito de Change Detection en Paso 4 (Documentos)
+
 - **Pedido:** Corregir el congelamiento del navegador ("¿Deseas esperar?") al entrar al Paso 4 (`documentos`) causado por recreación continua del DOM durante Change Detection.
 - **Cambios:**
   - `src/app/features/tramite-registro/components/paso-documentos/paso-documentos.component.ts`: Eliminados getters mutables (`seccionesActivas`, `conductorListo`, `vehiculoListo`, `totalArchivos`) y métodos llamados en plantilla (`archivoCargado`, `estaSubiendo`, `tamanoKb`). Implementado `ChangeDetectionStrategy.OnPush`, `ngOnInit` + `ngOnChanges` con `reconstruirVista()` para precomputar propiedades estáticas planas (`DocumentoItemView` con `archivo`, `tamanoLabel`, `subiendo`), además de `trackBySeccion`, `trackByDocumento` y `trackByFaltante`.
@@ -242,6 +280,7 @@ Plantilla:
 - **Commit sugerido:** `perf(registro): eliminar bucle de renderizado en paso-documentos con OnPush y trackBy`
 
 ## 2026-11-27 · Instrumentación CoreLoggerService y transición directa Paso 3 → Paso 4
+
 - **Pedido:** Diagnosticar con trazas limpias (`CoreLoggerService.info`) por qué el botón Continuar del Paso 3 (Opcionales) no avanzaba al Paso 4 y garantizar transición inmediata y resiliente a `documentos`.
 - **Cambios:**
   - `src/app/core/services/core-logger.service.ts`: Añadido método `info(context, meta?)` que registra en el buffer circular e imprime en `console.info` únicamente en modo no productivo (`!environment.production`).
@@ -254,6 +293,7 @@ Plantilla:
 - **Commit sugerido:** `fix(registro): instrumentar trazas Paso 3 y garantizar transición directa a Paso 4`
 
 ## 2026-11-27 · Corrección bloqueo Paso 3 (Opcionales) y EmptyError en getData3SL
+
 - **Pedido:** Desbloquear avance desde el Paso 3 (Opcionales) hacia el Paso 4 cuando no se agregan entidades opcionales, y eliminar `EmptyErrorImpl: no elements in sequence` en flujos reactivos (`getData3SL` / `ConductorApi` / `AppComponent`).
 - **Cambios:**
   - `src/app/features/tramite-registro/services/tramite-registro.facade.ts`: En `eliminarEntidadOpcional()`, si la entidad no existe en el trámite actual (`!this.tieneEntidad(...)`) retorna `true` sin disparar `DELETE` innecesario, y si el backend responde `404` libera `guardando: false` y retorna `true` silenciosamente.
@@ -266,6 +306,7 @@ Plantilla:
 - **Commit sugerido:** `fix(registro): desbloquear paso opcionales y blindar flujos contra EmptyError`
 
 ## 2026-11-27 · Blindaje de catálogos (500/404) y búsqueda en selector de ciudad
+
 - **Pedido:** Defender `CatalogosAppApi.obtenerCatalogo()` contra respuestas HTTP 500/404 y timeout que congelaban `forkJoin` en `ngOnInit` de los componentes de registro. Agregar filtro de búsqueda tipo autocompletar para el selector de ciudad.
 - **Cambios:**
   - `src/app/domain/catalogos-app.api.ts`: Reemplazado `catchError` parcial (solo 404 → re-throw en 500) por `timeout(8000)` + `catchError` universal que loguea vía `CoreLoggerService`, cachea `[]` en error y siempre retorna `of([])`. Eliminados imports `HttpErrorResponse` y `throwError` ya no usados.
@@ -278,12 +319,13 @@ Plantilla:
 - **Commit sugerido:** `fix(catalogos): catchError universal + búsqueda ciudad en paso-conductor`
 
 ## 2026-11-26 · Pulido UX/UI y Corrección de Scroll — Módulo Trámite de Registro
+
 - **Pedido:** Corregir el corte de scroll en pantalla móvil dentro de `src/app/features/tramite-registro/`, alinear la estética visual con `Viaja-Con-Aldia` (`#0094DA`, `#F3F6F9`, tarjetas blancas, `Atkinson Hyperlegible`), organizar formularios con acordeones y convertir el Paso 4 en checklist visual amigable.
 - **Cambios:**
   - `src/app/features/tramite-registro/pages/tramite-registro.page.*`: Eliminado `:host { height: 100% }` que bloqueaba el scroll de Ionic; implementado `<ion-header>` corporativo con placa/cédula, indicador **"Paso X de 4"**, `<ion-progress-bar>`, `<ion-content>` con `--padding-bottom: 96px` y `scrollToTop(250)` al cambiar de etapa.
   - `src/app/features/tramite-registro/components/paso-conductor/`: Tarjetas blancas limpias, campos táctiles `fill="outline"`, bloque visible de Datos básicos y Licencia + acordeones (`ion-accordion-group`) para Seguridad Social y Emergencia/Banco, hints de validación claros y botón **"Guardar y continuar →"**.
   - `src/app/features/tramite-registro/components/paso-vehiculo/`: Tarjeta blanca principal + acordeones para Documentos (SOAT/Tecnomecánica) y Características técnicas/GPS.
-  - `src/app/features/tramite-registro/components/paso-opcionales/`: Interruptores claros (*"¿Llevas Tráiler?"*, *"¿El propietario es otra persona?"*, *"¿Hay Tenedor?"*) ocultando formularios innecesarios.
+  - `src/app/features/tramite-registro/components/paso-opcionales/`: Interruptores claros (_"¿Llevas Tráiler?"_, _"¿El propietario es otra persona?"_, _"¿Hay Tenedor?"_) ocultando formularios innecesarios.
   - `src/app/features/tramite-registro/components/paso-documentos/`: Checklist visual con íconos, badges **"Cargado ✓"** / **"Pendiente"** y botón **"Enviar solicitud a ALDÍA"**.
   - `src/app/features/tramite-registro/components/estado-tramite/`: Ajustada tarjeta blanca coherente con la paleta del módulo.
 - **Verificación:** Compilación limpia verificada con `npx ng build` (Exit Code 0, 0 errores, **0 warnings de presupuesto CSS** en todos los componentes). Ningún archivo congelado modificado, cero `console.*`, cero `any` explícitos, cero `.spec.ts` nuevos y cero commits.
@@ -293,6 +335,7 @@ Plantilla:
 ---
 
 ## 2026-11-26 · Fase 4 Migración Registro 3SL → Trámites Aldía: Campos Completos, Soportes, Envío Final y Limpieza
+
 - **Pedido:** Completar campos faltantes de Licencia y Seguridad Social en Conductor, flujo guiado de avance entre pasos, Paso 4 de evidencias fotográficas con `PhotoService` (`POST /tramites/{id}/archivos`) y envío a revisión (`POST /tramites/{id}/enviar`), retiro del bypass temporal en `registro.page.ts` y supresión de peticiones 401 residuales de 3SL sin sesión.
 - **Cambios:**
   - `src/app/features/tramite-registro/components/paso-conductor/`: Añadidos bloques completos de Licencia (`pase_conduccion`, `categoria_pase` C1/C2/C3, `vigencia_pase`), Seguridad Social (EPS, ARL y AFP con números y vigencias), grupo sanguíneo RH, referencia personal/familiar y acción **"Guardar y continuar a Vehículo"**.
@@ -310,6 +353,7 @@ Plantilla:
 ---
 
 ## 2026-11-26 · Fase 3 Migración Registro 3SL → Trámites Aldía: Feature Modular `tramite-registro`
+
 - **Pedido:** Construir la nueva feature modular `src/app/features/tramite-registro/` con UI corporativa, gestión OTP de inicio de registro, formularios reactivos de conductor/vehículo/opcionales con catálogos dinámicos y degradación ante `404`, gestión de estados `BORRADOR`/`ENVIADO`/`RECHAZADO` y enrutamiento de `/registro` hacia el nuevo módulo sin tocar archivos congelados.
 - **Cambios:**
   - `src/app/features/tramite-registro/services/tramite-registro.facade.ts`: Estado reactivo del trámite (`SIN_SESION`, `BORRADOR`, `ENVIADO`, `RECHAZADO`, `APROBADO`), invocación OTP (`iniciar`/`verificar`), hidratación de pasos, guardado parcial de ítems, eliminación de opcionales y reapertura de trámites rechazados.
@@ -327,6 +371,7 @@ Plantilla:
 ---
 
 ## 2026-11-26 · Fase 2 Migración Registro 3SL → Trámites Aldía: Protección de Navegación (LoginGuard + LoginPage)
+
 - **Pedido:** Implementar la Fase 2 en `Viaja-Con-Aldia` para aislar sesiones en estado `REGISTRO` impidiendo su ingreso a `/home` o rutas operativas, y gestionar `403 REGISTRO_PENDIENTE` en `LoginPage`.
 - **Cambios:**
   - `src/app/guard/login.guard.ts`: Verifica `isSessionValid()`, limpia y redirige a `/login` si expiró; bloquea rutas operativas y redirige a `/registro` si `isRegistroSession()` es `true`; permite acceso únicamente si `isActiveConductorSession()` es `true`.
@@ -339,6 +384,7 @@ Plantilla:
 ---
 
 ## 2026-11-26 · Fase 1 Migración Registro 3SL → Trámites Aldía: Modelos, Clientes HTTP y Sesión REGISTRO
+
 - **Pedido:** Implementar exclusivamente la Fase 1 en `Viaja-Con-Aldia`: contratos TypeScript, clientes HTTP (`TramiteRegistroApi`, `CatalogosAppApi`), soporte de sesión en estado `REGISTRO` en `SessionStore` y cobertura de rutas en `AuthInterceptor`.
 - **Cambios:**
   - `src/app/core/models/tramite-registro.model.ts` (nuevo): Interfaces estrictas para los 12 endpoints de registro/trámites/catálogos, payloads de ítems (`CONDUCTOR`, `VEHICULO`, `TRAILER`, `PROPIETARIO`, `TENEDOR`), archivos base64 y respuestas de estado.
@@ -354,6 +400,7 @@ Plantilla:
 ---
 
 ## 2026-11-25 · Desactivación Temporal de Notificaciones Push (Capacitor / Firebase)
+
 - **Pedido:** Desactivar temporalmente llamadas a `@capacitor/push-notifications` y registro de Firebase por falta de `google-services.json`, previniendo cierre forzoso/crash nativo al arrancar la app en Android.
 - **Cambios:**
   - `src/app/core/platform/notification-platform.service.ts`: Comentado el import de `PushNotifications`; métodos `checkPushPermissions()` y `requestPushPermissions()` retornan `{ receive: 'denied' }`, `registerPush()` neutralizado a no-op inmediato (`return;`), y `addPushListener()` retorna handler `{ remove: async () => {} }` sin invocar plugin nativo ni listeners de Capacitor.
@@ -366,6 +413,7 @@ Plantilla:
 ---
 
 ## 2026-11-23 · Implementación y Estabilización Bloque A: Core de Sesión + Login 2FA Conductor (WhatsApp OTP)
+
 - **Pedido:** Implementar y estabilizar exclusivamente el Bloque A para autenticación 2FA de conductor por WhatsApp contra `Aldia-Backend`. Resolver regresión de rebote a `/home` al pulsar "Cerrar sesión", prevenir bloqueos CORS en peticiones HTTP, blindar cola concurrente de refresco y asegurar ciclo de vida limpio en Ionic.
 - **Cambios Realizados:**
   - `src/app/core/session/session.store.ts`:
@@ -397,6 +445,7 @@ Plantilla:
 ---
 
 ## 2026-11-20 · Corrección Visual y Maquetación Semántica del Modal Bloqueante de Capacitaciones
+
 - **Pedido:** Corregir defecto visual en `/home` (`localhost:8100/home`) del `<ion-modal class="modal-capacitaciones-bloqueo">`, donde los bloques del cuerpo se disponían en horizontal y el ícono del encabezado quedaba pegado al texto debido al uso de clases inexistentes de Tailwind CSS.
 - **Causa Raíz:** El modal fue maquetado con utilidades de Tailwind (`flex`, `flex-col`, `space-x-3`, `w-full`, etc.) que no existen en el proyecto (basado en Bootstrap 5 y Ionic 8). Los botones nativos y badges en línea (`inline-block`/`inline-flex`) sin `width: 100%` ni contexto flex vertical se apilaban horizontalmente desbordando el ancho del modal.
 - **Cambios:**
@@ -409,6 +458,7 @@ Plantilla:
 ---
 
 ## 2026-11-13 · Bypass Temporal de Verificación SMS (2FA) en Registro de Vehículo
+
 - **Pedido:** Diseñar e implementar un bypass temporal no destructivo para saltar la validación SMS (2FA) en el registro de vehículo debido a la ausencia del servicio de mensajería en Laravel, permitiendo evaluar el flujo operativo completo hasta el candado de capacitaciones.
 - **Cambios:**
   - `src/app/features/registro/registro.page.ts`: En el método `searchVehicle()`, se asignó `this.codeValidation = true;` y se neutralizó condicionalmente la validación que lanzaba el modal de SMS (`#modalcode`) mediante `if (false /* cedulaTer != null && !this.codeValidation */)`, permitiendo el flujo directo hacia la carga de datos del vehículo sin destruir componentes ni métodos de 2FA.
@@ -419,7 +469,8 @@ Plantilla:
 ---
 
 ## 2026-11-11 · Implementación Operativa de CoreLoggerService con Buffer en Memoria
-- **Pedido:** Reemplazar la fachada vacía de CoreLoggerService por una retención activa de errores en memoria sin console.* para DevSentinel, preservando intacto el contrato de captura en PhotoService y sin generar pruebas unitarias por alcance de fase.
+
+- **Pedido:** Reemplazar la fachada vacía de CoreLoggerService por una retención activa de errores en memoria sin console.\* para DevSentinel, preservando intacto el contrato de captura en PhotoService y sin generar pruebas unitarias por alcance de fase.
 - **Cambios:**
   - `src/app/core/services/core-logger.service.ts`: Implementado buffer circular en memoria (FIFO, máx. 50 registros) con timestamps ISO, sanitización de contexto y métodos de inspección `getRecentErrors()` y `clearLogs()`. Cero dependencias externas y sin llamadas a console.
   - `src/app/core/services/photo.service.ts`: Sin modificaciones; contrato de captura (CameraResultType.Uri) preservado íntegramente tras rollback del bypass.
@@ -428,6 +479,7 @@ Plantilla:
 - **Commit sugerido:** `fix(core): implement operational in-memory error buffer in core logger and update bitacora`
 
 ---
+
 - **Pedido:** Aplicar bypass en `photo.service.ts` para que en entorno Web use `CameraSource.Photos` (selector nativo de archivos) evitando el bloqueo de "No camera found", documentar el análisis técnico real del comportamiento de cámara entre Home y Registro, y registrar creación de `CoreLoggerService` con wrapper de listeners seguros en `notification-platform.service.ts`.
 - **Diagnóstico Técnico de Cámara (Home vs. Registro):**
   1. **Comportamiento en Home (En sesión):** La captura se ejecuta desde la vista raíz del DOM vía `viajeFacade` sin modales de Ionic activos, lo que permite que el web component `<pwa-camera-modal>` se monte directamente en `document.body` y adquiera el stream de video sin interferencias de capas.
@@ -444,6 +496,7 @@ Plantilla:
 ---
 
 ## 2026-11-10 · Solución Definitiva de Cámara Web/Móvil y Saneamiento DevSentinel
+
 - **Pedido:** Corregir definitivamente el fallo "No camera found" al abrir la cámara en entorno Web/PWA y PC (Chrome DevTools / laptops) sin abrir selectores de archivos, eliminando el tipado `any` en `camera-platform.service.ts` y preservando el aislamiento de plugins nativos.
 - **Causa Raíz Identificada:**
   1. **Conflicto de bloqueo de hardware (Device Lock):** El código anterior realizaba una llamada preventiva `navigator.mediaDevices.getUserMedia({ video: true })` inmediatamente antes de abrir `<pwa-camera>`. En Windows, la liberación del stream no es instantánea; cuando `<pwa-camera>` llamaba a su propio `getUserMedia` milisegundos después, el driver de la cámara seguía retenido por el sistema operativo, lanzando `NotReadableError` / `TrackStartError`, lo cual `<pwa-camera>` capturaba internamente y mostraba como "No camera found".
@@ -463,6 +516,7 @@ Plantilla:
 ---
 
 ## 2026-11-10 · Aislamiento de Plugins Nativos en HomePage (DevSentinel Compliance)
+
 - **Pedido:** Eliminar importaciones y usos directos de plugins nativos de Capacitor (`LocalNotifications`, `StatusBar`, `PushNotifications`) en `home.page.ts`, encapsulándolos en wrappers dentro de `core/platform` sin modificar vistas (HTML/SCSS), lógica de negocio, validaciones ni crear pruebas unitarias.
 - **Cambios Realizados:**
   - `src/app/core/platform/notification-platform.service.ts`: Creado servicio `NotificationPlatformService` que encapsula tanto `PushNotifications` (`checkPushPermissions`, `requestPushPermissions`, `registerPush`, `addPushListener`) como `LocalNotifications` (`checkLocalPermissions`, `requestLocalPermissions`, `scheduleLocal`).
@@ -479,6 +533,7 @@ Plantilla:
 ---
 
 ## 2026-11-09 · Corrección Cámara Web/Móvil PWA: Eliminación de "No camera found"
+
 - **Pedido:** Garantizar que la cámara de video en vivo funcione tanto en navegadores como en dispositivos móviles, eliminando el fallo "No camera found" al tomar fotografías de documentos y fotos de perfil, sin sustituir la experiencia por un selector de archivos ni modificar nada ajeno.
 - **Causa Raíz:** En entornos web o laptops con un único dispositivo de video (webcam frontal), `Camera.getPhoto` solicitaba de forma fija `direction: CameraDirection.Rear` (`facingMode: 'environment'`). Al no existir cámara trasera en la computadora, el navegador lanzaba `OverconstrainedError`, provocando que `<pwa-camera>` mostrara el mensaje "No camera found". Además, en `documentos.component.ts` y `registro.page.ts`, el `LoadingController` se presentaba antes de abrir la cámara, tapando e interfiriendo con el modal de captura.
 - **Cambios Realizados:**
@@ -496,6 +551,7 @@ Plantilla:
 ---
 
 ## 2026-11-09 · Refactorización DevSentinel, Fix Alertas de Validación y Blindaje Modal Capacitaciones
+
 - **Pedido:** Subsanar los hallazgos de arquitectura DevSentinel AI preservando la operación y el diseño (#0094DA); descartar suites .spec.ts nuevas por estrategia de refutación en auditoría; corregir fugas de etiquetas HTML en alertas de validación del registro y blindar herméticamente el modal de capacitaciones pendientes frente a la barra de navegación inferior.
 - **Cambios:**
   - `src/app/core/config/api.config.ts`: Creado token de inyección `API_CONFIG` (`ApiConfig`) para eliminar URLs fijas del dominio.
@@ -523,6 +579,7 @@ Plantilla:
 ---
 
 ## 2026-11-06 · Fix OTP Residual en Registro, Acceso a Mis Vehículos y Bloqueo de Capacitaciones
+
 - **Pedido:** Eliminar la aparición indebida del modal SMS OTP al finalizar el registro, habilitar el acceso y navegación bidireccional hacia "Mis Vehículos" (`/vehiculos`) desde el menú de perfil y la placa del Home, e implementar el bloqueo estricto con modal corporativo y revalidación en vivo para conductores con capacitaciones obligatorias pendientes.
 - **Cambios:**
   - `src/app/features/registro/registro.page.ts`:
@@ -588,8 +645,8 @@ Plantilla:
 
 ---
 
-
 ## 2026-11-05 · Bloqueo de Vehículo Inactivo en /home y Cumplimiento Legal en /registro
+
 - **Pedido:** Implementar el bloqueo visual y operativo de vehículos con estado inactivo en 3SL (`datos.numeroEstadoxx !== 'ACTIVO'`) en Cabina (`/home`), impidiendo el enturnamiento con alerta informativa y desactivando el botón de acción principal. En el Asistente de Registro (`/registro`), eliminar la apertura prematura del modal de términos durante la búsqueda de cédula y reubicar la aceptación obligatoria de Términos y Condiciones y Tratamiento de Datos (Habeas Data) mediante checkboxes al final del formulario antes de guardar.
 - **Cambios:**
   - `src/app/features/home/pages/home.page.ts`:
@@ -654,8 +711,8 @@ Plantilla:
 
 ---
 
-
 ## 2026-10-30 · Fase 3 (Pantallas Operativas): Rediseño Preoperacional Modo Asistente Táctil, Dexie Outbox y Aislamiento de Client Secret
+
 - **Pedido:** rediseñar el Preoperacional (`preform.page.ts`) transformándolo en un asistente paso a paso optimizado ergonómicamente para cabina, aislar `client_secret` en la capa API de Dominio, implementar resiliencia Offline-First (caché local de preguntas en Dexie y encolamiento en `db.outbox_queue` si no hay señal o hay timeout), e integrar compresión WebP en cliente (`ImageCompressionService`) para la fotografía final del vehículo.
 - **Cambios:**
   - `src/app/core/models/preoperacional.model.ts` (**nuevo**): interfaces estrictas `PreguntaPreoperacionalRaw`, `PreguntaPreoperacional`, `CategoriaOpcional`, `ItemNoCumple`, `RespuestaPreoperacional`, `PreoperacionalPayload`, `PreoperacionalSubmitResult` y tipos del wizard.
@@ -713,8 +770,8 @@ Plantilla:
 
 ---
 
-
 ## 2026-10-30 · Fase 3 (Pantallas Operativas): Documentos, Semáforo de Vigencias (Mockup v4 Pantalla 8), Compresión WebP y Hotfix de Seguridad Git
+
 - **Pedido:** ejecutar el rediseño de Documentos (`datos.page.ts`) según la Pantalla 8 del Mockup Oficial v4, implementar la arquitectura `DocumentosFacade` desacoplada del monolito anterior (~2 905 líneas), integrar el compresor de fotos WebP en cliente (`ImageCompressionService`) para subidas ligeras (<100 KB), erradicar componentes y llamadas obsoletas, y aplicar hotfix de seguridad para pasar la auditoría de Git (desindexar secretos y `google-services.json` sin borrarlos de disco, crear `src/assets/.well-known/assetlinks.json`).
 - **Cambios:**
   - **Seguridad (Auditoría Git):**
@@ -776,8 +833,8 @@ Plantilla:
 
 ---
 
-
 ## 2026-10-30 · Fase 2 (F2-04): Piloto Arquitectónico "Mis Vehículos" — Split del Monolito + Mockup v4 Pantalla 11
+
 - **Pedido:** refactorizar el monolito `vehiculo.component.ts` (1 293 líneas), extraer lógica hacia `VehiculosFacade` y `VehiculoApi`, eliminar `ViewEncapsulation.ShadowDom` y `import { log } from 'console'`, y reconstruir el HTML/SCSS con el diseño de la Pantalla 11 del Mockup v4 (tarjeta activa con ring azul, tarjetas inactivas con botón outlined, botón fijo inferior "Agregar vehículo").
 - **Cambios:**
   - `src/app/core/models/vehiculo.model.ts`: agregadas interfaces `VehiculoListItem` y `CatalogoItem` para tipar la lista de vehículos y los catálogos de autocomplete.
@@ -829,8 +886,8 @@ Plantilla:
 
 ---
 
-
 ## 2026-10-29 · Fase 2 (F2-02): Servicio de Compresión de Imágenes WebP/JPEG (Canvas HTML5)
+
 - **Pedido:** crear una utilidad central de compresión de imágenes en Angular puro (sin librerías externas) que reciba un `base64`/DataURL o `Blob` de `@capacitor/camera`, use `HTML5 Canvas` para redimensionar manteniendo el aspect ratio (límite 1280px) y exporte en `image/webp` con fallback automático a `image/jpeg` en iOS < 14, garantizando un resultado inferior a 150 KB.
 - **Cambios:**
   - `src/app/core/services/image-compression.service.ts`: creado servicio `@Injectable({ providedIn: 'root' })` con:
@@ -838,7 +895,7 @@ Plantilla:
     - Método público `compressImage(source, options?)`: acepta DataURL o base64 puro (normaliza con `ensureDataUrl()`), carga en `new Image()`, pinta en `HTMLCanvasElement` con fondo blanco (soporte PNG transparente) y exporta.
     - Método público `compressBlob(blob, options?)`: lee con `FileReader.readAsDataURL()` y delega en el mismo pipeline.
     - `calcDimensions()`: escala proporcionalmente solo si el lado mayor supera `maxDimension` (por defecto 1280px); no escala si ya cabe.
-    - `resolveFormat()`: hace un *probe* silencioso `canvas.toDataURL('image/webp')` y detecta si el resultado empieza en `data:image/png` (señal de que el entorno no soporta WebP), haciendo fallback a `'image/jpeg'` automáticamente.
+    - `resolveFormat()`: hace un _probe_ silencioso `canvas.toDataURL('image/webp')` y detecta si el resultado empieza en `data:image/png` (señal de que el entorno no soporta WebP), haciendo fallback a `'image/jpeg'` automáticamente.
     - Valores por defecto: `maxDimension = 1280`, `quality = 0.75`, `preferredFormat = 'image/webp'`.
     - **Peso añadido al bundle:** `0 bytes` de dependencias externas; el servicio es tree-shakeable y se incluye solo si se inyecta.
 - **Verificación:** `npx ng build` ejecutado exitosamente con código de salida 0 (Hash: 2877e834b85b4179, Time: 10302ms, 0 warnings de budget, 0 errores). Hash idéntico al build anterior confirmando que el servicio no introduce overhead al bundle hasta que sea inyectado.
@@ -846,6 +903,7 @@ Plantilla:
 - **Commit sugerido:** `feat(core): image-compression service webp/jpeg via canvas html5 sin dependencias externas`
 
 ## 2026-10-29 · Fase 2 (Rediseño Visual Mockup v4): Tokens Oficiales, Bottom Tabs, Cabina Header y StatusHero
+
 - **Pedido:** ejecutar el rediseño visual de Fase 2 basado en el Mockup Oficial v4: inyectar la fuente 'Archivo' y configurar clase `.font-display`, actualizar variables de diseño en `variables.scss`, desactivar `ion-menu` e implementar la barra de navegación inferior fija (`<nav class="aldia-bottom-bar">`), rediseñar la cabina en `home.page.html` con avatar circular y `PlateBadgeComponent`, implementar tarjetas condicionales de `StatusHero` (Azul `#0094DA` para "Sin turno", Verde `#1A7F37` para "Enturnado"), mantener intacta la lógica TypeScript de `home.page.ts` y validar compilación exitosa.
 - **Cambios:**
   - `src/index.html`: agregada la fuente Google Fonts `'Archivo'` (pesos 700 y 800) junto a `'Atkinson Hyperlegible'` y `'JetBrains Mono'`.
@@ -863,11 +921,12 @@ Plantilla:
 - **Commit sugerido:** `feat(fase-2): rediseno visual cabina mockup v4, bottom tabs, font archivo y status hero`
 
 ## 2026-10-29 · Cierre Fase 1 / Arranque Fase 2: Paralelización con Promise.all, OutboxSync, OfflineBanner, PlateBadge y Poda de Dependencias
+
 - **Pedido:** cerrar al 100% la Fase 1 y arrancar componentes compartidos de Fase 2: paralelizar la carga en `home.page.ts` con `Promise.all`, crear `OutboxSyncService` y `OfflineBannerComponent` sustituyendo el modal bloqueante de red, construir `PlateBadgeComponent` con la placa colombiana oficial, desinstalar 5 dependencias huérfanas (`@syncfusion`, `lodash`, `@awesome-cordova-plugins/geolocation`, etc.) y configurar reglas de linting.
 - **Cambios:**
   - `src/app/features/home/pages/home.page.ts`: refactorizado `inicializar()` para disparar concurrentemente `userService.getFechasDocs()` y `userService.getTercero3sL()` mediante `Promise.all`, extrayendo `processData3SL()`. Reduce a la mitad el tiempo de red en frío y elimina el bloqueo del loader.
   - `src/app/core/offline/outbox-sync.service.ts`: creado servicio reactivo que escucha eventos de red con `@capacitor/network` y procesa/reintenta automáticamente las transacciones encoladas en `AldiaDatabase.outbox_queue`.
-  - `src/app/shared/ui/offline-banner/`: creado componente no intrusivo con barra ámbar (`#FFF1D6`, texto `#8A5300`: *"Sin señal · Mostrando caché local"*) e icono `cloud-offline-outline`.
+  - `src/app/shared/ui/offline-banner/`: creado componente no intrusivo con barra ámbar (`#FFF1D6`, texto `#8A5300`: _"Sin señal · Mostrando caché local"_) e icono `cloud-offline-outline`.
   - `src/app/app.component.html`: sustituido el modal bloqueante `<ion-modal [isOpen]="!statusNet"><app-empty-screen>` por `<app-offline-banner>`, permitiendo operar con los datos cacheados en Dexie durante desconexión.
   - `src/app/shared/ui/plate-badge/`: creado componente de placa colombiana de servicio público con fondo `#FFD100`, borde `#0E1E2E`, tipografía `JetBrains Mono` en negrita, tornillos esquineros y variantes de tamaño `sm`, `md` y `lg`.
   - `src/app/shared/shared.module.ts`: creado módulo compartido para exportar `PlateBadgeComponent` y `OfflineBannerComponent`.
@@ -880,6 +939,7 @@ Plantilla:
 - **Commit sugerido:** `feat(fase-2): paralelizar arranque, outbox sync, offline banner, plate badge y purga de dependencias`
 
 ## 2026-10-28 · Fase 1 (Dominio, Offline y Deduplicación): Dexie.js, Modelos Fuertes y Optimización de Carga
+
 - **Pedido:** erradicar el cuello de botella del loader ("Generando perfil....."), instalar Dexie.js con soporte Offline-First, crear modelos estrictos de TypeScript y construir las APIs de Dominio (`ConductorApi`, `VehiculoApi`, `TurnoApi`) con deduplicación de peticiones concurrentes y caché local.
 - **Cambios:**
   - `package.json` y `package-lock.json`: instalada dependencia `dexie` para gestión de base de datos IndexedDB local.
@@ -898,6 +958,7 @@ Plantilla:
 - **Commit sugerido:** `feat(fase-1): dexie database, domain apis, modelos estrictos y deduplicacion de carga 3sl`
 
 ## 2026-10-27 · Cierre Fase 0 / Arranque Fase 1: SessionStore, AuthInterceptor, Reglas Git y Tokens Visuales Mockup
+
 - **Pedido:** cerrar F0-01 (reglas de exclusión en `.gitignore` sin `git rm` para proteger keystores en disco), crear `SessionStore` reactivo con `BehaviorSubject` 100% retrocompatible (F1-02), implementar `AuthInterceptor` respetando cabeceras legadas y manejando 401 (F0-04), aplicar tokens visuales oficiales (`#0094DA`, `#F0F7FC`, semáforos, placa `#FFD100`) y tipografía Google Fonts (`Atkinson Hyperlegible` y `JetBrains Mono`) (F1-05), y validar compilación exitosa.
 - **Cambios:**
   - `.gitignore`: configuradas reglas de exclusión para `*.keystore`, `*.jks`, `google-services.json`, `/www/` y `/src/environments/environment*.ts` (con excepción para `!environment.example.ts`) sin alterar archivos físicos en disco.
@@ -911,6 +972,7 @@ Plantilla:
 - **Commit sugerido:** `feat(core): session store reactivo, auth interceptor, tokens visuales mockup y reglas gitignore`
 
 ## 2026-10-26 · Fase 0 (Paso 2): Sanitización de Login, Erradicación de Peso Muerto (15.5 MB) y Corrección de Comillas en LocalStorage
+
 - **Pedido:** ejecutar el Paso 2 de la Fase 0: ajustar inputs de login (placa como texto con mayúsculas y cédula como numeric inputmode), eliminar modelos de redes neuronales (15.5 MB) y servicios de face-api, limpiar dependencias obsoletas en package.json (cors, rxjs-compat, ngx-cookie-service, etc.) y corregir el error 400 Bad Request por comillas de stringify en localStorage.
 - **Cambios:**
   - `src/features/login/pages/login.page.html` y `login.page.ts`: placa cambiada a `type="text"`, sanitizada a 6 caracteres continuos en mayúsculas; cédula cambiada a `inputmode="numeric"`.
@@ -925,6 +987,7 @@ Plantilla:
 - **Commit sugerido:** `fix(login): sanitizar cedula y placa, remover face-api (15mb) y dependencias obsoletas`
 
 ## 2026-10-26 · Fase 0 (Paso 1): Saneamiento de Git, Fugas de Logs/Imports y Mitigación XSS
+
 - **Pedido:** ejecutar el Paso 1 de la Fase 0 (Tareas F0-01 y F0-06): desindexar archivos sensibles de Git sin borrarlos localmente, ignorar secrets y builds en `.gitignore`, crear `environment.example.ts`, eliminar fugas en logs (`auth-facade.service.ts`), purgar imports accidentales de Node.js (`console`, `cors`), mitigar XSS por `innerHTML` en `home.page` y `turnos.page`, y documentar `validateCap()` respetando la restricción de 3SL.
 - **Cambios:**
   - `mikey.keystore`, `google-services.json`, `www/`, `src/environments/environment.ts` y `environment.prod.ts`: preservados localmente y configurados en `.gitignore`.
@@ -940,6 +1003,7 @@ Plantilla:
 - **Commit sugerido:** `sec(fase-0): desindexar sensibles, sanear logs e imports, y mitigar xss en geolocalizacion`
 
 ## 2026-10-23 · Consolidación del Plan Maestro de Refactorización y Desacople de 3SL
+
 - **Pedido:** generar un documento estructurado que integre la síntesis comparativa de los diagnósticos, el desacople total de 3SL vía BFF Laravel, la matriz de seguridad SEC-01..07, el plan de 5 fases alineado con el módulo RNDC y las acciones inmediatas de los próximos 7 días, complementado con análisis técnico.
 - **Cambios:**
   - `docs/artefactos/2026-10-23-plan-maestro-refactor-y-desacople-3sl.md`: documento maestro que define la arquitectura objetivo, mapa de los 23 endpoints de 3SL migrados a `Aldia-Backend`, estrategia Strangler Fig en 3 etapas, pipeline WebP, persistencia Dexie.js (IndexedDB), esquemas técnicos para GPS batching y matriz de tareas F0 a F4.
@@ -950,6 +1014,7 @@ Plantilla:
 - **Commit sugerido:** `docs(refactor): plan maestro de refactorizacion, desacople 3sl y arquitectura rndc`
 
 ## 2026-10-22 · Generación de versión Markdown del Plan de Refactor
+
 - **Pedido:** generar un documento estructurado con toda la información tal cual del archivo `docs/artefactos/2026-10-21-plan-refactor.html`.
 - **Cambios:**
   - `docs/artefactos/2026-10-21-plan-refactor.md`: versión Markdown completa y fiel al HTML original.
@@ -960,6 +1025,7 @@ Plantilla:
 - **Commit sugerido:** `docs(refactor): crear version markdown fiel de 2026-10-21-plan-refactor`
 
 ## 2026-10-21 · Configuración de agentes y limpieza de git
+
 - **Pedido:** ajustar `.gitignore` según el plan de refactor, definir la carpeta de artefactos y crear archivos de contexto para agentes.
 - **Cambios:**
   - `.gitignore`: se agregan `www/`, llaves de firma (`*.keystore`, `*.jks`, `*.p12`…), `google-services.json`, `GoogleService-Info.plist`, binarios (`*.apk`, `*.aab`, `*.ipa`), `.env*`, carpetas generadas de Android y `.claude/settings.local.json`.
