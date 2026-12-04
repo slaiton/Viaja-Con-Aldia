@@ -117,3 +117,7 @@ GoogleService-Info.plist
 # Claude Code: la configuración del proyecto se versiona; la personal no
 .claude/settings.local.json
 .claude/worktrees/
+
+
+# Repomix
+repomix-output.xml

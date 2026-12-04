@@ -16,24 +16,37 @@ Plantilla:
 
 ---
 
-Hola FerneyTF,
+## 2026-12-04 · Consentimientos Habeas Data
 
-DevSentinel AI analizó tu push a feature/hd (commit 03dffc7): ❌ NO APTO.
+**Pedido:** incorporar aceptación obligatoria de Habeas Data antes del inicio del registro de conductores en Viaja con Aldia.
 
-Score: 24/100 — Riesgo: high
+**Cambios:**
 
-La intención de revertir Angular 21 a Angular 18 coincide con el stack obligatorio y los cambios de metadatos standalone son coherentes con NgModules. Sin embargo, el lockfile queda en Angular 18.2.14, versión marcada por Trivy con múltiples vulnerabilidades altas, incluidas XSS y fugas de datos. La reversión también mantiene un toolchain de lint conocido como incompatible, usa rangos abiertos, reduce cobertura de pruebas de dominio y no registra el trabajo ni sus verificaciones en la bitácora obligatoria. Los avisos CSRF de Semgrep no se reportan como defectos del commit porque son preexistentes y la regla aplicada corresponde a plantillas Django, no a Angular.
+- Backend:
+  - Tabla `consentimientos_documentos`.
+  - Tabla `consentimientos_aceptaciones`.
+  - Endpoint `GET /api/app/consentimientos/habeas-data`.
+  - Endpoint `POST /api/app/consentimientos/habeas-data`.
+- Frontend:
+  - Carga dinámica del documento de Habeas Data.
+  - Visualización del texto legal en el paso de registro.
+  - Aceptación obligatoria antes de solicitar OTP.
+  - Reintento de carga cuando el documento no se encuentre disponible.
+  - Integración del consentimiento dentro del flujo de registro.
 
-[CRITICAL] El lockfile incorpora una versión de Angular afectada por múltiples vulnerabilidades altas (package-lock.json)
-El cambio resuelve @angular/common, @angular/compiler y @angular/core a 18.2.14 (package-lock.json:621-624, 637-640 y 735-738). Trivy confirma que esta resolución introduce vulnerabilidades nuevas de XSS, fuga de tokens XSRF, filtración o reutilización de respuestas, envenenamiento de caché y denegación de servicio, incluidas CVE-2025-66035, CVE-2026-22610, CVE-2026-27970, CVE-2026-32635, CVE-2026-50170 y CVE-2026-69151. Varias afectan directamente componentes runtime del cliente y compilador de plantillas; por tanto, publicar esta resolución mantendría una superficie de ataque conocida.
-[HIGH] La reversión usa rangos abiertos y deja el toolchain Angular/ESLint sin una resolución reproducible (package.json)
-Aunque volver a Angular 18 concuerda con el perfil declarado, package.json:16-21 y 52-60 usa ^18.2.0, por lo que una instalación futura puede resolver minors distintos a los auditados. Además, el conjunto de lint mezcla builder 18, plugins 17/18, TypeScript ESLint 6 y ESLint 10 (package.json:53-68). La bitácora ya documenta que lint no era ejecutable por incompatibilidad de @angular-eslint/builder con ESLint 10 (docs/artefactos/BITACORA.md:28). Mantener esa combinación al revertir el toolchain conserva una validación obligatoria rota y permite que el resultado de instalación varíe con el tiempo.
-[HIGH] La reversión elimina pruebas obligatorias de validación de DTO incompleto (src/app/domain/consentimiento.mapper.spec.ts)
-En el commit analizado se revierten cambios del commit 55c74d3, incluida la cobertura del mapper de consentimiento. En el estado resultante aún aparecen las pruebas de rechazo en src/app/domain/consentimiento.mapper.spec.ts:25-29 y 47-50, pero el diff completo del commit muestra que fueron retiradas respecto del padre inmediato durante la reversión. Estas pruebas protegen el límite entre DTO y modelo frente a respuestas nulas o incompletas y pertenecen a domain/, donde el perfil exige pruebas unitarias sustantivas. Eliminarlas reduce la protección de un contrato de datos sensible sin que la reversión de Angular justifique cambiar comportamiento o cobertura de dominio.
-[MEDIUM] El commit modifica archivos sin registrar la reversión en la bitácora obligatoria (docs/artefactos/BITACORA.md)
-El commit cambia package.json, package-lock.json, tsconfig.json y numerosos archivos TypeScript, pero la primera entrada visible de docs/artefactos/BITACORA.md:18-30 describe correcciones de consentimiento y no esta reversión de Angular. Tampoco BITACORA.md figura entre los archivos modificados. Falta registrar qué se revirtió, qué verificaciones se ejecutaron y qué quedó pendiente, lo cual impide auditar build, lint, pruebas y escaneo tras un cambio transversal de toolchain.
-[MEDIUM] El ajuste NgModule de Login es correcto, pero su única prueba no valida el flujo afectado (src/app/features/login/pages/login.page.ts)
-Quitar standalone:false es compatible con Angular 18 y con la declaración explícita de LoginPage en src/app/features/login/login.module.ts:11-20. Sin embargo, login.page.spec.ts:21-23 solo contiene should create, prueba que la estrategia del proyecto declara insuficiente. El archivo de autenticación maneja sesión, auto-login, OTP y navegación (login.page.ts:39-68), pero la reversión del framework no aporta evidencia automatizada de que estos comportamientos sigan funcionando con Angular 18.
+**Verificación:**
+
+- Compilación Angular completada correctamente mediante `npm run build`.
+- Pruebas funcionales del flujo de carga del documento y aceptación del consentimiento.
+- Integración entre frontend y backend validada manualmente.
+
+**Pendiente:**
+
+- Cargar el texto definitivo suministrado por jurídica.
+- Implementar el flujo de términos y condiciones finales.
+
+**Commit sugerido:**
+feat(consentimientos): implementar flujo de habeas data previo al registro
 
 ## 2026-12-04 · Corregir hallazgos Sentinel del consentimiento
 
