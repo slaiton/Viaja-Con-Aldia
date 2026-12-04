@@ -90,6 +90,19 @@ describe('ConsentimientosApi', () => {
     expect(error).toEqual(jasmine.objectContaining({ status: 503 }));
   });
 
+  it('debe propagar los errores HTTP al registrar la aceptación', () => {
+    let error: unknown;
+    api.aceptarHabeasData({ cedula: '12345678' })
+      .subscribe({ error: (respuesta) => (error = respuesta) });
+
+    httpMock.expectOne(url).flush('Servicio no disponible', {
+      status: 503,
+      statusText: 'Service Unavailable'
+    });
+
+    expect(error).toEqual(jasmine.objectContaining({ status: 503 }));
+  });
+
   it('debe propagar el error si el backend devuelve una respuesta incompleta', () => {
     let error: unknown;
     api.obtenerHabeasData().subscribe({ error: (respuesta) => (error = respuesta) });

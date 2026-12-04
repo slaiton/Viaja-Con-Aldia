@@ -3,9 +3,15 @@ import {
   DocumentoConsentimiento,
   CODIGO_HABEAS_DATA,
 } from './consentimiento.model';
+import {
+  AceptarConsentimientoResponseDto,
+  DocumentoConsentimientoDto
+} from './consentimiento.dto';
 
 export class ConsentimientoMapper {
-  static mapDocumentoConsentimientoDto(dto: unknown): DocumentoConsentimiento {
+  static mapDocumentoConsentimientoDto(
+    dto: DocumentoConsentimientoDto | null
+  ): DocumentoConsentimiento {
     const respuesta = asRecord(dto);
     const data = asRecord(respuesta?.['data']);
     const contenido = data?.['contenido'];
@@ -28,7 +34,9 @@ export class ConsentimientoMapper {
     };
   }
 
-  static mapAceptarConsentimientoDto(dto: unknown): AceptarConsentimientoResult {
+  static mapAceptarConsentimientoDto(
+    dto: AceptarConsentimientoResponseDto | null
+  ): AceptarConsentimientoResult {
     const respuesta = asRecord(dto);
     if (
       typeof respuesta?.['success'] !== 'boolean' ||

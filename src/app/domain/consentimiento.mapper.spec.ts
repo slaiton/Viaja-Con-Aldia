@@ -24,9 +24,7 @@ describe('ConsentimientoMapper', () => {
 
   it('debe rechazar avisos con estructura incompleta', () => {
     expect(() =>
-      ConsentimientoMapper.mapDocumentoConsentimientoDto({
-        success: true
-      })
+      ConsentimientoMapper.mapDocumentoConsentimientoDto(null)
     ).toThrowError('La respuesta del aviso de tratamiento de datos no es válida.');
   });
 
@@ -48,12 +46,7 @@ describe('ConsentimientoMapper', () => {
 
   it('debe rechazar respuestas de aceptación incompletas', () => {
     expect(() =>
-      ConsentimientoMapper.mapAceptarConsentimientoDto({
-        success: true,
-        ya_existia: false,
-        aceptacion_id: 0,
-        mensaje: null
-      })
+      ConsentimientoMapper.mapAceptarConsentimientoDto(null)
     ).toThrowError('La respuesta de aceptación de datos no es válida.');
   });
 });
