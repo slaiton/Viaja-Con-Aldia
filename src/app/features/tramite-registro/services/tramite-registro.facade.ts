@@ -12,6 +12,7 @@ import { AuthService } from '@core/services/auth.service';
 import { CoreLoggerService } from '@core/services/core-logger.service';
 import { SessionStore } from '@core/session/session.store';
 import { UiFeedbackService } from '@core/ui/ui-feedback.service';
+import { ConsentimientosApi } from '@domain/consentimientos.api';
 import { TramiteRegistroApi } from '@domain/tramite-registro.api';
 import {
   EtapaRegistro,
@@ -35,6 +36,7 @@ export class TramiteRegistroFacade {
 
   constructor(
     private readonly tramiteApi: TramiteRegistroApi,
+    private readonly consentimientosApi: ConsentimientosApi,
     private readonly recursos: TramiteRegistroRecursosService,
     private readonly sessionStore: SessionStore,
     private readonly devicePlatform: DevicePlatformService,
@@ -54,6 +56,36 @@ export class TramiteRegistroFacade {
 
   volverASolicitudOtp(): void {
     this.patchState({ subpasoOtp: 'SOLICITUD', errorMensaje: null, intentosRestantesOtp: null, reenviarEnSegundos: 0 });
+  }
+
+  async cargarHabeasData(): Promise<void> {
+    if (this.snapshot.documentoHabeasData || this.snapshot.cargandoHabeasData) {
+      return;
+    }
+
+    this.patchState({ cargandoHabeasData: true, errorHabeasData: null });
+    try {
+      const documento = await firstValueFrom(this.consentimientosApi.obtenerHabeasData());
+      if (!documento.contenido || !documento.contenido.trim()) {
+        this.patchState({
+          cargandoHabeasData: false,
+          errorHabeasData: 'El aviso de tratamiento de datos no está disponible por ahora.'
+        });
+        return;
+      }
+
+      this.patchState({
+        documentoHabeasData: documento,
+        cargandoHabeasData: false,
+        errorHabeasData: null
+      });
+    } catch (error: unknown) {
+      this.coreLogger.log('TramiteRegistroFacade.cargarHabeasData error', error);
+      this.patchState({
+        cargandoHabeasData: false,
+        errorHabeasData: 'No fue posible cargar el aviso de tratamiento de datos. Inténtalo nuevamente.'
+      });
+    }
   }
 
   seleccionarEtapa(etapa: EtapaRegistro): void {
@@ -124,8 +156,24 @@ export class TramiteRegistroFacade {
     }
   }
 
-  async iniciarSolicitudOtp(payload: { cedula: string; placa: string; celular: string }): Promise<void> {
+  async iniciarSolicitudOtp(payload: {
+    cedula: string;
+    placa: string;
+    celular: string;
+    aceptaHabeasData: boolean;
+  }): Promise<void> {
     const { cedula, placa, celular } = normalizarOtpInput(payload);
+    if (
+      !payload.aceptaHabeasData ||
+      this.snapshot.cedulaHabeasDataAceptada !== cedula ||
+      !this.snapshot.documentoHabeasData?.contenido.trim()
+    ) {
+      this.patchState({
+        errorMensaje: 'Lee y acepta el aviso de tratamiento de datos antes de continuar.'
+      });
+      return;
+    }
+
     this.patchState({ cargando: true, errorMensaje: null, erroresCampo: {} });
     try {
       const res = await firstValueFrom(this.tramiteApi.iniciarRegistro({ cedula, placa, celular }));
@@ -137,8 +185,14 @@ export class TramiteRegistroFacade {
         intentosRestantesOtp: null
       });
     } catch (err: unknown) {
-      const parsed = parsearErrorTramite(err, 'No fue posible enviar el código de registro por WhatsApp.');
-      this.coreLogger.log('TramiteRegistroFacade.iniciarSolicitudOtp error', parsed);
+      const parsed = parsearErrorTramite(
+        err,
+        'No fue posible registrar tu autorización o enviar el código. Inténtalo nuevamente.'
+      );
+      this.coreLogger.log('TramiteRegistroFacade.iniciarSolicitudOtp error', {
+        status: parsed.status,
+        code: parsed.code
+      });
       if (parsed.code === 'YA_REGISTRADO') {
         this.patchState({ cargando: false, errorMensaje: parsed.message });
         const irLogin = await this.ui.confirm({
@@ -161,6 +215,51 @@ export class TramiteRegistroFacade {
         reenviarEnSegundos: irAVerif ? parsed.reenviarEnSegundos ?? 0 : this.snapshot.reenviarEnSegundos
       });
     }
+  }
+
+  async aceptarHabeasData(cedulaEntrada: string): Promise<void> {
+    const cedula = cedulaEntrada.replace(/\D/g, '').trim();
+    if (!/^[0-9]{5,15}$/.test(cedula) || !this.snapshot.documentoHabeasData?.contenido.trim()) {
+      this.patchState({
+        errorMensaje: 'Verifica la cédula y lee el aviso de tratamiento de datos antes de aceptar.'
+      });
+      return;
+    }
+
+    this.patchState({ cargando: true, errorMensaje: null });
+    try {
+      const meta = await this.devicePlatform.getDeviceMetadata();
+      const consentimiento = await firstValueFrom(
+        this.consentimientosApi.aceptarHabeasData({
+          cedula,
+          plataforma: meta.plataforma.trim().toUpperCase()
+        })
+      );
+      if (!consentimiento.success) {
+        this.patchState({
+          cargando: false,
+          errorMensaje: consentimiento.mensaje || 'No fue posible registrar tu autorización.'
+        });
+        return;
+      }
+
+      this.patchState({
+        cargando: false,
+        cedulaHabeasDataAceptada: cedula,
+        errorMensaje: null
+      });
+    } catch (err: unknown) {
+      const parsed = parsearErrorTramite(err, 'No fue posible registrar tu autorización. Inténtalo nuevamente.');
+      this.coreLogger.log('TramiteRegistroFacade.aceptarHabeasData error', {
+        status: parsed.status,
+        code: parsed.code
+      });
+      this.patchState({ cargando: false, errorMensaje: parsed.message });
+    }
+  }
+
+  limpiarAceptacionHabeasData(): void {
+    this.patchState({ cedulaHabeasDataAceptada: null, errorMensaje: null });
   }
 
   async verificarSolicitudOtp(payload: { cedula: string; placa: string; celular: string; codigo: string }): Promise<void> {

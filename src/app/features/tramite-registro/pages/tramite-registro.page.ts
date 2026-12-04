@@ -101,6 +101,18 @@ export class TramiteRegistroPage implements OnInit, OnDestroy {
     this.facade.limpiarErrorOtp();
   }
 
+  onReintentarCargaHabeasData(): void {
+    void this.facade.cargarHabeasData();
+  }
+
+  onAceptarHabeasData(cedula: string): void {
+    void this.facade.aceptarHabeasData(cedula);
+  }
+
+  onLimpiarAceptacionHabeasData(): void {
+    this.facade.limpiarAceptacionHabeasData();
+  }
+
   onIrALogin(): void {
     void this.facade.irALogin();
   }

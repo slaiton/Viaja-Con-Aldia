@@ -15,6 +15,44 @@ Plantilla:
 
 ---
 
+## 2026-12-04 · Mejorar la pantalla móvil de Habeas Data
+- **Pedido:** Aprovechar mejor el espacio disponible y embellecer el paso de autorización, manteniendo el estilo del registro.
+- **Cambios:**
+  - `src/app/features/tramite-registro/components/paso-otp/paso-otp.component.html`: Jerarquía visual con icono, indicador de progreso, encabezado del documento, aceptación resaltada y acciones claras.
+  - `src/app/features/tramite-registro/components/paso-otp/paso-otp.component.scss`: Lectura legal con mayor espacio y desplazamiento táctil, controles de al menos 48 px y ajuste para pantallas bajas.
+- **Verificación:** Pendiente de build, lint, pruebas focalizadas y revisión visual móvil.
+- **Pendiente:** Ninguno identificado.
+- **Commit sugerido:** `style(registro): mejorar pantalla movil de habeas data`
+
+## 2026-12-04 · Mostrar Habeas Data después de validar la cédula
+- **Pedido:** Al iniciar un registro nuevo, pedir primero la cédula y mostrar después una pantalla independiente de Habeas Data para aceptar.
+- **Cambios:**
+  - `src/app/features/tramite-registro/components/paso-otp/paso-otp.component.ts` y `.html`: El flujo inicial ahora separa cédula, aviso/aceptación y datos de placa/celular; la aceptación exitosa desbloquea el formulario de datos.
+  - `src/app/features/tramite-registro/pages/tramite-registro.page.ts` y `.html`: Conecta la carga diferida del aviso y el registro de aceptación explícita.
+  - `src/app/features/tramite-registro/services/tramite-registro.facade.ts` y `tramite-registro-error.helper.ts`: Carga el aviso solo después de avanzar con una cédula válida, registra la aceptación en ese momento y exige que corresponda a la cédula antes de solicitar el OTP.
+  - `src/app/features/tramite-registro/services/tramite-registro.facade.spec.ts`: Ajusta las pruebas al nuevo orden e incluye la aceptación explícita antes de continuar.
+- **Verificación:**
+  - `npm run build`: Correcto.
+  - Prueba focalizada `TramiteRegistroFacade`: 19 pruebas correctas.
+  - `npm run lint`: No ejecutable por incompatibilidad preexistente de `@angular-eslint/builder` con ESLint 10 (opciones `rulePaths`, `resolvePluginsRelativeTo`, entre otras).
+  - No se hizo prueba manual en navegador.
+- **Pendiente:** No hay endpoint disponible para consultar si la cédula ya aceptó; por lo acordado, la pantalla de aviso se muestra tras validar la cédula en cada registro y el backend registra/deduplica la aceptación.
+- **Commit sugerido:** `fix(registro): mostrar habeas data después de validar la cédula`
+
+## 2026-12-03 · Integración de Habeas Data en registro de conductor
+- **Pedido:** Consumir en el frontend el aviso y el registro de aceptación de Habeas Data existentes en el backend para el flujo de registro.
+- **Cambios:**
+  - `src/app/features/tramite-registro/services/tramite-registro.facade.ts` y `tramite-registro-error.helper.ts`: Carga del aviso público al llegar al paso sin sesión; registro de la aceptación explícita antes de solicitar el OTP; bloquea la solicitud si falta aviso, contenido o aceptación y muestra errores/reintento.
+  - `src/app/features/tramite-registro/components/paso-otp/paso-otp.component.ts`, `.html` y `.scss`; `pages/tramite-registro.page.ts` y `.html`: Muestra el nombre y texto del aviso, añade la casilla de autorización, reinicio de la casilla al cambiar la cédula y control para reintentar la carga.
+  - `src/app/domain/consentimiento.dto.ts`: Tipado de `contenido` como nullable para reflejar respuestas del backend sin texto legal.
+  - `src/app/features/tramite-registro/services/tramite-registro.facade.spec.ts`: Pruebas para carga del aviso, aceptación antes del OTP, bloqueo sin aceptación o contenido legal vacío, y rechazo/fallo al registrar el consentimiento.
+- **Verificación:**
+  - `npm run build`: no termina por errores preexistentes de tipos `environment.aldia.authUser` y `authPassword` en servicios existentes; no se leyeron ni modificaron archivos locales de entorno.
+  - Prueba focalizada de `TramiteRegistroFacade`: no alcanza a ejecutar los tests porque compila la app y falla por los mismos errores de tipos de `environment`.
+  - `npm run lint`: no ejecuta por incompatibilidad preexistente de opciones de `@angular-eslint/builder` con ESLint 10 (`rulePaths`, `resolvePluginsRelativeTo`, entre otras).
+- **Pendiente:** Corregir la configuración local de compilación de `environment` sin exponer credenciales y alinear versiones de ESLint/Angular ESLint; luego repetir build y pruebas.
+- **Commit sugerido:** `feat(registro): integrar consentimiento de habeas data antes del otp`
+
 ## 2026-12-02 · Corrección de Enturnamiento (`/turnos`) y selección de regionales
 - **Pedido:** Diagnosticar y corregir el módulo `/turnos` porque el conductor no podía escoger las regionales de origen/destino ni en sesión OTP Aldia ni en `ionic serve`.
 - **Cambios:**

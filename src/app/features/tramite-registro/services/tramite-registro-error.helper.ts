@@ -8,6 +8,7 @@ import {
   TramiteDetalle
 } from '@core/models/tramite-registro.model';
 import { TramiteRegistroMapper } from '@domain/tramite-registro.mapper';
+import { DocumentoConsentimiento } from '@domain/consentimiento.model';
 import { CATALOGOS_VACIOS, CatalogosRegistroSet } from './tramite-registro-recursos.service';
 
 export type EtapaRegistro = 'conductor' | 'vehiculo' | 'opcionales' | 'documentos';
@@ -29,6 +30,10 @@ export interface TramiteRegistroState {
   celularEnmascarado: string;
   reenviarEnSegundos: number;
   intentosRestantesOtp: number | null;
+  documentoHabeasData: DocumentoConsentimiento | null;
+  cargandoHabeasData: boolean;
+  errorHabeasData: string | null;
+  cedulaHabeasDataAceptada: string | null;
   catalogos: CatalogosRegistroSet;
   lineasVehiculo: CatalogoItem[];
   cargandoCatalogos: boolean;
@@ -52,6 +57,10 @@ export const INITIAL_TRAMITE_STATE: TramiteRegistroState = {
   celularEnmascarado: '••••',
   reenviarEnSegundos: 0,
   intentosRestantesOtp: null,
+  documentoHabeasData: null,
+  cargandoHabeasData: false,
+  errorHabeasData: null,
+  cedulaHabeasDataAceptada: null,
   catalogos: CATALOGOS_VACIOS,
   lineasVehiculo: [],
   cargandoCatalogos: false,
