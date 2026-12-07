@@ -6,7 +6,7 @@ Carpeta que centraliza los documentos técnicos, planes de refactorización y la
 
 | Fecha | Archivo | Descripción |
 |---|---|---|
-| 2026-11-19 | [DOCUMENTACION_TECNICA_ARQUITECTURA_Y_REFACTORIZACION.md](../DOCUMENTACION_TECNICA_ARQUITECTURA_Y_REFACTORIZACION.md) | Documento maestro de arquitectura, estado actual, comparativa de refactorización y Technical Handover. |
+| 2026-12-04 | [ARQUITECTURA_APP_Y_FLUJOS.md](../ARQUITECTURA_APP_Y_FLUJOS.md) | Documento maestro vivo: arquitectura actual, comparación del enturnamiento y diagnóstico del reenturnamiento con el contrato backend. |
 | 2026-10-27 | [2026-10-27-especificaciones-mockup-prototipo-figma.md](./2026-10-27-especificaciones-mockup-prototipo-figma.md) | Especificaciones de diseño, flujos y componentes para el prototipo interactivo en Figma. |
 | 2026-10-27 | [2026-10-27-auditoria-base-visual-design-system.md](./2026-10-27-auditoria-base-visual-design-system.md) | Auditoría visual de la app actual: tokens, paleta de colores, tipografía, híbrido Bootstrap y navegación. |
 | 2026-10-27 | [2026-10-27-auditoria-checkpoint-fase-0.md](./2026-10-27-auditoria-checkpoint-fase-0.md) | Auditoría de avance de la Fase 0 (Seguridad): estado por tarea (F0-01 a F0-07) en frontend y backend. |
@@ -41,4 +41,5 @@ Los agentes **no hacen commits**. Documentan aquí y la persona responsable revi
 
 | Fecha | Artefacto | Tipo | Estado | Publicado | Resumen |
 |---|---|---|---|---|---|
+| 2026-12-04 | [Arquitectura de la aplicación y flujos](../ARQUITECTURA_APP_Y_FLUJOS.md) | Documento maestro | Vigente | — | Arquitectura actual, comparación anterior/actual y brechas de reenturnamiento verificadas en frontend y backend |
 | 2026-10-21 | [Plan de refactor Viaja con Aldia](2026-10-21-plan-refactor.html) | Análisis · Plan · Diseño | Vigente | [claude.ai](https://claude.ai/artifact/HxUEDuphEj56A14bWsFpj2) (privado) | Diagnóstico de la app, patrón de arquitectura objetivo, plan en 5 fases y maquetas de 10 pantallas |

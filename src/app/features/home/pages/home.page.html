@@ -229,9 +229,9 @@
             *ngIf="isOnline$ | async"
             type="button"
             class="btn-hero-translucent"
-            (click)="getTurnoTecero()"
+            (click)="abrirEnturnamiento()"
           >
-            Ver o actualizar turno
+            Reenturnamiento
           </button>
         </div>
 
@@ -333,7 +333,8 @@
     handleBehavior="cycle"
   >
     <ng-template>
-      <div class="modal-sheet-container">
+      <ion-content class="content-enturnamiento">
+        <div class="modal-sheet-container">
         <!-- Handle superior ergonómico -->
         <div class="modal-drag-handle"></div>
 
@@ -454,7 +455,8 @@
             <span>{{ (isSubmitting$ | async) ? 'Enturnando vehículo...' : 'Confirmar turno' }}</span>
           </button>
         </div>
-      </div>
+        </div>
+      </ion-content>
     </ng-template>
   </ion-modal>
 

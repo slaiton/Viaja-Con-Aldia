@@ -26,6 +26,15 @@ export interface TurnoDetalle {
   vacio?: string;
 }
 
+export interface TurnoActivo {
+  id: number | string | null;
+  placa: string;
+  origen: string;
+  destinos: [string, string, string];
+  viajaVacio: 'SI' | 'NO';
+  tipoRemolque: 'CONTENEDOR' | 'PLANCHA' | '';
+}
+
 export interface TurnoResponse {
   code: '200' | '204' | 'QUEUED' | string;
   data: TurnoDetalle | null;
@@ -69,6 +78,7 @@ export interface RegionalListItem {
 
 export interface TurnoWizardState {
   origen: string | null;
+  turnoActivo: TurnoActivo | null;
   isLoadingGps: boolean;
   errorGps: string | null;
   destinos: string[]; // Máximo 3

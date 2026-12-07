@@ -15,20 +15,96 @@ Plantilla:
 
 ---
 
+## 2026-12-07 · Diagnóstico de opciones TypeScript obsoletas
+- **Pedido:** Revisar por qué `tsconfig.json` muestra avisos de obsolescencia para `baseUrl` y `moduleResolution`.
+- **Cambios:** Se actualiza únicamente esta bitácora. No se modificaron `tsconfig.json`, código de la aplicación ni configuración del editor. El archivo conserva `baseUrl: "src"` y `moduleResolution: "node"`; `package.json` declara TypeScript `~5.4.5`. El diagnóstico recibido corresponde a las deprecaciones de TypeScript 6 y apunta a una posible diferencia entre la versión seleccionada por el editor y la declarada por el proyecto, aún sin confirmar.
+- **Verificación:** Lectura estática de `tsconfig.json` y `package.json`. No se consultó la versión de TypeScript seleccionada en VS Code ni se ejecutaron `tsc`, lint, build o pruebas.
+- **Pendiente:** Confirmar la versión de TypeScript que usa el editor. Si se decide migrar, quitar `baseUrl` requerirá ajustar los destinos de `paths`; reemplazar `moduleResolution: "node"` también requiere validar la estrategia elegida con Angular. No se agregó `ignoreDeprecations`, porque solo silenciaría los avisos.
+- **Commit sugerido:** `docs(bitacora): registrar diagnóstico de deprecaciones TypeScript`
+
+## 2026-12-07 · Texto de reenturnamiento y pendientes de backend
+- **Pedido:** Cambiar el texto del botón verde de Inicio sin cambiar su comportamiento; documentar brechas de backend/autenticación y registrar diferencias asumidas, sin tocar lógica, `home.page.ts`, backend ni llamadas 3SL.
+- **Cambios:**
+  - `src/app/features/home/pages/home.page.html`: el botón verde ahora dice «Reenturnamiento»; conserva `abrirEnturnamiento()`. «Modificar» no se modificó. La búsqueda en `src` encontró una sola aparición de «Ver o actualizar turno».
+  - `src/app/features/turnos/turno.facade.ts`, `src/app/domain/turno.api.ts` y `src/app/domain/turno.mapper.ts`: añadidos comentarios `PENDIENTE-BE-ZONA` (en facade y API), `PENDIENTE-BE-DESTINOS` y `PENDIENTE-BE-RESULTADO`; no se cambió lógica.
+  - `docs/ARQUITECTURA_APP_Y_FLUJOS.md`: añadida la tabla «Pendientes y brechas conocidas» con las tres brechas, la regla informativa de 24 horas y la falta de token 3SL en login OTP. También se documentaron las diferencias asumidas: «Mantener origen» en vez de «Cancelar», validación estricta de respuesta, selector manual sin redirección y no reutilizar token Aldia como 3SL.
+  - Inicio ya tenía pull-to-refresh: `ion-refresher` invoca `handleRefresh()`, que recarga la página completa; `getTurnoTecero()` también se ejecuta en la carga de Inicio y después de confirmar un turno. No se cambió este comportamiento.
+- **Verificación:** búsqueda `rg` en `src` encontró una única aparición del texto anterior y confirmó `ion-refresher`/`handleRefresh()`. El backend consultado calcula `tiemporestante` en el GET y no aplica ese contador como bloqueo en el bloque revisado de `store()`. `git grep -n "PENDIENTE-BE-"`, `npm run lint` y `npm run build` fueron denegados por el hook `preToolUse` (`hook errored`); no se ejecutaron. No se hicieron pruebas ni validación visual.
+- **Pendiente:** Confirmar en vivo la persistencia de destinos y acordar con backend el endpoint de zona y un campo explícito de resultado. No se hizo commit.
+- **Commit sugerido:** `chore(turnos): documentar brechas backend y renombrar acceso de inicio`
+
+## 2026-12-07 · Verificación de destinos tras reenturnar
+- **Pedido:** Verificar mediante relectura si los tres destinos enviados quedaron persistidos, advertir solo ante diferencias y no afirmar persistencia si falla la lectura; ajustar solo estilos del modal y mantener actualizado el diagnóstico.
+- **Cambios:**
+  - `src/app/features/turnos/turno.facade.ts`: tras un POST confirmado con el mismo origen, consulta el turno activo; informa éxito normal si los destinos normalizados coinciden, advierte si difieren y, si la relectura falla o no se puede mapear, confirma el reenturnamiento indicando que no pudo verificarse la persistencia.
+  - `src/app/domain/turno.mapper.ts`: comparte normalización de ciudad y compara los tres destinos por orden, ignorando tildes, mayúsculas, espacios redundantes y el prefijo `REGIONAL`.
+  - `src/app/features/turnos/turno.facade.spec.ts`: agrega pruebas focalizadas para coincidencia normalizada, destinos distintos y fallo de relectura.
+  - `src/global.scss`: ajusta solo el modal de enturnamiento para que su contenido complete la altura disponible y conserve espacio inferior seguro.
+  - `docs/ARQUITECTURA_APP_Y_FLUJOS.md`: documenta la relectura y sus tres resultados; deja la afirmación sobre el `update` del backend como lectura de `EnturnamientoController.php:882`, pendiente de confirmar en vivo.
+  - `src/app/features/home/pages/home.page.html` no requirió cambios en esta etapa: el botón verde ya llama a `abrirEnturnamiento()` y el modal ya contiene `ion-content`, conservando `0.88`/`1.0`.
+- **Verificación:** `problems` no reportó errores en los TypeScript, SCSS y plantilla consultados. `npm run lint`, `npm run build` y `npx ng test --watch=false` fueron denegados por el hook `preToolUse` (`hook errored`); el runner de VS Code no tiene controladores de pruebas registrados. No se ejecutaron lint, build ni pruebas. No se hizo validación visual ni consulta en vivo al backend.
+- **Pendiente:** Ejecutar los comandos con acceso autorizado; verificar el modal en móvil y confirmar en vivo la persistencia de destinos.
+- **Commit sugerido:** `fix(turnos): verificar destinos tras reenturnamiento`
+
+## 2026-12-07 · Botones y scroll del reenturnamiento en Inicio
+- **Pedido:** Hacer que el botón verde y «Modificar» abran el mismo flujo hidratado; dar scroll interno al modal conservando sus breakpoints; actualizar la documentación sin tocar GPS, servicios 3SL, backend ni otras pantallas.
+- **Cambios:**
+  - `src/app/features/home/pages/home.page.html`: «Ver o actualizar turno» ahora llama a `abrirEnturnamiento()`. El contenido del modal existente queda envuelto en `ion-content.content-enturnamiento`; se mantienen los textos y los breakpoints `0.88`/`1.0`.
+  - `docs/ARQUITECTURA_APP_Y_FLUJOS.md`: documentada la entrada de ambos controles, el scroll del modal, la comparación con el modal estable y la detección GPS vigente con confirmación/fallback manual. No se alteró la advertencia pendiente sobre persistencia de destinos.
+- **Verificación:** `problems` no encontró errores en `home.page.html`. `npm run lint`, `npm run build` y `npx ng test --watch=false --browsers=ChromeHeadless` fueron denegados por el hook `preToolUse` (`hook errored`); no se ejecutaron build, lint ni pruebas. No se realizó validación visual.
+- **Pendiente:** Ejecutar lint, build y pruebas con los comandos indicados al usuario y validar el modal en un dispositivo/navegador móvil.
+- **Commit sugerido:** `fix(home): conectar reenturnamiento y habilitar scroll del modal`
+
+## 2026-12-04 · Restauración de GPS en reenturnamiento
+- **Pedido:** Restaurar la detección GPS al reenturnarse desde Inicio, sin perder la hidratación del turno ni permitir que el GPS cambie el origen sin confirmación.
+- **Cambios:**
+  - `src/app/features/turnos/turno.facade.ts`: `iniciarReenturnamiento()` vuelve a usar `detectarUbicacionGps()` y consulta el mismo endpoint 3SL existente. En este flujo el resultado GPS no sobrescribe el origen activo; si es otra regional, se presenta confirmación para crear un turno nuevo o mantener el origen. El selector manual permanece disponible.
+  - `src/app/features/turnos/turno.facade.spec.ts`: prueba para GPS disponible, origen activo conservado hasta confirmar y selección de la regional detectada.
+  - `docs/ARQUITECTURA_APP_Y_FLUJOS.md`: aclarado el comportamiento GPS actual y agregado el registro de cambio.
+- **Verificación:** `problems` no reportó errores en `turno.facade.ts` ni en su spec. Pruebas focalizadas, `npm run lint` y `npx ng build` fueron denegados por el hook `preToolUse` (`hook errored`). No se pudo hacer prueba visual ni contra GPS/3SL real.
+- **Pendiente:** Validar en un dispositivo/sesión con token 3SL; confirmar también que en sesión sin token o con permisos denegados se puede continuar mediante la selección manual. Build, lint y pruebas automatizadas siguen sin ejecutarse por el bloqueo del hook.
+- **Commit sugerido:** `fix(turnos): restaurar detección GPS al reenturnarse`
+
+## 2026-12-04 · Hidratación del reenturnamiento
+- **Pedido:** Hidratar el modal de Inicio con los datos del turno activo, derivar `nuevo` del origen elegido y no aceptar como éxito la respuesta informativa `code: 200`, sin tocar GPS, llamadas 3SL ni otros módulos.
+- **Cambios:**
+  - `src/app/core/models/turno.model.ts`: agregado el modelo tipado `TurnoActivo` y su presencia en el estado del wizard.
+  - `src/app/domain/turno.mapper.ts`: mapeo validado de la respuesta GET; `nuevo` se calcula comparando los orígenes normalizados; confirmación POST se limita a mensajes de éxito conocidos.
+  - `src/app/features/home/pages/home.page.ts`: el turno cargado se mapea y se pasa al flujo dedicado de reenturnamiento.
+  - `src/app/features/turnos/turno.facade.ts`: hidratación de origen, destinos, remolque y vacío sin invocar GPS/zonas 3SL; las respuestas informativas mantienen el modal abierto. Si el mismo origen reenturna con destinos editados, se advierte que el backend no los persiste.
+  - `src/app/domain/turno.mapper.spec.ts` y `src/app/features/turnos/turno.facade.spec.ts`: casos para hidratación, valores de `nuevo`, destinos enviados y respuesta informativa.
+  - `docs/ARQUITECTURA_APP_Y_FLUJOS.md`: actualizado el flujo, las brechas restantes y el changelog.
+- **Verificación:** `problems` no reportó errores TypeScript en los archivos consultados. El runner de VS Code no detectó controladores de pruebas. Los comandos de pruebas focalizadas, `npm run lint` y `npx ng build` fueron denegados por el hook `preToolUse` (`hook errored`); no se buscaron métodos alternos. No se validó visualmente ni contra el backend en vivo.
+- **Pendiente:** El backend actual no actualiza destinos en la rama de reenturnamiento con el mismo origen. Se envían en el payload, pero para persistirlos se requiere un cambio backend autorizado. Validar build, lint, pruebas y flujo en navegador una vez disponibles.
+- **Commit sugerido:** `fix(turnos): hidratar reenturnamiento y validar respuesta del backend`
+
+## 2026-12-04 · Documentación viva de arquitectura y reenturnamiento
+- **Pedido:** Inspeccionar la app actual, la versión anterior y Aldia-Backend; crear el documento maestro de arquitectura y establecer el protocolo obligatorio en `AGENTS.md`. No modificar código de aplicación ni el flujo de ubicación.
+- **Cambios:**
+  - `docs/ARQUITECTURA_APP_Y_FLUJOS.md`: creado como fuente de verdad viva con arquitectura actual, autenticación/estado, comparación del enturnamiento, diagnóstico de las brechas de reenturnamiento y contrato observado del backend.
+  - `AGENTS.md`: actualizado el stack real y añadido el protocolo para leer el documento maestro, contrastar versión anterior/backend antes de editar y mantener documentación tras cambios verificados.
+  - `docs/artefactos/README.md`: agregado el enlace al documento maestro y reemplazada la referencia antigua inexistente.
+- **Verificación:** lectura estática de los archivos citados en los tres proyectos. No se modificó código de aplicación/backend. No se ejecutaron build, lint, pruebas ni llamadas en vivo, por ser una entrega documental. El intento de consultar `git status --short` fue bloqueado por el hook `preToolUse` (`hook errored`); no se buscó una alternativa.
+- **Pendiente:** implementar y probar la hidratación del reenturnamiento desde el turno activo; definir el significado de `nuevo` para cambios de origen y distinguir la respuesta informativa `code: 200`. Mantener la ubicación fuera de alcance hasta recibir el endpoint backend.
+- **Commit sugerido:** `docs(arquitectura): documentar flujos y brechas de reenturnamiento`
+
+---
+
 ## 2026-12-03 · Selector y confirmación de enturnamiento
 - **Pedido:** Comparar el flujo actual con la versión anterior y revisar por qué la selección y el envío del enturnamiento no completan.
 - **Cambios:**
-  - `src/app/features/turnos/turno.facade.ts`: `iniciarEnturnamiento()` lanza la detección GPS sin esperarla; `detectarUbicacionGps()` omite GPS cuando no hay un token 3SL utilizable y deja `isLoadingGps` en `false` en esa condición.
+  - `src/app/features/turnos/turno.facade.ts`: `iniciarEnturnamiento()` lanza la detección GPS 3SL sin esperarla incluso si recibe una regional previa, como hacía el flujo anterior. Solo usa token 3SL/legacy; sin ese token deja el fallback manual disponible y no envía el JWT OTP a 3SL.
+  - `src/app/features/turnos/turno.facade.ts`: se invalida una respuesta GPS en vuelo si el usuario elige manualmente una regional, para que una respuesta tardía no reemplace su elección.
   - `src/app/features/home/pages/home.page.ts` y `home.page.html`: expuestos los estados y acciones del selector de origen; agregado botón «Elegir/Cambiar» y modal reutilizando los métodos y catálogo de `TurnoFacade`.
   - `src/app/features/home/pages/home.page.html`: añadidos accesos seguros `?.` en las dos expresiones de fecha/hora del resumen; el error de renderizado de Inicio impedía llegar al modal de enturnamiento. No se modificó la lógica de carga del preoperacional.
   - `src/app/features/home/pages/home.page.html`: las opciones de destino pasaron de `div` clicables a botones con `trackBy`, estado `disabled` y el estilo táctil del selector `/turnos`, manteniendo la selección en `TurnoFacade`.
-  - `src/app/features/turnos/turno.facade.spec.ts`: añadidas aserciones para el fallback inmediato sin token 3SL.
+  - `src/app/features/turnos/turno.facade.spec.ts`: casos para fallback sin token 3SL, resolución de origen por GPS 3SL con sesión legado y preservación de la selección manual ante respuesta GPS tardía.
   - Comparación de la versión anterior: el formulario de Inicio usaba tres `ion-select` con valores `REGIONAL ...`; el flujo actual mantiene esos mismos valores para destinos y los envía en `ciudad_destino1/2/3`.
   - Revisión del contrato: `POST /api/enturnamiento` está declarado en `routes/api.php` y llega a `EnturnamientoController::store`; éste valida los destinos por nombre y busca el origen exacto en `ciudad.cddnombre`.
   - `src/app/features/turnos/turno.facade.ts`: ahora solo reporta éxito y cierra el modal con `code: 200` o `code: QUEUED`. El backend puede responder HTTP 200 con `code: 204` y `"Token Inválido"`; ese caso antes se mostraba erróneamente como turno confirmado. Ahora conserva el formulario abierto, no envía notificación de éxito y presenta el mensaje recibido.
   - `src/app/features/turnos/turno.facade.spec.ts`: añadida prueba para la respuesta lógica `code: 204`.
-- **Verificación:** Se intentaron `npx ng build`, `npm run lint` y `npx ng test --watch=false --browsers=ChromeHeadlessCI --include=src/app/features/turnos/turno.facade.spec.ts`; el hook `preToolUse` del repositorio denegó los tres comandos (`hook errored`) antes de ejecutarlos. No hay resultado de compilación, lint, pruebas ni validación visual/API en vivo.
-- **Pendiente:** Confirmar en ejecución la respuesta real del POST en Network. Si devuelve `Token Inválido`, revisar configuración de autenticación del endpoint; si devuelve `422`/`Ciudad de Origen Invalida`/destino inválido, corregir el valor contra el catálogo real del backend. Los comandos de verificación siguen bloqueados por el hook.
+- **Verificación:** Se intentaron `npx ng build`, `npm run lint` y `npx ng test --watch=false --browsers=ChromeHeadlessCI --include=src/app/features/turnos/turno.facade.spec.ts`; el hook `preToolUse` del repositorio denegó los comandos (`hook errored`) antes de ejecutarlos. No hay resultado de compilación, lint, pruebas ni validación visual/API en vivo.
+- **Pendiente:** Confirmar en ejecución la llamada GPS a `/api/zonas/gps` en sesión legado 3SL y la respuesta real del POST en Network. Si devuelve `Token Inválido`, revisar configuración de autenticación del endpoint; si devuelve `422`/`Ciudad de Origen Invalida`/destino inválido, corregir el valor contra el catálogo real del backend. Los comandos de verificación siguen bloqueados por el hook.
 - **Commit sugerido:** `fix(turnos): mostrar rechazos del backend al confirmar enturnamiento`
 
 ---

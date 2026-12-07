@@ -117,3 +117,6 @@ GoogleService-Info.plist
 # Claude Code: la configuración del proyecto se versiona; la personal no
 .claude/settings.local.json
 .claude/worktrees/
+
+# Documento local de arquitectura y flujos
+/docs/ARQUITECTURA_APP_Y_FLUJOS.md

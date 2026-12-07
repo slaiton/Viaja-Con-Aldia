@@ -5,7 +5,7 @@ import { ActionSheetController } from '@ionic/angular';
 import { CameraSource } from '@core/platform/camera-platform.service';
 import { ViajeFacade } from '../viaje.facade';
 import { TurnoFacade } from '../../turnos/turno.facade';
-import { RegionalItem, RegionalListItem } from '@core/models/turno.model';
+import { RegionalItem, RegionalListItem, TurnoActivo } from '@core/models/turno.model';
 import { RemesaPOD } from '@core/models/viaje.model';
 import { FormBuilder, FormGroup, Validators } from '@angular/forms';
 import { AlertController, IonModal, LoadingController, ModalController, Platform } from '@ionic/angular';
@@ -26,6 +26,7 @@ import { LocalNotificationService } from '../../../core/services/local-notificat
 import { AlertService } from '../../../core/services/alert.service';
 import { TurnosService } from '../../../api/turnos.service';
 import { Turno } from '../../../core/models/turno.model';
+import { TurnoMapper } from '@domain/turno.mapper';
 import { alertCircleOutline } from 'ionicons/icons';
 import { GlobalService } from '../../../api/global.service';
 import { StorageService } from '@core/services/storage.service';
@@ -42,6 +43,7 @@ export class HomePage implements OnInit {
 
   showAlerts: boolean = false;
   turnoExistente: boolean = false;
+  private turnoActivo: TurnoActivo | null = null;
   statusDoc: boolean = true
   posicionTurno1: any;
   posicionTurno2: any;
@@ -625,26 +627,43 @@ export class HomePage implements OnInit {
 
   async getTurnoTecero() {
 
-    const data: any = await this.userService.getTurnoUser()
+    const response: unknown = await this.userService.getTurnoUser();
+    const codigo = TurnoMapper.codigoRespuesta(response);
 
-    if (data['code'] == '200') {
+    if (codigo === '200') {
+      const turno = TurnoMapper.mapearTurnoActivo(response);
+      if (!turno) {
+        this.turnoActivo = null;
+        this.turnoExistente = false;
+        this.alert.presentAlert(
+          'No se pudo cargar el turno',
+          '',
+          'La información recibida del turno está incompleta. Intenta actualizarla.',
+          'Entendido'
+        );
+        return;
+      }
+
       this.clase_estado = 'color-green';
-      this.listTurnos = data;
-      // console.log(this.listTurnos);
+      this.listTurnos = response;
+      this.turnoActivo = turno;
       this.turnoExistente = true;
       this.estadoBoton = 'Reenturnarse';
       this.idModal = 'open-modal2';
-      this.destino1 = this.listTurnos.data.destino1;
-      this.destino1 = this.listTurnos.data.destino1;
-      this.destino2 = this.listTurnos.data.destino2;
-      this.destino3 = this.listTurnos.data.destino3;
-      this.origen = this.listTurnos.data.origen_nombre;
+      this.destino1 = turno.destinos[0];
+      this.destino2 = turno.destinos[1];
+      this.destino3 = turno.destinos[2];
+      this.origen = turno.origen;
+      this.idTurno = turno.id;
+      this.tipoRemolque = turno.tipoRemolque;
+      this.vacio = turno.viajaVacio;
       this.posicionTurno1 = this.listTurnos.data.posicionDestino1;
       this.posicionTurno2 = this.listTurnos.data.posicionDestino2;
       this.posicionTurno3 = this.listTurnos.data.posicionDestino3;
     }
 
-    if (data['code'] == '204') {
+    if (codigo === '204') {
+      this.turnoActivo = null;
       this.turnoExistente = false;
       this.estadoBoton = 'Enturnase';
       this.clase_estado = 'color-red';
@@ -675,7 +694,16 @@ export class HomePage implements OnInit {
       await this.mostrarAlertaDocsPendientes();
       return;
     }
-    await this.turnoFacade.iniciarEnturnamiento(this.origen);
+    if (!this.turnoActivo) {
+      await this.alert.presentAlert(
+        'Turno no disponible',
+        '',
+        'Actualiza la información del turno antes de reenturnarte.',
+        'Entendido'
+      );
+      return;
+    }
+    this.turnoFacade.iniciarReenturnamiento(this.turnoActivo);
   }
 
   async nuevoTurno() {
