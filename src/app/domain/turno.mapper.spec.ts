@@ -50,6 +50,66 @@ describe('TurnoMapper', () => {
     expect(turno).toEqual(turnoActivo);
   });
 
+  it('mapea la respuesta de Inicio a datos tipados sin exponer el DTO', () => {
+    const resultado = TurnoMapper.mapearRespuestaTurnoInicio({
+      code: 200,
+      data: {
+        idturno: 42,
+        placa: 'abc123',
+        origen_nombre: 'REGIONAL BOGOTA',
+        destino1: 'REGIONAL CALI',
+        destino2: 'REGIONAL MEDELLIN',
+        destino3: 'REGIONAL PASTO',
+        posicionDestino1: 2,
+        posicionDestino2: '5',
+        posicionDestino3: null,
+        tiemporestante: '12 horas 30 minutos',
+        tiporemolque: 'PLANCHA',
+        vacio: 'NO'
+      }
+    });
+
+    expect(resultado).toEqual({
+      estado: 'activo',
+      resumen: {
+        turno: turnoActivo,
+        posicionesDestino: [2, '5', null],
+        tiempoRestante: '12 horas 30 minutos'
+      }
+    });
+  });
+
+  it('distingue ausencia de turno de respuesta inesperada', () => {
+    expect(TurnoMapper.mapearRespuestaTurnoInicio({ code: 204 })).toEqual({
+      estado: 'sin-turno'
+    });
+    expect(TurnoMapper.mapearRespuestaTurnoInicio({ code: 401 })).toEqual({
+      estado: 'sin-cambio'
+    });
+  });
+
+  it('usa el origen para completar destinos vacíos o nulos del turno activo', () => {
+    const turno = TurnoMapper.mapearTurnoActivo({
+      code: 200,
+      data: {
+        idturno: 42,
+        placa: 'abc123',
+        origen_nombre: 'REGIONAL BOGOTA',
+        destino1: 'REGIONAL CALI',
+        destino2: null,
+        destino3: '  ',
+        tiporemolque: 'PLANCHA',
+        vacio: 'NO'
+      }
+    });
+
+    expect(turno?.destinos).toEqual([
+      'REGIONAL CALI',
+      'REGIONAL BOGOTA',
+      'REGIONAL BOGOTA'
+    ]);
+  });
+
   it('envía nuevo=false si conserva el origen y nuevo=true si selecciona otro', () => {
     const mismoOrigen = TurnoMapper.construirTurnoPayload(
       crearEstado('BOGOTA', turnoActivo),

@@ -7,6 +7,7 @@ import { RegistroService } from '@core/services/registro.service';
 import { StorageService } from '@core/services/storage.service';
 import { SessionStore } from '@core/session/session.store';
 import { TurnoActivo } from '@core/models/turno.model';
+import { UserService } from '@core/services/user.service';
 import { TurnoApi } from '@domain/turno.api';
 import { REGIONALES_ALDIA, TurnoMapper } from '@domain/turno.mapper';
 import { VehiculoApi } from '@domain/vehiculo.api';
@@ -20,6 +21,7 @@ describe('TurnoFacade', () => {
   let localNotiSpy: jasmine.SpyObj<LocalNotificationService>;
   let regSpy: jasmine.SpyObj<RegistroService>;
   let geoSpy: jasmine.SpyObj<PlatformGeolocationService>;
+  let userServiceSpy: jasmine.SpyObj<UserService>;
   let vehiculoApiSpy: jasmine.SpyObj<VehiculoApi>;
   let sessionStoreMock: { snapshot: { placa: string }; hasAldiaSession: jasmine.Spy };
 
@@ -40,6 +42,8 @@ describe('TurnoFacade', () => {
     alertSpy = jasmine.createSpyObj<AlertService>('AlertService', ['presentAlert', 'presentAlertButtons']);
     localNotiSpy = jasmine.createSpyObj<LocalNotificationService>('LocalNotificationService', ['executeNotification']);
     regSpy = jasmine.createSpyObj<RegistroService>('RegistroService', ['getDataVehiculo']);
+    userServiceSpy = jasmine.createSpyObj<UserService>('UserService', ['getTurnoUser']);
+    userServiceSpy.getTurnoUser.and.resolveTo({ code: '204' });
     geoSpy = jasmine.createSpyObj<PlatformGeolocationService>('PlatformGeolocationService', ['getCurrentPosition']);
     geoSpy.getCurrentPosition.and.rejectWith(new Error('User denied Geolocation'));
 
@@ -58,6 +62,7 @@ describe('TurnoFacade', () => {
         { provide: AlertService, useValue: alertSpy },
         { provide: LocalNotificationService, useValue: localNotiSpy },
         { provide: RegistroService, useValue: regSpy },
+        { provide: UserService, useValue: userServiceSpy },
         { provide: PlatformGeolocationService, useValue: geoSpy },
         { provide: VehiculoApi, useValue: vehiculoApiSpy },
         { provide: SessionStore, useValue: sessionStoreMock }
@@ -82,6 +87,45 @@ describe('TurnoFacade', () => {
       }
     });
   }
+
+  it('consulta y mapea el turno activo desde el facade', async () => {
+    userServiceSpy.getTurnoUser.and.resolveTo({
+      code: 200,
+      data: {
+        idturno: 42,
+        placa: 'ABC123',
+        origen_nombre: 'REGIONAL BOGOTA',
+        destino1: 'REGIONAL CALI',
+        destino2: 'REGIONAL MEDELLIN',
+        destino3: 'REGIONAL PASTO',
+        posicionDestino1: 2,
+        posicionDestino2: 5,
+        posicionDestino3: 7,
+        tiemporestante: '12 horas 30 minutos',
+        tiporemolque: 'PLANCHA',
+        vacio: 'NO'
+      }
+    });
+
+    const resultado = await facade.cargarTurnoActivo();
+
+    expect(userServiceSpy.getTurnoUser).toHaveBeenCalledTimes(1);
+    expect(resultado).toEqual({
+      estado: 'activo',
+      resumen: {
+        turno: {
+          id: 42,
+          placa: 'ABC123',
+          origen: 'REGIONAL BOGOTA',
+          destinos: ['REGIONAL CALI', 'REGIONAL MEDELLIN', 'REGIONAL PASTO'],
+          viajaVacio: 'NO',
+          tipoRemolque: 'PLANCHA'
+        },
+        posicionesDestino: [2, 5, 7],
+        tiempoRestante: '12 horas 30 minutos'
+      }
+    });
+  });
 
   it('debe cargar las regionales y permitir el fallback inmediato sin token 3SL', async () => {
     await facade.iniciarEnturnamiento(undefined, 'turnos');

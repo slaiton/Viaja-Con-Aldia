@@ -221,9 +221,9 @@
             <ion-icon name="location-outline" class="meta-icon"></ion-icon>
             <span>Origen: {{ origen || 'Regional Bogotá' }}</span>
           </div>
-          <div class="hero-meta-row" *ngIf="listTurnos?.data?.tiemporestante || tiempoRestante">
+          <div class="hero-meta-row" *ngIf="tiempoRestante">
             <ion-icon name="time-outline" class="meta-icon"></ion-icon>
-            <span>Puedes reenturnarte en {{ listTurnos?.data?.tiemporestante || tiempoRestante }}</span>
+            <span>Puedes reenturnarte en {{ tiempoRestante }}</span>
           </div>
           <button
             *ngIf="isOnline$ | async"

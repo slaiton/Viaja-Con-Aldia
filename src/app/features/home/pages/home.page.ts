@@ -26,7 +26,6 @@ import { LocalNotificationService } from '../../../core/services/local-notificat
 import { AlertService } from '../../../core/services/alert.service';
 import { TurnosService } from '../../../api/turnos.service';
 import { Turno } from '../../../core/models/turno.model';
-import { TurnoMapper } from '@domain/turno.mapper';
 import { alertCircleOutline } from 'ionicons/icons';
 import { GlobalService } from '../../../api/global.service';
 import { StorageService } from '@core/services/storage.service';
@@ -45,9 +44,9 @@ export class HomePage implements OnInit {
   turnoExistente: boolean = false;
   private turnoActivo: TurnoActivo | null = null;
   statusDoc: boolean = true
-  posicionTurno1: any;
-  posicionTurno2: any;
-  posicionTurno3: any;
+  posicionTurno1: number | string | null = null;
+  posicionTurno2: number | string | null = null;
+  posicionTurno3: number | string | null = null;
   dataTercero: any;
   dataInCorrect: any;
   cedula: any;
@@ -58,7 +57,6 @@ export class HomePage implements OnInit {
   direccion: any;
   fecha: any;
   ciudad: any;
-  listTurnos: any = [];
   conductor: any;
   estado: any = false;
   botonInactivo: any = false;
@@ -95,7 +93,7 @@ export class HomePage implements OnInit {
   fechaModifica: any;
   user: any;
   tipoRemolque: any;
-  tiempoRestante: any;
+  tiempoRestante: string | null = null;
   viewTurno: any;
   fotoUser: any;
   modulos: any;
@@ -626,26 +624,11 @@ export class HomePage implements OnInit {
   }
 
   async getTurnoTecero() {
+    const resultado = await this.turnoFacade.cargarTurnoActivo();
 
-    const response: unknown = await this.userService.getTurnoUser();
-    const codigo = TurnoMapper.codigoRespuesta(response);
-
-    if (codigo === '200') {
-      const turno = TurnoMapper.mapearTurnoActivo(response);
-      if (!turno) {
-        this.turnoActivo = null;
-        this.turnoExistente = false;
-        this.alert.presentAlert(
-          'No se pudo cargar el turno',
-          '',
-          'La información recibida del turno está incompleta. Intenta actualizarla.',
-          'Entendido'
-        );
-        return;
-      }
-
+    if (resultado.estado === 'activo') {
+      const { turno, posicionesDestino, tiempoRestante } = resultado.resumen;
       this.clase_estado = 'color-green';
-      this.listTurnos = response;
       this.turnoActivo = turno;
       this.turnoExistente = true;
       this.estadoBoton = 'Reenturnarse';
@@ -657,12 +640,26 @@ export class HomePage implements OnInit {
       this.idTurno = turno.id;
       this.tipoRemolque = turno.tipoRemolque;
       this.vacio = turno.viajaVacio;
-      this.posicionTurno1 = this.listTurnos.data.posicionDestino1;
-      this.posicionTurno2 = this.listTurnos.data.posicionDestino2;
-      this.posicionTurno3 = this.listTurnos.data.posicionDestino3;
+      this.posicionTurno1 = posicionesDestino[0];
+      this.posicionTurno2 = posicionesDestino[1];
+      this.posicionTurno3 = posicionesDestino[2];
+      this.tiempoRestante = tiempoRestante;
+      return;
     }
 
-    if (codigo === '204') {
+    if (resultado.estado === 'incompleto') {
+      this.turnoActivo = null;
+      this.turnoExistente = false;
+      this.alert.presentAlert(
+        'No se pudo cargar el turno',
+        '',
+        'La información recibida del turno está incompleta. Intenta actualizarla.',
+        'Entendido'
+      );
+      return;
+    }
+
+    if (resultado.estado === 'sin-turno') {
       this.turnoActivo = null;
       this.turnoExistente = false;
       this.estadoBoton = 'Enturnase';
@@ -913,16 +910,13 @@ export class HomePage implements OnInit {
   }
 
   async getTurno() {
-
-    const data: any = await this.userService.getTurnoUser();
-    this.listTurnos = data;
-
+    const resultado = await this.turnoFacade.cargarTurnoActivo();
+    if (resultado.estado !== 'activo') {
+      return;
+    }
     this.modalTurno?.present();
-
-    this.loadForm(data);
-
+    this.loadForm(resultado.resumen.turno);
     await this.getLocation();
-
   }
 
 
@@ -1084,13 +1078,13 @@ export class HomePage implements OnInit {
     }
   }
 
-  loadForm(data: any) {
+  loadForm(turno: TurnoActivo) {
     this.turnoForm.patchValue({
-      destino1: data.data.destino1,
-      destino2: data.data.destino2,
-      destino3: data.data.destino3,
-      remolque: data.data.tiporemolque,
-      vehiculovac: data.data.vacio,
+      destino1: turno.destinos[0],
+      destino2: turno.destinos[1],
+      destino3: turno.destinos[2],
+      remolque: turno.tipoRemolque,
+      vehiculovac: turno.viajaVacio,
     });
   }
 }

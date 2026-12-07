@@ -10,8 +10,10 @@ import { AlertService } from '@core/services/alert.service';
 import { LocalNotificationService } from '@core/services/local-notification.service';
 import { RegistroService } from '@core/services/registro.service';
 import { SessionStore } from '@core/session/session.store';
+import { UserService } from '@core/services/user.service';
 import {
   DestinoSlot,
+  ResultadoCargaTurnoInicio,
   RegionalItem,
   RegionalListItem,
   SelectorContext,
@@ -112,6 +114,7 @@ export class TurnoFacade {
     private readonly localNoti: LocalNotificationService,
     private readonly reg: RegistroService,
     private readonly geoPlatform: PlatformGeolocationService,
+    private readonly userService: UserService,
     @Optional() private readonly sessionStore?: SessionStore,
     @Optional() private readonly vehiculoApi?: VehiculoApi
   ) {}
@@ -122,6 +125,11 @@ export class TurnoFacade {
 
   private updateState(partial: Partial<TurnoWizardState>): void {
     this.state$.next({ ...this.snapshot, ...partial });
+  }
+
+  async cargarTurnoActivo(): Promise<ResultadoCargaTurnoInicio> {
+    const respuesta: unknown = await this.userService.getTurnoUser();
+    return TurnoMapper.mapearRespuestaTurnoInicio(respuesta);
   }
 
   private getPlaca(): string {

@@ -15,6 +15,29 @@ Plantilla:
 
 ---
 
+## 2026-12-07 · Encapsular consulta de turno activo en facade
+- **Pedido:** Sacar de `HomePage` la consulta `UserService.getTurnoUser()` y el mapeo del turno activo; permitir que la página consuma un resultado tipado desde `TurnoFacade`.
+- **Cambios:**
+  - `src/app/features/turnos/turno.facade.ts`: añadido `cargarTurnoActivo()`, que encapsula el servicio legado y delega el mapeo al mapper.
+  - `src/app/domain/turno.mapper.ts` y `src/app/core/models/turno.model.ts`: añadido un resultado tipado con estado, turno activo, posiciones de destinos y tiempo restante.
+  - `src/app/features/home/pages/home.page.ts`: retirado el acceso a `getTurnoUser()` y a `TurnoMapper`; Inicio consume el facade. La ruta heredada `getTurno()` también delega en el facade y su carga de formulario usa `TurnoActivo`.
+  - `src/app/features/home/pages/home.page.html`: reemplazado el acceso al DTO `listTurnos.data.tiemporestante` por la propiedad tipada `tiempoRestante`.
+  - `src/app/domain/turno.mapper.spec.ts` y `src/app/features/turnos/turno.facade.spec.ts`: añadidas pruebas de mapeo tipado y delegación de consulta desde el facade.
+  - `docs/ARQUITECTURA_APP_Y_FLUJOS.md`: actualizado el flujo y el changelog. Está ignorado por Git por solicitud previa; el cambio documental queda local.
+- **Verificación:** `problems` no reportó errores en `turno.mapper.ts`, `turno.mapper.spec.ts`, `turno.facade.ts`, `turno.facade.spec.ts`, `home.page.ts`, `home.page.html` ni `turno.model.ts`. La prueba focalizada de `turno.mapper.spec.ts`, `npm run lint` y `npm run build` fueron denegados por el hook `preToolUse` (`hook errored`). Se revisó estáticamente que `HomePage` ya no referencia `getTurnoUser`, `TurnoMapper` ni `listTurnos`; no se ejecutaron pruebas, lint ni build.
+- **Pendiente:** Validar compilación, lint y pruebas automatizadas cuando el hook permita ejecutarlos.
+- **Commit sugerido:** `refactor(turnos): encapsular consulta del turno activo en facade`
+
+## 2026-12-07 · Constantes de respuesta y respaldo de destinos
+- **Pedido:** Tipar los textos de clasificación de respuesta en `TurnoMapper` y evitar que destinos vacíos o nulos hagan descartar un turno activo; conservar la lógica de negocio.
+- **Cambios:**
+  - `src/app/domain/turno.mapper.ts`: agrupados el código y los prefijos de respuesta en `RESPUESTA_ENTURNAMIENTO` con `as const`; el clasificador conserva las mismas comprobaciones. Los destinos ausentes del turno activo ahora usan el origen como respaldo.
+  - `src/app/domain/turno.mapper.spec.ts`: añadida una prueba para destinos nulos y vacíos, verificando el respaldo con el origen.
+  - `docs/ARQUITECTURA_APP_Y_FLUJOS.md`: documentado el respaldo del mapper y el cambio en el registro arquitectónico. El archivo está ignorado por Git según la solicitud previa; su actualización queda local.
+- **Verificación:** No se ejecutaron lint, build ni pruebas automatizadas; las ejecuciones anteriores del entorno fueron bloqueadas por `preToolUse` (`hook errored`). La prueba nueva está escrita, no verificada en ejecución.
+- **Pendiente:** Ejecutar la prueba focalizada, lint y build cuando el hook permita ejecutarlos. Confirmar con datos reales que el origen sea el respaldo esperado cuando falte un destino.
+- **Commit sugerido:** `fix(turnos): completar destinos ausentes con el origen`
+
 ## 2026-12-07 · Diagnóstico de opciones TypeScript obsoletas
 - **Pedido:** Revisar por qué `tsconfig.json` muestra avisos de obsolescencia para `baseUrl` y `moduleResolution`.
 - **Cambios:** Se actualiza únicamente esta bitácora. No se modificaron `tsconfig.json`, código de la aplicación ni configuración del editor. El archivo conserva `baseUrl: "src"` y `moduleResolution: "node"`; `package.json` declara TypeScript `~5.4.5`. El diagnóstico recibido corresponde a las deprecaciones de TypeScript 6 y apunta a una posible diferencia entre la versión seleccionada por el editor y la declarada por el proyecto, aún sin confirmar.
