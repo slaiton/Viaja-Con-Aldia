@@ -1,4 +1,4 @@
-<ng-container *ngIf="subpaso === 'SOLICITUD'; else verificacionStep">
+<ng-container *ngIf="subpaso === 'SOLICITUD'; else postSolicitud">
   <div class="login-form-card" *ngIf="pantallaSolicitud === 'CEDULA'">
     <h2 class="otp-card-title">Registro de Conductor Nuevo</h2>
     <p class="otp-card-sub">Ingresa tu cédula para continuar con el registro.</p>
@@ -150,6 +150,78 @@
     <button type="button" class="btn-login-register" (click)="volverACedula()">Cambiar cédula</button>
   </div>
 </ng-container>
+
+<ng-template #postSolicitud>
+  <ng-container *ngIf="subpaso === 'CONDICIONES'; else verificacionStep">
+    <div class="login-form-card" [formGroup]="datosForm">
+      <div class="habeas-intro">
+        <div class="habeas-intro-icon" aria-hidden="true">
+          <ion-icon name="document-text-outline"></ion-icon>
+        </div>
+        <div class="habeas-step-label">PASO FINAL <span>· Condiciones generales</span></div>
+        <h2 class="otp-card-title">Términos y Condiciones</h2>
+        <p class="otp-card-sub">Lee el documento vigente y acepta expresamente antes de continuar con el registro.</p>
+      </div>
+
+      <section class="habeas-data" aria-labelledby="condiciones-generales-title">
+        <div class="habeas-document-heading">
+          <span class="habeas-document-icon"><ion-icon name="shield-checkmark-outline"></ion-icon></span>
+          <div>
+            <span class="habeas-document-caption">DOCUMENTO LEGAL VIGENTE</span>
+            <h3 id="condiciones-generales-title">{{ documentoCondicionesGenerales?.nombre || 'Términos y Condiciones' }}</h3>
+          </div>
+        </div>
+
+        <p *ngIf="cargandoCondicionesGenerales" class="habeas-data-status">
+          <ion-spinner name="crescent" color="primary"></ion-spinner>
+          Cargando los Términos y Condiciones...
+        </p>
+        <div *ngIf="documentoCondicionesDisponible" class="habeas-data-content" tabindex="0" aria-label="Términos y Condiciones; desplázate para leerlos completo">
+          <p>{{ documentoCondicionesGenerales?.contenido }}</p>
+        </div>
+        <p *ngIf="documentoCondicionesGenerales && !documentoCondicionesDisponible" class="habeas-data-status">
+          Los términos no contienen información disponible, por lo que no puedes continuar.
+        </p>
+        <div *ngIf="errorCondicionesGenerales" class="habeas-data-error" role="alert">
+          <p>{{ errorCondicionesGenerales }}</p>
+          <ion-button
+            type="button"
+            fill="clear"
+            size="small"
+            (click)="reintentarCargaCondicionesGenerales.emit()"
+            [disabled]="cargandoCondicionesGenerales"
+          >
+            Reintentar
+          </ion-button>
+        </div>
+      </section>
+
+      <ion-item *ngIf="documentoCondicionesDisponible" lines="none" class="habeas-data-acceptance">
+        <ion-checkbox
+          slot="start"
+          formControlName="aceptaCondicionesGenerales"
+          [disabled]="aceptandoCondicionesGenerales"
+          aria-label="Acepto los Términos y Condiciones"
+        ></ion-checkbox>
+        <ion-label>He leído y acepto los Términos y Condiciones de Viaja con Aldia.</ion-label>
+      </ion-item>
+
+      <div class="habeas-actions">
+        <p *ngIf="errorCondicionesGenerales" class="otp-error-text" role="alert">{{ errorCondicionesGenerales }}</p>
+        <button
+          type="button"
+          class="btn-login-submit"
+          (click)="continuarConCondiciones()"
+          [disabled]="cargandoCondicionesGenerales || aceptandoCondicionesGenerales || !documentoCondicionesDisponible || !datosForm.get('aceptaCondicionesGenerales')?.value || condicionesGeneralesAceptadas"
+        >
+          <ion-spinner *ngIf="aceptandoCondicionesGenerales" name="crescent" color="light"></ion-spinner>
+          <span>{{ aceptandoCondicionesGenerales ? 'Registrando aceptación...' : 'Aceptar y continuar' }}</span>
+          <ion-icon *ngIf="!aceptandoCondicionesGenerales" name="arrow-forward-outline"></ion-icon>
+        </button>
+      </div>
+    </div>
+  </ng-container>
+</ng-template>
 
 <ng-template #verificacionStep>
   <div class="login-form-card otp-card-center">

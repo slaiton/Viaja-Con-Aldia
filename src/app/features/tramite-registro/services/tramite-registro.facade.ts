@@ -88,6 +88,134 @@ export class TramiteRegistroFacade {
     }
   }
 
+  async cargarCondicionesGenerales(): Promise<void> {
+    if (
+      !this.sessionStore.isRegistroSession() ||
+      this.snapshot.cargandoCondicionesGenerales
+    ) {
+      return;
+    }
+
+    this.patchState({
+      cargandoCondicionesGenerales: true,
+      errorCondicionesGenerales: null
+    });
+    try {
+      const documento = await firstValueFrom(
+        this.consentimientosApi.obtenerCondicionesGenerales()
+      );
+      if (
+        documento.codigo !== 'TERMINOS_CONDICIONES' ||
+        !documento.contenido ||
+        !documento.contenido.trim()
+      ) {
+        this.patchState({
+          documentoCondicionesGenerales: null,
+          cargandoCondicionesGenerales: false,
+          aceptaCondicionesGenerales: false,
+          condicionesGeneralesAceptadas: false,
+          errorCondicionesGenerales:
+            'Los Términos y Condiciones no están disponibles por el momento. Inténtalo nuevamente.'
+        });
+        return;
+      }
+
+      const anterior = this.snapshot.documentoCondicionesGenerales;
+      const documentoCambio =
+        !anterior ||
+        anterior.id !== documento.id ||
+        anterior.version !== documento.version;
+      this.patchState({
+        documentoCondicionesGenerales: documento,
+        cargandoCondicionesGenerales: false,
+        errorCondicionesGenerales: null,
+        ...(documentoCambio
+          ? {
+              aceptaCondicionesGenerales: false,
+              condicionesGeneralesAceptadas: false
+            }
+          : {})
+      });
+    } catch (error: unknown) {
+      const parsed = parsearErrorTramite(
+        error,
+        'Los Términos y Condiciones no están disponibles por el momento. Inténtalo nuevamente.'
+      );
+      this.coreLogger.log('TramiteRegistroFacade.cargarCondicionesGenerales error', parsed);
+      this.patchState({
+        cargandoCondicionesGenerales: false,
+        errorCondicionesGenerales: parsed.message
+      });
+    }
+  }
+
+  establecerAceptacionCondiciones(expresamenteAceptada: boolean): void {
+    if (!this.snapshot.documentoCondicionesGenerales?.contenido.trim()) {
+      return;
+    }
+    this.patchState({
+      aceptaCondicionesGenerales: expresamenteAceptada,
+      condicionesGeneralesAceptadas: false,
+      errorCondicionesGenerales: null
+    });
+  }
+
+  async aceptarCondicionesGenerales(): Promise<void> {
+    if (
+      !this.sessionStore.isRegistroSession() ||
+      !this.snapshot.documentoCondicionesGenerales?.contenido.trim() ||
+      !this.snapshot.aceptaCondicionesGenerales ||
+      this.snapshot.aceptandoCondicionesGenerales ||
+      this.snapshot.condicionesGeneralesAceptadas
+    ) {
+      this.patchState({
+        errorCondicionesGenerales:
+          'Debes leer y aceptar expresamente los Términos y Condiciones para continuar.'
+      });
+      return;
+    }
+
+    this.patchState({
+      aceptandoCondicionesGenerales: true,
+      errorCondicionesGenerales: null
+    });
+    try {
+      const meta = await this.devicePlatform.getDeviceMetadata();
+      const resultado = await firstValueFrom(
+        this.consentimientosApi.aceptarCondicionesGenerales({
+          plataforma: meta.plataforma.trim().toUpperCase()
+        })
+      );
+      if (!resultado.success) {
+        this.patchState({
+          aceptandoCondicionesGenerales: false,
+          condicionesGeneralesAceptadas: false,
+          errorCondicionesGenerales:
+            resultado.mensaje || 'No fue posible registrar tu aceptación.'
+        });
+        return;
+      }
+
+      this.patchState({
+        aceptandoCondicionesGenerales: false,
+        condicionesGeneralesAceptadas: true,
+        errorCondicionesGenerales: null
+      });
+      await this.inicializarFlujo();
+    } catch (error: unknown) {
+      const parsed = parsearErrorTramite(
+        error,
+        'No fue posible registrar tu aceptación. Inténtalo nuevamente.'
+      );
+      this.coreLogger.log('TramiteRegistroFacade.aceptarCondicionesGenerales error', parsed);
+      this.patchState({
+        aceptandoCondicionesGenerales: false,
+        condicionesGeneralesAceptadas: false,
+        errorCondicionesGenerales: parsed.message
+      });
+    }
+  }
+
   seleccionarEtapa(etapa: EtapaRegistro): void {
     if (!puedeAccederAEtapa(etapa, this.snapshot.tramite)) {
       void this.ui.showToast('Completa y guarda los pasos previos antes de continuar.', 'warning');
@@ -280,7 +408,18 @@ export class TramiteRegistroFacade {
         })
       );
       this.sessionStore.setAldiaRegistroSession(res, cedula, placa);
-      await this.inicializarFlujo();
+      this.patchState({
+        cargando: false,
+        subpasoOtp: 'CONDICIONES',
+        errorMensaje: null,
+        documentoCondicionesGenerales: null,
+        cargandoCondicionesGenerales: false,
+        errorCondicionesGenerales: null,
+        aceptandoCondicionesGenerales: false,
+        aceptaCondicionesGenerales: false,
+        condicionesGeneralesAceptadas: false
+      });
+      await this.cargarCondicionesGenerales();
     } catch (err: unknown) {
       const parsed = parsearErrorTramite(err, 'Código incorrecto o expirado.');
       this.coreLogger.log('TramiteRegistroFacade.verificarSolicitudOtp error', parsed);

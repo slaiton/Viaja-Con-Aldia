@@ -16,6 +16,16 @@ Plantilla:
 
 ---
 
+## 2026-12-07 · Términos y Condiciones después del OTP
+
+- **Pedido:** implementar Términos y Condiciones como consentimiento independiente y obligatorio después de verificar el OTP, sin modificar Habeas Data ni el backend.
+- **Cambios:** se extendieron modelos, DTO, mapper y `ConsentimientosApi`; se añadió el GET/POST autenticado de Términos y Condiciones; el facade carga el documento después de establecer la sesión de registro y bloquea la continuación hasta confirmar el POST; el componente OTP muestra la aceptación intermedia; el interceptor incluye `/app/consentimientos` entre las rutas con Bearer; se actualizaron pruebas básicas de API, mapper y OTP.
+- **Verificación:** se revisaron los archivos modificados y el flujo de plantillas. No se pudieron ejecutar `npm run build` ni las pruebas focalizadas porque las herramientas de consola fueron denegadas por la configuración del repositorio.
+- **Pendiente:** ejecutar build y pruebas, validar manualmente el flujo completo y verificar en navegador el ancho móvil.
+- **Commit sugerido:** `feat(registro): exigir términos y condiciones después del otp`
+
+---
+
 ## 2026-12-04 · Consentimientos Habeas Data
 
 **Pedido:** incorporar aceptación obligatoria de Habeas Data antes del inicio del registro de conductores en Viaja con Aldia.

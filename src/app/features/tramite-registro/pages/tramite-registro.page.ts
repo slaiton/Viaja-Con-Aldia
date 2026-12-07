@@ -113,6 +113,18 @@ export class TramiteRegistroPage implements OnInit, OnDestroy {
     this.facade.limpiarAceptacionHabeasData();
   }
 
+  onReintentarCargaCondicionesGenerales(): void {
+    void this.facade.cargarCondicionesGenerales();
+  }
+
+  onCambiarAceptacionCondicionesGenerales(aceptada: boolean): void {
+    this.facade.establecerAceptacionCondiciones(aceptada);
+  }
+
+  onAceptarCondicionesGenerales(): void {
+    void this.facade.aceptarCondicionesGenerales();
+  }
+
   onIrALogin(): void {
     void this.facade.irALogin();
   }

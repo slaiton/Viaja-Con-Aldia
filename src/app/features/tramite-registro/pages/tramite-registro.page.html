@@ -66,6 +66,12 @@
           [cargandoHabeasData]="state.cargandoHabeasData"
           [errorHabeasData]="state.errorHabeasData"
           [cedulaHabeasDataAceptada]="state.cedulaHabeasDataAceptada"
+          [documentoCondicionesGenerales]="state.documentoCondicionesGenerales"
+          [cargandoCondicionesGenerales]="state.cargandoCondicionesGenerales"
+          [errorCondicionesGenerales]="state.errorCondicionesGenerales"
+          [aceptandoCondicionesGenerales]="state.aceptandoCondicionesGenerales"
+          [aceptaCondicionesGenerales]="state.aceptaCondicionesGenerales"
+          [condicionesGeneralesAceptadas]="state.condicionesGeneralesAceptadas"
           (solicitarOtp)="onSolicitarOtp($event)"
           (verificarOtp)="onVerificarOtp($event)"
           (cambiarDatos)="onCambiarDatosOtp()"
@@ -75,6 +81,9 @@
           (cargarHabeasData)="onReintentarCargaHabeasData()"
           (aceptarHabeasData)="onAceptarHabeasData($event)"
           (limpiarAceptacionHabeasData)="onLimpiarAceptacionHabeasData()"
+          (reintentarCargaCondicionesGenerales)="onReintentarCargaCondicionesGenerales()"
+          (cambiarAceptacionCondicionesGenerales)="onCambiarAceptacionCondicionesGenerales($event)"
+          (aceptarCondicionesGenerales)="onAceptarCondicionesGenerales()"
         ></app-paso-otp>
 
         <app-estado-tramite

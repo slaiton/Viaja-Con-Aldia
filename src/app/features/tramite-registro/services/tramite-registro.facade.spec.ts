@@ -77,7 +77,9 @@ describe('TramiteRegistroFacade', () => {
     ]);
     consentimientosApiSpy = jasmine.createSpyObj<ConsentimientosApi>('ConsentimientosApi', [
       'obtenerHabeasData',
-      'aceptarHabeasData'
+      'aceptarHabeasData',
+      'obtenerCondicionesGenerales',
+      'aceptarCondicionesGenerales'
     ]);
     consentimientosApiSpy.obtenerHabeasData.and.returnValue(
       of({
@@ -94,6 +96,23 @@ describe('TramiteRegistroFacade', () => {
         yaExistia: false,
         aceptacionId: 7,
         mensaje: 'Consentimiento registrado correctamente.'
+      })
+    );
+    consentimientosApiSpy.obtenerCondicionesGenerales.and.returnValue(
+      of({
+        id: 2,
+        codigo: 'TERMINOS_CONDICIONES',
+        nombre: 'Términos y Condiciones',
+        contenido: 'Texto vigente de prueba.',
+        version: 1
+      })
+    );
+    consentimientosApiSpy.aceptarCondicionesGenerales.and.returnValue(
+      of({
+        success: true,
+        yaExistia: false,
+        aceptacionId: 8,
+        mensaje: 'Términos aceptados.'
       })
     );
     recursosSpy = jasmine.createSpyObj<TramiteRegistroRecursosService>('TramiteRegistroRecursosService', [
@@ -383,7 +402,7 @@ describe('TramiteRegistroFacade', () => {
       expect(facade.snapshot.reenviarEnSegundos).toBe(33);
     });
 
-    it('verificarSolicitudOtp debe guardar sesión REGISTRO y rehidratar trámite', async () => {
+    it('verificarSolicitudOtp debe guardar sesión REGISTRO y cargar Términos antes de continuar', async () => {
       tramiteApiSpy.verificarRegistro.and.returnValue(
         of({
           accessToken: 'acc-new',
@@ -412,7 +431,10 @@ describe('TramiteRegistroFacade', () => {
         '1012345678',
         'SXT482'
       );
-      expect(facade.snapshot.estadoRegistro).toBe('BORRADOR');
+      expect(consentimientosApiSpy.obtenerCondicionesGenerales).toHaveBeenCalled();
+      expect(facade.snapshot.subpasoOtp).toBe('CONDICIONES');
+      expect(facade.snapshot.documentoCondicionesGenerales?.codigo).toBe('TERMINOS_CONDICIONES');
+      expect(facade.snapshot.estadoRegistro).toBe('SIN_SESION');
     });
   });
 

@@ -34,7 +34,8 @@ const CONDUCTOR_APP_PREFIXES: readonly string[] = [
   '/app/conductor',
   '/app/registro',
   '/app/tramites',
-  '/app/catalogos'
+  '/app/catalogos',
+  '/app/consentimientos'
 ];
 
 @Injectable()
