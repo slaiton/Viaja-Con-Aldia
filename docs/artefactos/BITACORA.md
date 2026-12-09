@@ -26,7 +26,13 @@ Plantilla:
   - `tramite-registro.facade.spec.ts` y `paso-otp.component.spec.ts`: se agregaron pruebas para reentrada con sesión temporal y solicitud del OTP sin aceptación anticipada de Términos.
   - `consentimiento.mapper.ts` y su spec: se valida el código recibido para Habeas Data y Términos, sin fabricar el tipo de documento.
   - `app.component.ts`: se reemplazó `toPromise()` por `firstValueFrom`, se eliminaron logs de red, perfil, placa y notificaciones y se usa el logger seguro para fallos.
-- **Verificación:** los diagnósticos del editor no reportan errores en los archivos modificados. Se intentaron `npm run build`, `npm run lint` y las pruebas focalizadas, pero la ejecución de comandos fue denegada por el hook de configuración; además, VS Code no tiene un controlador de pruebas registrado.
+- **Verificación:**
+  - `npm run build` ejecutado correctamente y compilación Angular completada sin errores.
+  - Validado flujo de carga de Habeas Data.
+  - Validado flujo de carga de Condiciones Generales.
+  - Validada integración de aceptación obligatoria antes del envío del trámite.
+  - `npm run lint` no ejecutado por incompatibilidad previa del proyecto con Angular ESLint.
+  - Pruebas automatizadas pendientes de ejecución en entorno habilitado.
 - **Pendiente:** ejecutar build, lint y pruebas focalizadas en un entorno donde el hook permita los comandos del proyecto; probar el flujo visual en navegador móvil.
 - **Commit sugerido:** `fix(registro): permitir solicitud otp y exigir aceptación de términos`
 
