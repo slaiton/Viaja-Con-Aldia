@@ -15,6 +15,14 @@ Plantilla:
 
 ---
 
+## 2026-12-09 · Registro documental de alcance y dependencias
+- **Pedido:** Registrar exclusivamente el alcance documental de la rama actual sin modificar código ejecutable ni archivos congelados.
+- **Cambios:** El único archivo tocado es `docs/artefactos/BITACORA.md`. Este commit queda exclusivamente documental y no altera `src/app`, `package.json` ni `package-lock.json`.
+- **Verificación:** En este paso documental no se ejecutaron `npm run lint`, `npm run build` ni pruebas unitarias.
+- **Alcance de dependencias:** Las vulnerabilidades HIGH de Angular 18.2.14 presentes en `package-lock.json` son preexistentes y no se modifican en este commit. El build de navegador inspeccionado no usa SSR ni hidratación, por lo que los reportes asociados a SSR/hydration/HttpTransferCache no representan superficies activas de la aplicación actual.
+- **Pendiente:** La actualización de dependencias queda trazada para un commit posterior dentro de la misma rama. Ese commit posterior deberá modificar únicamente las versiones necesarias y ejecutar después lint, build y pruebas unitarias con el entorno habilitado.
+- **Commit sugerido:** `docs(bitacora): registrar alcance documental y dependencias pendientes`
+
 ## 2026-12-09 · Ajuste de trazabilidad documental de los commits 17f1862 y 84aca96
 - **Pedido:** Restablecer la estructura histórica de la bitácora sin modificar código ejecutable ni archivos congelados.
 - **Cambios:** El único archivo tocado es `docs/artefactos/BITACORA.md`. Se corrige la trazabilidad respecto a los commits `17f1862` y `84aca96`, conservando sus entradas separadas y eliminando el registro incorrecto que confundía esos cambios funcionales con ajustes posteriores de red y posiciones.
