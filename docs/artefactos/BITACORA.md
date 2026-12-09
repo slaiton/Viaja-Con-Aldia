@@ -16,6 +16,20 @@ Plantilla:
 
 ---
 
+## 2026-12-09 · Corregir bloqueo de OTP y exigir términos
+
+- **Pedido:** corregir el registro que no permite continuar con cédula y placa y atender los hallazgos funcionales y de calidad del análisis DevSentinel.
+- **Cambios:**
+  - `paso-otp.component.ts` y `paso-otp.component.html`: la aceptación de Términos ya no forma parte del formulario que solicita el OTP; la plantilla OTP queda por debajo de 200 líneas.
+  - `paso-condiciones/`: nuevo componente presentacional para mostrar el documento vigente, comunicar aceptación, bloquear el avance sin consentimiento y permitir reintentar la carga; se agregaron pruebas de componente.
+  - `tramite-registro.facade.ts`, `tramite-registro-otp.service.ts` y `tramite-registro-state.store.ts`: se separó el flujo OTP/legal del facade y se exige revisar y aceptar Términos antes de consultar un borrador de una sesión REGISTRO existente.
+  - `tramite-registro.facade.spec.ts` y `paso-otp.component.spec.ts`: se agregaron pruebas para reentrada con sesión temporal y solicitud del OTP sin aceptación anticipada de Términos.
+  - `consentimiento.mapper.ts` y su spec: se valida el código recibido para Habeas Data y Términos, sin fabricar el tipo de documento.
+  - `app.component.ts`: se reemplazó `toPromise()` por `firstValueFrom`, se eliminaron logs de red, perfil, placa y notificaciones y se usa el logger seguro para fallos.
+- **Verificación:** los diagnósticos del editor no reportan errores en los archivos modificados. Se intentaron `npm run build`, `npm run lint` y las pruebas focalizadas, pero la ejecución de comandos fue denegada por el hook de configuración; además, VS Code no tiene un controlador de pruebas registrado.
+- **Pendiente:** ejecutar build, lint y pruebas focalizadas en un entorno donde el hook permita los comandos del proyecto; probar el flujo visual en navegador móvil.
+- **Commit sugerido:** `fix(registro): permitir solicitud otp y exigir aceptación de términos`
+
 ## 2026-12-07 · Términos y Condiciones después del OTP
 
 - **Pedido:** implementar Términos y Condiciones como consentimiento independiente y obligatorio después de verificar el OTP, sin modificar Habeas Data ni el backend.

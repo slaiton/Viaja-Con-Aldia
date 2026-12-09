@@ -12,7 +12,9 @@ import { UiFeedbackService } from '@core/ui/ui-feedback.service';
 import { ConsentimientosApi } from '@domain/consentimientos.api';
 import { TramiteRegistroApi } from '@domain/tramite-registro.api';
 import { TramiteRegistroFacade } from './tramite-registro.facade';
+import { TramiteRegistroOtpService } from './tramite-registro-otp.service';
 import { CATALOGOS_VACIOS, TramiteRegistroRecursosService } from './tramite-registro-recursos.service';
+import { TramiteRegistroStateStore } from './tramite-registro-state.store';
 
 describe('TramiteRegistroFacade', () => {
   let facade: TramiteRegistroFacade;
@@ -152,6 +154,8 @@ describe('TramiteRegistroFacade', () => {
     TestBed.configureTestingModule({
       providers: [
         TramiteRegistroFacade,
+        TramiteRegistroOtpService,
+        TramiteRegistroStateStore,
         { provide: TramiteRegistroApi, useValue: tramiteApiSpy },
         { provide: ConsentimientosApi, useValue: consentimientosApiSpy },
         { provide: TramiteRegistroRecursosService, useValue: recursosSpy },
@@ -166,6 +170,12 @@ describe('TramiteRegistroFacade', () => {
 
     facade = TestBed.inject(TramiteRegistroFacade);
   });
+
+  async function completarAceptacionLegal(): Promise<void> {
+    await facade.cargarCondicionesGenerales();
+    facade.establecerAceptacionCondiciones(true);
+    await facade.aceptarCondicionesGenerales();
+  }
 
   describe('inicializarFlujo', () => {
     it('debe dejar estado SIN_SESION si no hay sesión REGISTRO activa', async () => {
@@ -185,7 +195,7 @@ describe('TramiteRegistroFacade', () => {
         of({ estado: 'BORRADOR', tramite, pasos: basePasos })
       );
 
-      await facade.inicializarFlujo();
+      await completarAceptacionLegal();
 
       expect(facade.snapshot.estadoRegistro).toBe('BORRADOR');
       expect(facade.snapshot.tramite).toEqual(tramite);
@@ -194,12 +204,21 @@ describe('TramiteRegistroFacade', () => {
       expect(facade.snapshot.cargando).toBeFalse();
     });
 
+    it('debe exigir Términos antes de consultar un borrador de una sesión REGISTRO existente', async () => {
+      await facade.inicializarFlujo();
+
+      expect(facade.snapshot.estadoRegistro).toBe('SIN_SESION');
+      expect(facade.snapshot.subpasoOtp).toBe('CONDICIONES');
+      expect(facade.snapshot.documentoCondicionesGenerales?.codigo).toBe('TERMINOS_CONDICIONES');
+      expect(tramiteApiSpy.obtenerEstadoRegistro).not.toHaveBeenCalled();
+    });
+
     it('debe limpiar sesión temporal, limpiar catálogos y quedar en estado APROBADO sin navegar a /home', async () => {
       tramiteApiSpy.obtenerEstadoRegistro.and.returnValue(
         of({ estado: 'APROBADO', placa: 'SXT482', mensaje: 'Aprobado' })
       );
 
-      await facade.inicializarFlujo();
+      await completarAceptacionLegal();
 
       expect(recursosSpy.limpiarCacheCatalogos).toHaveBeenCalled();
       expect(sessionStoreSpy.clearRegistroSession).toHaveBeenCalled();
@@ -213,7 +232,7 @@ describe('TramiteRegistroFacade', () => {
         throwError(() => new HttpErrorResponse({ status: 401, error: { message: 'Token vencido' } }))
       );
 
-      await facade.inicializarFlujo();
+      await completarAceptacionLegal();
 
       expect(sessionStoreSpy.clearSession).toHaveBeenCalled();
       expect(facade.snapshot.estadoRegistro).toBe('SIN_SESION');
@@ -444,7 +463,7 @@ describe('TramiteRegistroFacade', () => {
       tramiteApiSpy.obtenerEstadoRegistro.and.returnValue(
         of({ estado: 'BORRADOR', tramite: tramiteSoloPrecargado, pasos: basePasos })
       );
-      await facade.inicializarFlujo();
+      await completarAceptacionLegal();
 
       tramiteApiSpy.enviarTramite.and.returnValue(
         throwError(
@@ -494,7 +513,7 @@ describe('TramiteRegistroFacade', () => {
       tramiteApiSpy.obtenerEstadoRegistro.and.returnValue(
         of({ estado: 'BORRADOR', tramite: baseTramite(), pasos: basePasos })
       );
-      await facade.inicializarFlujo();
+      await completarAceptacionLegal();
 
       await facade.eliminarEntidadOpcional('trailer');
 
@@ -511,7 +530,7 @@ describe('TramiteRegistroFacade', () => {
       tramiteApiSpy.obtenerEstadoRegistro.and.returnValue(
         of({ estado: 'BORRADOR', tramite: tramiteCompleto, pasos: basePasos })
       );
-      await facade.inicializarFlujo();
+      await completarAceptacionLegal();
       facade.seleccionarEtapa('opcionales');
 
       facade.avanzarADocumentosDesdeOpcionales();

@@ -74,4 +74,19 @@ describe('ConsentimientoMapper', () => {
       })
     ).toThrowError('La respuesta de los Términos y Condiciones no es válida.');
   });
+
+  it('debe rechazar documentos que no tengan el código de Términos y Condiciones', () => {
+    expect(() =>
+      ConsentimientoMapper.mapDocumentoCondicionesGeneralesDto({
+        success: true,
+        data: {
+          id: 9,
+          codigo: 'HABEAS_DATA',
+          nombre: 'Términos y Condiciones',
+          contenido: 'Contenido vigente',
+          version: 2
+        }
+      })
+    ).toThrowError('La respuesta de los Términos y Condiciones no es válida.');
+  });
 });

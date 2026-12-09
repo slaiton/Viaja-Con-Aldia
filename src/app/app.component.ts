@@ -1,8 +1,9 @@
 import { Component, NgZone, OnDestroy, OnInit } from '@angular/core';
 import { Router } from '@angular/router';
-import { Observable, Subject } from 'rxjs';
-import { tap, takeUntil, defaultIfEmpty } from 'rxjs/operators';
+import { firstValueFrom, Observable } from 'rxjs';
+import { defaultIfEmpty } from 'rxjs/operators';
 import { AuthService } from '@core/services/auth.service';
+import { CoreLoggerService } from '@core/services/core-logger.service';
 
 import { Network } from '@capacitor/network';
 import { PluginListenerHandle } from '@capacitor/core';
@@ -21,7 +22,6 @@ import { DocumentosFacade } from './features/datos/documentos.facade';
 export class AppComponent implements OnInit, OnDestroy {
   public readonly tieneAlertasDocumentos$: Observable<boolean>;
   public readonly totalAlertasDocumentos$: Observable<number>;
-  private componentDestroyed = new Subject();
   usserLogged: any;
 
   networkListener!: PluginListenerHandle;
@@ -51,6 +51,7 @@ export class AppComponent implements OnInit, OnDestroy {
     private platform: Platform,
     private actionSheetCtrl: ActionSheetController,
     private docFacade: DocumentosFacade,
+    private readonly coreLogger: CoreLoggerService,
   ) {
     this.tieneAlertasDocumentos$ = this.docFacade.tieneAlertasVencimiento$;
     this.totalAlertasDocumentos$ = this.docFacade.totalAlertas$;
@@ -88,13 +89,11 @@ export class AppComponent implements OnInit, OnDestroy {
   private dataUserInFlight: Promise<void> | null = null;
 
   async ngOnInit() {
-    // console.log(this.storage.get<string>("placa"););
     this.token = this.auth.getToken();
 
-    const network = await Network.addListener(
+    this.networkListener = await Network.addListener(
       'networkStatusChange',
       (status) => {
-        console.log('Network status changed', status);
         this.ngZone.run(() => {
           this.chageNetWorkStatus(status);
         });
@@ -104,19 +103,13 @@ export class AppComponent implements OnInit, OnDestroy {
     const status = await Network.getStatus();
     this.chageNetWorkStatus(status);
 
-    console.log(this.router.url);
-
     await this.getData();
     if (this.statusLogin()) {
-      this.docFacade.verificarAlertasVencimiento().catch(() => {});
+      this.docFacade.verificarAlertasVencimiento().catch(() => {
+        this.coreLogger.logSafeError('AppComponent.verificarAlertasVencimiento fallo');
+      });
     }
 
-    LocalNotifications.addListener(
-      'localNotificationActionPerformed',
-      (res) => {
-        console.log(res);
-      },
-    );
   }
 
   ngOnDestroy(): void {
@@ -175,12 +168,9 @@ export class AppComponent implements OnInit, OnDestroy {
         'conductor',
       ).then((doc: any) => {
         if (doc['code'] !== '204') {
-          console.log(doc.data.fotoperfil);
-
           this.fotoUser = doc.data.fotoperfil;
         }
       });
-      console.log(this.placa);
 
       this.placa =
         datos.numeroPlacaxxx.substr(0, 3) +
@@ -195,8 +185,8 @@ export class AppComponent implements OnInit, OnDestroy {
         this.clase_estado = 'badge text-bg-danger';
         this.appPages[2].hidden = true;
       }
-    } catch (err: any) {
-      console.error('Error en getData3SL:', err);
+    } catch {
+      this.coreLogger.logSafeError('AppComponent.getDataUser fallo');
     }
   }
 
@@ -205,10 +195,10 @@ export class AppComponent implements OnInit, OnDestroy {
     tipo: string,
     tipoRegistro: string,
   ): Promise<unknown> {
-    const resp = await this.photo
+    const resp = await firstValueFrom(this.photo
       .getFotoTercero(codigo, tipo, tipoRegistro)
       .pipe(defaultIfEmpty(null))
-      .toPromise();
+    );
     return resp;
   }
 

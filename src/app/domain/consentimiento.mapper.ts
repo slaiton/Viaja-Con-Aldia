@@ -19,6 +19,7 @@ export class ConsentimientoMapper {
     if (
       respuesta?.['success'] !== true ||
       typeof data?.['id'] !== 'number' ||
+      data['codigo'] !== CODIGO_HABEAS_DATA ||
       typeof data['nombre'] !== 'string' ||
       (contenido !== null && typeof contenido !== 'string') ||
       typeof data['version'] !== 'number'
@@ -65,6 +66,7 @@ export class ConsentimientoMapper {
     if (
       respuesta?.['success'] !== true ||
       typeof data?.['id'] !== 'number' ||
+      data['codigo'] !== CODIGO_TERMINOS_CONDICIONES ||
       typeof data['nombre'] !== 'string' ||
       (contenido !== null && typeof contenido !== 'string') ||
       typeof data['version'] !== 'number'

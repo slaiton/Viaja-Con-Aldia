@@ -51,12 +51,6 @@ export class PasoOtpComponent implements OnInit, OnChanges, OnDestroy {
   @Input() cargandoHabeasData = false;
   @Input() errorHabeasData: string | null = null;
   @Input() cedulaHabeasDataAceptada: string | null = null;
-  @Input() documentoCondicionesGenerales: DocumentoConsentimiento | null = null;
-  @Input() cargandoCondicionesGenerales = false;
-  @Input() errorCondicionesGenerales: string | null = null;
-  @Input() aceptandoCondicionesGenerales = false;
-  @Input() aceptaCondicionesGenerales = false;
-  @Input() condicionesGeneralesAceptadas = false;
 
   @Output() solicitarOtp = new EventEmitter<SolicitudOtpPayload>();
   @Output() verificarOtp = new EventEmitter<VerificacionOtpPayload>();
@@ -67,9 +61,6 @@ export class PasoOtpComponent implements OnInit, OnChanges, OnDestroy {
   @Output() cargarHabeasData = new EventEmitter<void>();
   @Output() aceptarHabeasData = new EventEmitter<string>();
   @Output() limpiarAceptacionHabeasData = new EventEmitter<void>();
-  @Output() reintentarCargaCondicionesGenerales = new EventEmitter<void>();
-  @Output() cambiarAceptacionCondicionesGenerales = new EventEmitter<boolean>();
-  @Output() aceptarCondicionesGenerales = new EventEmitter<void>();
 
   datosForm!: FormGroup;
   pantallaSolicitud: 'CEDULA' | 'HABEAS_DATA' | 'DATOS' = 'CEDULA';
@@ -96,14 +87,7 @@ export class PasoOtpComponent implements OnInit, OnChanges, OnDestroy {
       ],
       celular: ['', [Validators.required, Validators.pattern(/^3[0-9]{9}$/)]],
       aceptaHabeasData: [false, Validators.requiredTrue],
-      aceptaCondicionesGenerales: [false, Validators.requiredTrue],
     });
-    this.datosForm
-      .get('aceptaCondicionesGenerales')
-      ?.valueChanges.pipe(takeUntil(this.destroy$))
-      .subscribe((aceptada: boolean) => {
-        this.cambiarAceptacionCondicionesGenerales.emit(Boolean(aceptada));
-      });
     this.datosForm
       .get('cedula')
       ?.valueChanges.pipe(takeUntil(this.destroy$))
@@ -117,12 +101,6 @@ export class PasoOtpComponent implements OnInit, OnChanges, OnDestroy {
   }
 
   ngOnChanges(changes: SimpleChanges): void {
-    if (changes['aceptaCondicionesGenerales'] && this.datosForm?.get('aceptaCondicionesGenerales')) {
-      const control = this.datosForm.get('aceptaCondicionesGenerales');
-      if (control?.value !== this.aceptaCondicionesGenerales) {
-        control?.setValue(this.aceptaCondicionesGenerales, { emitEvent: false });
-      }
-    }
     if (
       changes['cedulaHabeasDataAceptada'] &&
       this.cedulaHabeasDataAceptada &&
@@ -165,28 +143,6 @@ export class PasoOtpComponent implements OnInit, OnChanges, OnDestroy {
       this.documentoHabeasData?.contenido &&
       this.documentoHabeasData.contenido.trim().length > 0,
     );
-  }
-
-  get documentoCondicionesDisponible(): boolean {
-    return Boolean(
-      this.documentoCondicionesGenerales?.contenido &&
-      this.documentoCondicionesGenerales.contenido.trim().length > 0,
-    );
-  }
-
-  continuarConCondiciones(): void {
-    if (
-      this.cargando ||
-      this.aceptandoCondicionesGenerales ||
-      this.condicionesGeneralesAceptadas ||
-      !this.documentoCondicionesDisponible ||
-      !this.datosForm.get('aceptaCondicionesGenerales')?.value
-    ) {
-      this.datosForm.get('aceptaCondicionesGenerales')?.markAsTouched();
-      return;
-    }
-    this.limpiarError.emit();
-    this.aceptarCondicionesGenerales.emit();
   }
 
   enviarSolicitud(): void {

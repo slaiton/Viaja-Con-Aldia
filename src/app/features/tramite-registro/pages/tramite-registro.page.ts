@@ -16,12 +16,14 @@ import { EntidadOpcionalSlug } from '../components/paso-opcionales/paso-opcional
 import { SolicitudOtpPayload, VerificacionOtpPayload } from '../components/paso-otp/paso-otp.component';
 import { EtapaRegistro, puedeAccederAEtapa } from '../services/tramite-registro-error.helper';
 import { TramiteRegistroFacade, TramiteRegistroState } from '../services/tramite-registro.facade';
+import { TramiteRegistroOtpService } from '../services/tramite-registro-otp.service';
+import { TramiteRegistroStateStore } from '../services/tramite-registro-state.store';
 
 @Component({
   selector: 'app-tramite-registro',
   templateUrl: './tramite-registro.page.html',
   styleUrls: ['./tramite-registro.page.scss'],
-  providers: [TramiteRegistroFacade]
+  providers: [TramiteRegistroFacade, TramiteRegistroOtpService, TramiteRegistroStateStore]
 })
 export class TramiteRegistroPage implements OnInit, OnDestroy {
   @ViewChild(IonContent) content?: IonContent;
