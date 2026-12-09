@@ -5,7 +5,12 @@ import { ActionSheetController } from '@ionic/angular';
 import { CameraSource } from '@core/platform/camera-platform.service';
 import { ViajeFacade } from '../viaje.facade';
 import { TurnoFacade } from '../../turnos/turno.facade';
-import { RegionalItem, RegionalListItem, TurnoActivo } from '@core/models/turno.model';
+import {
+  RegionalItem,
+  RegionalListItem,
+  TurnoActivo,
+  TurnoInicioResumen
+} from '@core/models/turno.model';
 import { RemesaPOD } from '@core/models/viaje.model';
 import { FormBuilder, FormGroup, Validators } from '@angular/forms';
 import { AlertController, IonModal, LoadingController, ModalController, Platform } from '@ionic/angular';
@@ -42,11 +47,8 @@ export class HomePage implements OnInit {
 
   showAlerts: boolean = false;
   turnoExistente: boolean = false;
-  private turnoActivo: TurnoActivo | null = null;
+  turnoInicioResumen: TurnoInicioResumen | null = null;
   statusDoc: boolean = true
-  posicionTurno1: number | string | null = null;
-  posicionTurno2: number | string | null = null;
-  posicionTurno3: number | string | null = null;
   dataTercero: any;
   dataInCorrect: any;
   cedula: any;
@@ -76,15 +78,10 @@ export class HomePage implements OnInit {
   longitud: any;
   nombre: any;
   idModal: any;
-  idTurno: any;
-  destino1: any;
-  destino2: any;
-  destino3: any;
   placa: any;
   placaLetras: any;
   placaNum: any;
   origen: any;
-  vacio: any;
   ejecutada: any;
   anulada: any;
   autorizada: any;
@@ -92,8 +89,6 @@ export class HomePage implements OnInit {
   fechaCreacion: any;
   fechaModifica: any;
   user: any;
-  tipoRemolque: any;
-  tiempoRestante: string | null = null;
   viewTurno: any;
   fotoUser: any;
   modulos: any;
@@ -627,28 +622,17 @@ export class HomePage implements OnInit {
     const resultado = await this.turnoFacade.cargarTurnoActivo();
 
     if (resultado.estado === 'activo') {
-      const { turno, posicionesDestino, tiempoRestante } = resultado.resumen;
       this.clase_estado = 'color-green';
-      this.turnoActivo = turno;
+      this.turnoInicioResumen = resultado.resumen;
       this.turnoExistente = true;
       this.estadoBoton = 'Reenturnarse';
       this.idModal = 'open-modal2';
-      this.destino1 = turno.destinos[0];
-      this.destino2 = turno.destinos[1];
-      this.destino3 = turno.destinos[2];
-      this.origen = turno.origen;
-      this.idTurno = turno.id;
-      this.tipoRemolque = turno.tipoRemolque;
-      this.vacio = turno.viajaVacio;
-      this.posicionTurno1 = posicionesDestino[0];
-      this.posicionTurno2 = posicionesDestino[1];
-      this.posicionTurno3 = posicionesDestino[2];
-      this.tiempoRestante = tiempoRestante;
+      this.origen = resultado.resumen.turno.origen;
       return;
     }
 
     if (resultado.estado === 'incompleto') {
-      this.turnoActivo = null;
+      this.turnoInicioResumen = null;
       this.turnoExistente = false;
       this.alert.presentAlert(
         'No se pudo cargar el turno',
@@ -660,7 +644,7 @@ export class HomePage implements OnInit {
     }
 
     if (resultado.estado === 'sin-turno') {
-      this.turnoActivo = null;
+      this.turnoInicioResumen = null;
       this.turnoExistente = false;
       this.estadoBoton = 'Enturnase';
       this.clase_estado = 'color-red';
@@ -691,7 +675,8 @@ export class HomePage implements OnInit {
       await this.mostrarAlertaDocsPendientes();
       return;
     }
-    if (!this.turnoActivo) {
+    const turnoActivo = this.turnoInicioResumen?.turno;
+    if (!turnoActivo) {
       await this.alert.presentAlert(
         'Turno no disponible',
         '',
@@ -700,7 +685,7 @@ export class HomePage implements OnInit {
       );
       return;
     }
-    this.turnoFacade.iniciarReenturnamiento(this.turnoActivo);
+    this.turnoFacade.iniciarReenturnamiento(turnoActivo);
   }
 
   async nuevoTurno() {
@@ -914,6 +899,7 @@ export class HomePage implements OnInit {
     if (resultado.estado !== 'activo') {
       return;
     }
+    this.turnoInicioResumen = resultado.resumen;
     this.modalTurno?.present();
     this.loadForm(resultado.resumen.turno);
     await this.getLocation();

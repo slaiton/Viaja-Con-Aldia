@@ -15,6 +15,24 @@ Plantilla:
 
 ---
 
+## 2026-12-09 · Higiene de AppComponent y revisión del consentimiento OTP
+- **Pedido:** Separar la aceptación de condiciones del OTP, centralizar su validación para sesiones REGISTRO, preservar el código en un mapper de consentimiento, añadir pruebas OTP y retirar logs/`toPromise()` de `AppComponent`.
+- **Cambios:** `src/app/app.component.ts` deja de registrar respuestas, datos del perfil, placa, URL y errores mediante `console.*`; usa `CoreLoggerService.logSafeError()` para el fallo de carga y `firstValueFrom(...pipe(defaultIfEmpty(null)))` para la lectura de foto, conservando el fallback vacío y la propagación de errores.
+- **Verificación:** `problems` no reportó errores en `app.component.ts`, `paso-otp.component.ts` ni `tramite-registro.facade.ts`; una búsqueda en `app.component.ts` no encontró `console.*` ni `toPromise()`. `npm run lint` y `npm run build` fueron denegados por el hook `preToolUse` (`hook errored`).
+- **Pendiente / bloqueo:** Por indicación del usuario, la implementación de consentimiento queda aplazada hasta recibir la especificación oficial de backend: versión, texto, criterio y persistencia de aceptación, además del endpoint/contrato correspondiente. En el flujo `tramite-registro`, `paso-otp.component.html` tiene 153 líneas y no contiene controles de consentimiento; `TramiteRegistroFacade` tiene 384 líneas y no valida consentimiento al reingresar; no existe `consentimiento.mapper.ts` en `src/app`. La aceptación existente está en el flujo legado `features/registro/registro.page.html` (líneas 213–243), congelado y sin modificar. No se creó el spec que probaría una emisión de aceptación aún inexistente.
+- **Commit sugerido:** `fix(registro): sanear logs y modernizar lectura de foto`
+
+## 2026-12-09 · Consumir el resumen del turno como estado único
+- **Pedido:** Evitar que `HomePage` descomponga y copie el resumen, posiciones y tiempo restante que ya resuelve `TurnoFacade.cargarTurnoActivo()`.
+- **Cambios:**
+  - `src/app/features/home/pages/home.page.ts`: asigna el resumen tipado completo a `turnoInicioResumen`; el flujo de reenturnamiento toma el turno activo de ese resumen.
+  - `src/app/features/home/pages/home.page.html`: la tarjeta obtiene origen, destinos, posiciones y tiempo restante del resumen único.
+  - `TurnoFacade` y `TurnoMapper` no requirieron cambios: el facade ya entrega el resumen tipado resuelto por el mapper.
+  - `docs/ARQUITECTURA_APP_Y_FLUJOS.md`: actualizado el flujo y el changelog. Sigue ignorado por Git por solicitud previa; la actualización queda local.
+- **Verificación:** `problems` no reportó errores en `home.page.ts`, `home.page.html` ni `turno.facade.ts`. Los intentos de `npm run lint` y `npm run build` fueron denegados por el hook `preToolUse` (`hook errored`); no se ejecutaron. No se hizo validación visual.
+- **Pendiente:** Ejecutar lint y build cuando el hook permita los comandos; validar visualmente la tarjeta de turno en la app.
+- **Commit sugerido:** `refactor(home): consumir resumen tipado del turno`
+
 ## 2026-12-07 · Encapsular consulta de turno activo en facade
 - **Pedido:** Sacar de `HomePage` la consulta `UserService.getTurnoUser()` y el mapeo del turno activo; permitir que la página consuma un resultado tipado desde `TurnoFacade`.
 - **Cambios:**
