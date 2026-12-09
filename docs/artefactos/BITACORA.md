@@ -33,7 +33,7 @@ Plantilla:
   - Validada integración de aceptación obligatoria antes del envío del trámite.
   - `npm run lint` no ejecutado por incompatibilidad previa del proyecto con Angular ESLint.
   - Pruebas automatizadas pendientes de ejecución en entorno habilitado.
-- **Pendiente:** ejecutar build, lint y pruebas focalizadas en un entorno donde el hook permita los comandos del proyecto; probar el flujo visual en navegador móvil.
+- **Pendiente:** validación visual manual del flujo OTP → Términos → Registro en navegador móvil. Pruebas automatizadas aún pendientes de ejecución en entorno habilitado.
 - **Commit sugerido:** `fix(registro): permitir solicitud otp y exigir aceptación de términos`
 
 ## 2026-12-07 · Términos y Condiciones después del OTP

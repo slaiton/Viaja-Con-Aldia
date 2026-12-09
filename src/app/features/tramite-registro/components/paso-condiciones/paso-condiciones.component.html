@@ -49,18 +49,8 @@
       continuar.
     </p>
     <div *ngIf="error" role="alert">
-      <div
-        *ngIf="!cargando && !documentoDisponible && !error"
-        class="conditions-offline"
-        role="alert"
-      >
-        <ion-icon name="cloud-offline-outline"></ion-icon>
-        <p>
-          No fue posible obtener el documento. Verifica la conexión e intenta
-          nuevamente.
-        </p>
-      </div>
       <p>{{ error }}</p>
+
       <ion-button
         type="button"
         fill="clear"
@@ -70,6 +60,19 @@
       >
         Reintentar
       </ion-button>
+    </div>
+
+    <div
+      *ngIf="!cargando && !documentoDisponible && !error"
+      class="conditions-offline"
+      role="alert"
+    >
+      <ion-icon name="cloud-offline-outline"></ion-icon>
+
+      <p>
+        No fue posible obtener el documento. Verifica la conexión e intenta
+        nuevamente.
+      </p>
     </div>
   </section>
 
