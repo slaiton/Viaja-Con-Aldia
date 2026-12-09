@@ -16,6 +16,22 @@ Plantilla:
 
 ---
 
+## 2026-12-09 · Ajuste estado offline en Condiciones Generales
+
+- **Pedido:** corregir observaciones de DevSentinel sobre estado offline y uso del servicio de red.
+- **Cambios:**
+  - `src/app/app.component.ts`: reemplazado acceso directo a `Network` por `PlatformNetworkService`.
+  - `src/app/features/tramite-registro/components/paso-condiciones/paso-condiciones.component.html`: corregido estado visual offline para que pueda renderizarse correctamente.
+  - `src/app/features/tramite-registro/components/paso-condiciones/paso-condiciones.component.scss`: estilos de soporte para visualización offline.
+  - `docs/artefactos/BITACORA.md`: actualización de evidencias y verificación.
+- **Verificación:**
+  - `npm run build` ejecutado correctamente.
+  - Compilación Angular completada sin errores.
+- **Pendiente:**
+  - Validación visual manual en navegador móvil.
+  - Ejecución de pruebas automatizadas en entorno habilitado.
+- **Commit sugerido:** `fix(registro): corregir estado offline y uso de servicio de red`
+
 ## 2026-12-09 · Corregir bloqueo de OTP y exigir términos
 
 - **Pedido:** corregir el registro que no permite continuar con cédula y placa y atender los hallazgos funcionales y de calidad del análisis DevSentinel.

@@ -12,13 +12,13 @@ describe('PasoCondicionesComponent', () => {
     codigo: 'TERMINOS_CONDICIONES',
     nombre: 'Términos y Condiciones',
     contenido: 'Documento legal para pruebas.',
-    version: 1
+    version: 1,
   };
 
   beforeEach(() => {
     TestBed.configureTestingModule({
       declarations: [PasoCondicionesComponent],
-      schemas: [NO_ERRORS_SCHEMA]
+      schemas: [NO_ERRORS_SCHEMA],
     });
     fixture = TestBed.createComponent(PasoCondicionesComponent);
     component = fixture.componentInstance;
@@ -32,9 +32,11 @@ describe('PasoCondicionesComponent', () => {
     fixture.componentRef.setInput('documento', documento);
     fixture.componentRef.setInput('aceptacion', true);
     fixture.detectChanges();
-    fixture.nativeElement.querySelector('ion-checkbox').dispatchEvent(
-      new CustomEvent('ionChange', { detail: { checked: false } })
-    );
+    fixture.nativeElement
+      .querySelector('ion-checkbox')
+      .dispatchEvent(
+        new CustomEvent('ionChange', { detail: { checked: false } }),
+      );
     fixture.detectChanges();
 
     expect(component.aceptacion).toBeTrue();
@@ -64,11 +66,50 @@ describe('PasoCondicionesComponent', () => {
 
   it('permite reintentar la carga cuando el documento informa un error', () => {
     const reintentar = spyOn(component.reintentar, 'emit');
-    fixture.componentRef.setInput('error', 'No fue posible cargar el documento.');
+    fixture.componentRef.setInput(
+      'error',
+      'No fue posible cargar el documento.',
+    );
     fixture.detectChanges();
 
     fixture.nativeElement.querySelector('ion-button').click();
 
     expect(reintentar).toHaveBeenCalledTimes(1);
+  });
+
+  it('debe mostrar el estado offline cuando no hay documento, no está cargando y no existe error', () => {
+    component.documento = null;
+    component.cargando = false;
+    component.error = null;
+
+    fixture.detectChanges();
+
+    const offline = fixture.nativeElement.querySelector('.conditions-offline');
+
+    expect(offline).toBeTruthy();
+  });
+
+  it('no debe mostrar el estado offline cuando existe un error', () => {
+    component.documento = null;
+    component.cargando = false;
+    component.error = 'Error cargando documento';
+
+    fixture.detectChanges();
+
+    const offline = fixture.nativeElement.querySelector('.conditions-offline');
+
+    expect(offline).toBeFalsy();
+  });
+
+  it('no debe mostrar el estado offline durante la carga', () => {
+    component.documento = null;
+    component.cargando = true;
+    component.error = null;
+
+    fixture.detectChanges();
+
+    const offline = fixture.nativeElement.querySelector('.conditions-offline');
+
+    expect(offline).toBeFalsy();
   });
 });
