@@ -15,17 +15,44 @@ Plantilla:
 
 ---
 
-## 2026-12-09 · Liberar listener de red y neutralizar posiciones faltantes
-- **Pedido:** Guardar y limpiar el handle de Network en el ciclo de vida de AppComponent y sustituir posiciones de cola inventadas por un marcador neutro que conserve el cero.
-- **Alcance del commit funcional:** Los ajustes de `src/app/app.component.ts` y `src/app/features/home/pages/home.page.html` quedan cerrados en este commit funcional.
+## 2026-12-09 · Ajuste de trazabilidad documental de los commits 17f1862 y 84aca96
+- **Pedido:** Restablecer la estructura histórica de la bitácora sin modificar código ejecutable ni archivos congelados.
+- **Cambios:** El único archivo tocado es `docs/artefactos/BITACORA.md`. Se corrige la trazabilidad respecto a los commits `17f1862` y `84aca96`, conservando sus entradas separadas y eliminando el registro incorrecto que confundía esos cambios funcionales con ajustes posteriores de red y posiciones.
+- **Verificación:** En esta sesión documental no se ejecutaron `npm run lint`, `npm run build` ni pruebas unitarias, porque no se modificó código ejecutable ni archivos congelados.
+- **Pendiente:**
+  - Mantiene pendiente la ejecución de las pruebas unitarias agregadas en `17f1862` para `paso-condiciones.component.spec.ts`.
+  - La gestión separada de dependencias Angular de `package-lock.json` continúa fuera de esta corrección documental.
+  - La integración oficial de aceptación de consentimiento y su versión vigente sigue pendiente de especificación y contrato backend.
+- **Commit sugerido:** `docs(bitacora): restaurar trazabilidad de commits 17f1862 y 84aca96`
+
+## 2026-12-09 · Cobertura de pruebas para estado offline
+- **Pedido:** corregir observaciones de DevSentinel sobre el estado offline de la pantalla de Condiciones Generales.
 - **Cambios:**
-  - `src/app/app.component.ts`: `ngOnInit()` asigna el handle devuelto por `Network.addListener()`; `ngOnDestroy()` comprueba su existencia y lo remueve.
-  - `src/app/features/home/pages/home.page.html`: las posiciones faltantes usan `—` con `??`, manteniendo `0` como valor visible; se retiraron los respaldos fijos.
-- **Verificación:** `problems` no reportó errores en `app.component.ts` ni en `home.page.html`; la búsqueda confirmó que las posiciones se renderizan con `?? '—'` y que el listener se asigna y remueve. Los intentos de `npm run lint` y `npm run build` fueron denegados por el hook `preToolUse` (`hook errored`); no se ejecutaron. No se realizó validación visual.
-- **Alcance separado:** Las vulnerabilidades HIGH preexistentes de Angular 18.2.x en `package-lock.json` no se modifican en este commit; se atenderán en una tarea y rama separadas.
-- **Respaldo de cierre:** No se citan archivos ignorados o no versionados como evidencia de cierre.
-- **Pendiente:** Ejecutar lint y build cuando el hook permita los comandos; validar la tarjeta de Inicio en navegador/dispositivo. La vulnerabilidad de dependencias queda fuera de este alcance.
-- **Commit sugerido:** `fix(ui): limpiar listener de red y mostrar posiciones neutras`
+  - `src/app/features/tramite-registro/components/paso-condiciones/paso-condiciones.component.spec.ts`: se agregaron pruebas para validar la visualización del estado offline, su ocultamiento durante carga y su ocultamiento cuando existe error.
+  - `docs/artefactos/BITACORA.md`: actualización de la trazabilidad del cambio.
+- **Verificación:**
+  - Registro histórico asociado al commit `84aca96`.
+  - No se ejecutaron de nuevo pruebas unitarias ni build al reconstruir la bitácora; la ejecución automática de la suite continúa pendiente.
+- **Pendiente:**
+  - Ejecución de las pruebas de `paso-condiciones.component.spec.ts` en entorno habilitado.
+  - Validación visual manual del flujo completo en navegador móvil.
+- **Commit sugerido:** `test(condiciones): cubrir estado offline`
+
+## 2026-12-09 · Ajuste estado offline en Condiciones Generales
+- **Pedido:** corregir observaciones de DevSentinel sobre estado offline y uso del servicio de red.
+- **Cambios:**
+  - `src/app/app.component.ts`: reemplazado el acceso directo a `Network` por `PlatformNetworkService`.
+  - `src/app/features/tramite-registro/components/paso-condiciones/paso-condiciones.component.html`: corregido el estado visual offline para que pueda renderizarse correctamente.
+  - `src/app/features/tramite-registro/components/paso-condiciones/paso-condiciones.component.scss`: agregados los estilos de soporte para la visualización offline.
+  - `src/app/features/tramite-registro/components/paso-condiciones/paso-condiciones.component.spec.ts`: incorporadas pruebas de estado offline, carga sin documento y presentación de errores.
+  - `docs/artefactos/BITACORA.md`: actualización de evidencias y verificación.
+- **Verificación:**
+  - Entrada histórica correspondiente al commit `17f1862`.
+  - `npm run build` ejecutado correctamente en el commit original y compilación Angular completada sin errores.
+- **Pendiente:**
+  - Validación visual manual en navegador móvil.
+  - Ejecución pendiente de las pruebas automatizadas agregadas para el estado offline.
+- **Commit sugerido:** `fix(registro): corregir estado offline y uso de servicio de red`
 
 ## 2026-12-09 · Higiene de AppComponent y revisión del consentimiento OTP
 - **Pedido:** Separar la aceptación de condiciones del OTP, centralizar su validación para sesiones REGISTRO, preservar el código en un mapper de consentimiento, añadir pruebas OTP y retirar logs/`toPromise()` de `AppComponent`.
