@@ -16,21 +16,22 @@ Plantilla:
 
 ---
 
-## 2026-12-09 · Ajuste estado offline en Condiciones Generales
+## 2026-12-09 · Cobertura de pruebas para estado offline
 
-- **Pedido:** corregir observaciones de DevSentinel sobre estado offline y uso del servicio de red.
+- **Pedido:** corregir observaciones de DevSentinel sobre el estado offline de la pantalla de Condiciones Generales.
+
 - **Cambios:**
-  - `src/app/app.component.ts`: reemplazado acceso directo a `Network` por `PlatformNetworkService`.
-  - `src/app/features/tramite-registro/components/paso-condiciones/paso-condiciones.component.html`: corregido estado visual offline para que pueda renderizarse correctamente.
-  - `src/app/features/tramite-registro/components/paso-condiciones/paso-condiciones.component.scss`: estilos de soporte para visualización offline.
-  - `docs/artefactos/BITACORA.md`: actualización de evidencias y verificación.
+  - `src/app/features/tramite-registro/components/paso-condiciones/paso-condiciones.component.spec.ts`: se agregaron pruebas para validar la visualización del estado offline, su ocultamiento durante carga y su ocultamiento cuando existe error.
+  - `docs/artefactos/BITACORA.md`: actualización de la trazabilidad del cambio.
+
 - **Verificación:**
-  - `npm run build` ejecutado correctamente.
-  - Compilación Angular completada sin errores.
+  - `npm run build` ejecutado correctamente y compilación Angular completada sin errores.
+
 - **Pendiente:**
-  - Validación visual manual en navegador móvil.
+  - Validación visual manual del flujo completo en navegador móvil.
   - Ejecución de pruebas automatizadas en entorno habilitado.
-- **Commit sugerido:** `fix(registro): corregir estado offline y uso de servicio de red`
+
+- **Commit sugerido:** `test(condiciones): cubrir estado offline`
 
 ## 2026-12-09 · Corregir bloqueo de OTP y exigir términos
 
@@ -48,7 +49,8 @@ Plantilla:
   - Validado flujo de carga de Condiciones Generales.
   - Validada integración de aceptación obligatoria antes del envío del trámite.
   - `npm run lint` no ejecutado por incompatibilidad previa del proyecto con Angular ESLint.
-  - Pruebas automatizadas pendientes de ejecución en entorno habilitado.
+  - Se agregaron pruebas automatizadas para cubrir los estados de visibilidad del componente de Condiciones Generales.
+- La ejecución automática de la suite continúa pendiente en entorno habilitado.
 - **Pendiente:** validación visual manual del flujo OTP → Términos → Registro en navegador móvil. Pruebas automatizadas aún pendientes de ejecución en entorno habilitado.
 - **Commit sugerido:** `fix(registro): permitir solicitud otp y exigir aceptación de términos`
 
