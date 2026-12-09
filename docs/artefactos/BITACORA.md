@@ -15,6 +15,16 @@ Plantilla:
 
 ---
 
+## 2026-12-09 · Liberar listener de red y neutralizar posiciones faltantes
+- **Pedido:** Guardar y limpiar el handle de Network en el ciclo de vida de AppComponent y sustituir posiciones de cola inventadas por un marcador neutro que conserve el cero.
+- **Cambios:**
+  - `src/app/app.component.ts`: `ngOnInit()` asigna el handle devuelto por `Network.addListener()`; `ngOnDestroy()` comprueba su existencia y lo remueve.
+  - `src/app/features/home/pages/home.page.html`: las posiciones faltantes usan `—` con `??`, manteniendo `0` como valor visible; se retiraron los respaldos fijos.
+  - `docs/ARQUITECTURA_APP_Y_FLUJOS.md`: actualizado el comportamiento documentado de posiciones sin dato.
+- **Verificación:** `problems` no reportó errores en `app.component.ts` ni en `home.page.html`; la búsqueda confirmó que las posiciones se renderizan con `?? '—'` y que el listener se asigna y remueve. Los intentos de `npm run lint` y `npm run build` fueron denegados por el hook `preToolUse` (`hook errored`); no se ejecutaron. No se realizó validación visual.
+- **Pendiente:** Ejecutar lint y build cuando el hook permita los comandos; validar la tarjeta de Inicio en navegador/dispositivo.
+- **Commit sugerido:** `fix(ui): limpiar listener de red y mostrar posiciones neutras`
+
 ## 2026-12-09 · Higiene de AppComponent y revisión del consentimiento OTP
 - **Pedido:** Separar la aceptación de condiciones del OTP, centralizar su validación para sesiones REGISTRO, preservar el código en un mapper de consentimiento, añadir pruebas OTP y retirar logs/`toPromise()` de `AppComponent`.
 - **Cambios:** `src/app/app.component.ts` deja de registrar respuestas, datos del perfil, placa, URL y errores mediante `console.*`; usa `CoreLoggerService.logSafeError()` para el fallo de carga y `firstValueFrom(...pipe(defaultIfEmpty(null)))` para la lectura de foto, conservando el fallback vacío y la propagación de errores.

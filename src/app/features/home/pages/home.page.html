@@ -251,7 +251,7 @@
                 <span class="dest-sub">Posición en cola</span>
               </div>
               <span class="dest-pos font-display">
-                <small>#</small>{{ turnoInicioResumen?.posicionesDestino[0] || '4' }}
+                <small>#</small>{{ turnoInicioResumen?.posicionesDestino[0] ?? '—' }}
               </span>
             </div>
 
@@ -263,7 +263,7 @@
                 <span class="dest-sub">Posición en cola</span>
               </div>
               <span class="dest-pos font-display">
-                <small>#</small>{{ turnoInicioResumen?.posicionesDestino[1] || '11' }}
+                <small>#</small>{{ turnoInicioResumen?.posicionesDestino[1] ?? '—' }}
               </span>
             </div>
 
@@ -275,7 +275,7 @@
                 <span class="dest-sub">Posición en cola</span>
               </div>
               <span class="dest-pos font-display">
-                <small>#</small>{{ turnoInicioResumen?.posicionesDestino[2] || '7' }}
+                <small>#</small>{{ turnoInicioResumen?.posicionesDestino[2] ?? '—' }}
               </span>
             </div>
 
@@ -294,7 +294,7 @@
                 <span class="dest-sub">Posición en cola</span>
               </div>
               <span class="dest-pos font-display">
-                <small>#</small>{{ turnoInicioResumen?.posicionesDestino[0] || '1' }}
+                <small>#</small>{{ turnoInicioResumen?.posicionesDestino[0] ?? '—' }}
               </span>
             </div>
           </div>

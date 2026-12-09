@@ -29,7 +29,7 @@ export class AppComponent implements OnInit, OnDestroy {
   private componentDestroyed = new Subject();
   usserLogged: any;
 
-  networkListener!: PluginListenerHandle;
+  networkListener?: PluginListenerHandle;
   statusNet!: boolean;
   statusDoc:any = true;
   docs:any = []
@@ -103,7 +103,7 @@ export class AppComponent implements OnInit, OnDestroy {
 
     this.token = this.auth.getToken();
 
-    await Network.addListener('networkStatusChange', status => {
+    this.networkListener = await Network.addListener('networkStatusChange', status => {
       this.ngZone.run(() => {
         this.chageNetWorkStatus(status);
       })
@@ -120,7 +120,10 @@ export class AppComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
-    if (this.networkListener) this.networkListener.remove();
+    if (this.networkListener) {
+      void this.networkListener.remove();
+      this.networkListener = undefined;
+    }
   }
 
  async getData()
