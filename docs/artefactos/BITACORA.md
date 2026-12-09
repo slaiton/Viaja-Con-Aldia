@@ -16,6 +16,24 @@ Plantilla:
 
 ---
 
+## 2026-12-09 · Ajuste documentación DevSentinel
+
+- **Pedido:** corregir observaciones de trazabilidad documental reportadas por DevSentinel.
+
+- **Cambios:**
+  - `docs/artefactos/BITACORA.md`: se actualizó la documentación para reflejar correctamente las verificaciones realizadas y el estado actual de los pendientes.
+
+- **Verificación:**
+  - No se modificó código de aplicación.
+  - No se modificaron servicios, componentes, rutas ni modelos.
+  - La compilación válida del proyecto corresponde a la sesión anterior documentada en la bitácora.
+
+- **Pendiente:**
+  - Validación visual manual del flujo OTP → Términos → Registro.
+  - Ejecución de pruebas automatizadas en entorno habilitado.
+
+- **Commit sugerido:** `docs(bitacora): actualizar trazabilidad del cambio`
+
 ## 2026-12-09 · Cobertura de pruebas para estado offline
 
 - **Pedido:** corregir observaciones de DevSentinel sobre el estado offline de la pantalla de Condiciones Generales.
