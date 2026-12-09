@@ -54,28 +54,43 @@
       </div>
 
       <ng-container [ngSwitch]="state.estadoRegistro">
-        <app-paso-otp
-          *ngSwitchCase="'SIN_SESION'"
-          [cargando]="state.cargando"
-          [errorMensaje]="state.errorMensaje"
-          [subpaso]="state.subpasoOtp"
-          [celularMask]="state.celularEnmascarado"
-          [reenviarEnSegundos]="state.reenviarEnSegundos"
-          [intentosRestantes]="state.intentosRestantesOtp"
-          [documentoHabeasData]="state.documentoHabeasData"
-          [cargandoHabeasData]="state.cargandoHabeasData"
-          [errorHabeasData]="state.errorHabeasData"
-          [cedulaHabeasDataAceptada]="state.cedulaHabeasDataAceptada"
-          (solicitarOtp)="onSolicitarOtp($event)"
-          (verificarOtp)="onVerificarOtp($event)"
-          (cambiarDatos)="onCambiarDatosOtp()"
-          (irALogin)="onIrALogin()"
-          (limpiarError)="onLimpiarErrorOtp()"
-          (reintentarCargaHabeasData)="onReintentarCargaHabeasData()"
-          (cargarHabeasData)="onReintentarCargaHabeasData()"
-          (aceptarHabeasData)="onAceptarHabeasData($event)"
-          (limpiarAceptacionHabeasData)="onLimpiarAceptacionHabeasData()"
-        ></app-paso-otp>
+        <ng-container *ngSwitchCase="'SIN_SESION'">
+          <app-paso-condiciones
+            *ngIf="state.subpasoOtp === 'CONDICIONES'; else pasoOtp"
+            [documento]="state.documentoCondicionesGenerales"
+            [cargando]="state.cargandoCondicionesGenerales"
+            [error]="state.errorCondicionesGenerales"
+            [aceptando]="state.aceptandoCondicionesGenerales"
+            [aceptacion]="state.aceptaCondicionesGenerales"
+            [aceptada]="state.condicionesGeneralesAceptadas"
+            (reintentar)="onReintentarCargaCondicionesGenerales()"
+            (cambiarAceptacion)="onCambiarAceptacionCondicionesGenerales($event)"
+            (aceptar)="onAceptarCondicionesGenerales()"
+          ></app-paso-condiciones>
+          <ng-template #pasoOtp>
+            <app-paso-otp
+              [cargando]="state.cargando"
+              [errorMensaje]="state.errorMensaje"
+              [subpaso]="state.subpasoOtp"
+              [celularMask]="state.celularEnmascarado"
+              [reenviarEnSegundos]="state.reenviarEnSegundos"
+              [intentosRestantes]="state.intentosRestantesOtp"
+              [documentoHabeasData]="state.documentoHabeasData"
+              [cargandoHabeasData]="state.cargandoHabeasData"
+              [errorHabeasData]="state.errorHabeasData"
+              [cedulaHabeasDataAceptada]="state.cedulaHabeasDataAceptada"
+              (solicitarOtp)="onSolicitarOtp($event)"
+              (verificarOtp)="onVerificarOtp($event)"
+              (cambiarDatos)="onCambiarDatosOtp()"
+              (irALogin)="onIrALogin()"
+              (limpiarError)="onLimpiarErrorOtp()"
+              (reintentarCargaHabeasData)="onReintentarCargaHabeasData()"
+              (cargarHabeasData)="onReintentarCargaHabeasData()"
+              (aceptarHabeasData)="onAceptarHabeasData($event)"
+              (limpiarAceptacionHabeasData)="onLimpiarAceptacionHabeasData()"
+            ></app-paso-otp>
+          </ng-template>
+        </ng-container>
 
         <app-estado-tramite
           *ngSwitchCase="'ENVIADO'"

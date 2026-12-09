@@ -7,6 +7,7 @@ describe('ConsentimientosApi', () => {
   let api: ConsentimientosApi;
   let httpMock: HttpTestingController;
   const url = 'https://aldia.example/api/app/consentimientos/habeas-data';
+  const termsUrl = 'https://aldia.example/api/app/consentimientos/condiciones-generales';
 
   beforeEach(() => {
     TestBed.configureTestingModule({
@@ -110,5 +111,55 @@ describe('ConsentimientosApi', () => {
     httpMock.expectOne(url).flush({ success: true });
 
     expect(error).toEqual(jasmine.any(Error));
+  });
+
+  it('debe consultar Términos y Condiciones por GET', () => {
+    let documento: unknown;
+    api.obtenerCondicionesGenerales().subscribe((resultado) => (documento = resultado));
+
+    const request = httpMock.expectOne(termsUrl);
+    expect(request.request.method).toBe('GET');
+    request.flush({
+      success: true,
+      data: {
+        id: 9,
+        codigo: 'TERMINOS_CONDICIONES',
+        nombre: 'Términos y Condiciones',
+        contenido: 'Contenido vigente',
+        version: 2
+      }
+    });
+
+    expect(documento).toEqual({
+      id: 9,
+      codigo: 'TERMINOS_CONDICIONES',
+      nombre: 'Términos y Condiciones',
+      contenido: 'Contenido vigente',
+      version: 2
+    });
+  });
+
+  it('debe registrar Términos sin enviar cédula en el body', () => {
+    let resultado: unknown;
+    api.aceptarCondicionesGenerales({ plataforma: 'ANDROID' })
+      .subscribe((respuesta) => (resultado = respuesta));
+
+    const request = httpMock.expectOne(termsUrl);
+    expect(request.request.method).toBe('POST');
+    expect(request.request.body).toEqual({ plataforma: 'ANDROID' });
+    expect(request.request.body).not.toEqual(jasmine.objectContaining({ cedula: jasmine.anything() }));
+    request.flush({
+      success: true,
+      ya_existia: false,
+      aceptacion_id: 25,
+      mensaje: 'Las condiciones fueron aceptadas.'
+    });
+
+    expect(resultado).toEqual({
+      success: true,
+      yaExistia: false,
+      aceptacionId: 25,
+      mensaje: 'Las condiciones fueron aceptadas.'
+    });
   });
 });

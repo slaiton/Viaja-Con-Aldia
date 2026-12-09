@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <title>Términos y Condiciones en el registro</title>
+</head>
+<body>
+  <h1>Términos y Condiciones obligatorios después del OTP</h1>
+  <p>Se incorporó el consentimiento independiente de Términos y Condiciones al flujo de registro nuevo.</p>
+
+  <h2>Integración</h2>
+  <ul>
+    <li>Después de verificar el OTP, el facade conserva una sesión de registro y consulta <code>/app/consentimientos/condiciones-generales</code>.</li>
+    <li>El usuario debe marcar la casilla y el POST solo incluye <code>plataforma</code> cuando está disponible.</li>
+    <li>Solo se continúa al trámite después de recibir <code>success: true</code> del backend.</li>
+    <li>El interceptor adjunta el Bearer a las rutas bajo <code>/app/consentimientos</code>.</li>
+  </ul>
+
+  <h2>Archivos principales</h2>
+  <ul>
+    <li><code>consentimiento.model.ts</code>, <code>consentimiento.dto.ts</code> y <code>consentimiento.mapper.ts</code></li>
+    <li><code>consentimientos.api.ts</code></li>
+    <li><code>tramite-registro.facade.ts</code> y <code>tramite-registro-error.helper.ts</code></li>
+    <li><code>paso-otp.component.ts/html</code> y <code>tramite-registro.page.ts/html</code></li>
+    <li><code>auth.interceptor.ts</code></li>
+  </ul>
+
+  <h2>Seguridad</h2>
+  <p>El POST no envía cédula, documento, versión ni datos personales adicionales. El contenido se muestra sin <code>innerHTML</code>. La aceptación no se marca hasta confirmar la respuesta del backend.</p>
+
+  <h2>Verificación</h2>
+  <p>No fue posible ejecutar build ni pruebas desde esta sesión porque las herramientas de consola fueron denegadas por la configuración del repositorio.</p>
+</body>
+</html>

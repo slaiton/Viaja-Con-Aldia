@@ -9,12 +9,15 @@ import {
   DocumentoConsentimiento,
   AceptarConsentimientoRequest,
   AceptarConsentimientoResult,
+  AceptarCondicionesGeneralesRequest,
 } from './consentimiento.model';
 
 import {
   DocumentoConsentimientoDto,
   AceptarConsentimientoRequestDto,
   AceptarConsentimientoResponseDto,
+  AceptarCondicionesGeneralesRequestDto,
+  AceptarCondicionesGeneralesResponseDto,
 } from './consentimiento.dto';
 
 import { ConsentimientoMapper } from './consentimiento.mapper';
@@ -62,5 +65,36 @@ export class ConsentimientosApi {
           ConsentimientoMapper.mapAceptarConsentimientoDto(response),
         ),
       );
+  }
+
+  obtenerCondicionesGenerales(): Observable<DocumentoConsentimiento> {
+    return this.http
+        .get<DocumentoConsentimientoDto>(
+          `${this.baseUrl}/app/consentimientos/condiciones-generales`,
+        )
+        .pipe(
+          map((response) =>
+            ConsentimientoMapper.mapDocumentoCondicionesGeneralesDto(response),
+          ),
+        );
+  }
+
+  aceptarCondicionesGenerales(
+    payload: AceptarCondicionesGeneralesRequest,
+  ): Observable<AceptarConsentimientoResult> {
+    const request: AceptarCondicionesGeneralesRequestDto = {
+        ...(payload.plataforma ? { plataforma: payload.plataforma } : {}),
+    };
+
+    return this.http
+        .post<AceptarCondicionesGeneralesResponseDto>(
+          `${this.baseUrl}/app/consentimientos/condiciones-generales`,
+          request,
+        )
+        .pipe(
+          map((response) =>
+            ConsentimientoMapper.mapAceptarCondicionesGeneralesDto(response),
+          ),
+        );
   }
 }

@@ -49,4 +49,44 @@ describe('ConsentimientoMapper', () => {
       ConsentimientoMapper.mapAceptarConsentimientoDto(null)
     ).toThrowError('La respuesta de aceptación de datos no es válida.');
   });
+
+  it('debe mapear Términos y Condiciones con su código propio', () => {
+    const documento = ConsentimientoMapper.mapDocumentoCondicionesGeneralesDto({
+      success: true,
+      data: {
+        id: 9,
+        codigo: 'TERMINOS_CONDICIONES',
+        nombre: 'Términos y Condiciones',
+        contenido: 'Contenido vigente',
+        version: 2
+      }
+    });
+
+    expect(documento.codigo).toBe('TERMINOS_CONDICIONES');
+    expect(documento.contenido).toBe('Contenido vigente');
+  });
+
+  it('debe rechazar una respuesta vacía de Términos y Condiciones', () => {
+    expect(() =>
+      ConsentimientoMapper.mapDocumentoCondicionesGeneralesDto({
+        success: true,
+        data: null as unknown as { id: number; codigo: string; nombre: string; contenido: string | null; version: number }
+      })
+    ).toThrowError('La respuesta de los Términos y Condiciones no es válida.');
+  });
+
+  it('debe rechazar documentos que no tengan el código de Términos y Condiciones', () => {
+    expect(() =>
+      ConsentimientoMapper.mapDocumentoCondicionesGeneralesDto({
+        success: true,
+        data: {
+          id: 9,
+          codigo: 'HABEAS_DATA',
+          nombre: 'Términos y Condiciones',
+          contenido: 'Contenido vigente',
+          version: 2
+        }
+      })
+    ).toThrowError('La respuesta de los Términos y Condiciones no es válida.');
+  });
 });

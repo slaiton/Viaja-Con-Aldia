@@ -1,6 +1,7 @@
 import { NO_ERRORS_SCHEMA } from '@angular/core';
 import { ComponentFixture, fakeAsync, TestBed, tick } from '@angular/core/testing';
 import { ReactiveFormsModule } from '@angular/forms';
+import { IonicModule } from '@ionic/angular';
 import { PasoOtpComponent } from './paso-otp.component';
 
 describe('PasoOtpComponent', () => {
@@ -10,7 +11,7 @@ describe('PasoOtpComponent', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
       declarations: [PasoOtpComponent],
-      imports: [ReactiveFormsModule],
+      imports: [ReactiveFormsModule, IonicModule.forRoot()],
       schemas: [NO_ERRORS_SCHEMA]
     });
     fixture = TestBed.createComponent(PasoOtpComponent);
@@ -25,6 +26,27 @@ describe('PasoOtpComponent', () => {
 
     expect(component.pantallaSolicitud).toBe('DATOS');
     expect(component.datosForm.get('aceptaHabeasData')?.value).toBeTrue();
+  });
+
+  it('debe permitir solicitar el código sin exigir los Términos que aparecen después del OTP', () => {
+    component.pantallaSolicitud = 'DATOS';
+    component.datosForm.patchValue({
+      cedula: '12345678',
+      placa: 'SXT482',
+      celular: '3001234567',
+      aceptaHabeasData: true
+    });
+    const solicitarOtp = spyOn(component.solicitarOtp, 'emit');
+
+    expect(component.datosForm.valid).toBeTrue();
+    component.enviarSolicitud();
+
+    expect(solicitarOtp).toHaveBeenCalledWith({
+      cedula: '12345678',
+      placa: 'SXT482',
+      celular: '3001234567',
+      aceptaHabeasData: true
+    });
   });
 
   it('debe repintar el contador OnPush y cancelar el temporizador al destruirse', fakeAsync(() => {

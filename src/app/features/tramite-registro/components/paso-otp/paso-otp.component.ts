@@ -43,7 +43,7 @@ export interface VerificacionOtpPayload {
 export class PasoOtpComponent implements OnInit, OnChanges, OnDestroy {
   @Input() cargando = false;
   @Input() errorMensaje: string | null = null;
-  @Input() subpaso: 'SOLICITUD' | 'VERIFICACION' = 'SOLICITUD';
+  @Input() subpaso: 'SOLICITUD' | 'VERIFICACION' | 'CONDICIONES' = 'SOLICITUD';
   @Input() celularMask = '••••';
   @Input() reenviarEnSegundos = 0;
   @Input() intentosRestantes: number | null = null;

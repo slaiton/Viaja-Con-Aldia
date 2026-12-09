@@ -26,7 +26,7 @@ export interface TramiteRegistroState {
   etapaActual: EtapaRegistro;
   placaActiva: string | null;
   cedulaActiva: string | null;
-  subpasoOtp: 'SOLICITUD' | 'VERIFICACION';
+  subpasoOtp: 'SOLICITUD' | 'VERIFICACION' | 'CONDICIONES';
   celularEnmascarado: string;
   reenviarEnSegundos: number;
   intentosRestantesOtp: number | null;
@@ -34,6 +34,12 @@ export interface TramiteRegistroState {
   cargandoHabeasData: boolean;
   errorHabeasData: string | null;
   cedulaHabeasDataAceptada: string | null;
+  documentoCondicionesGenerales: DocumentoConsentimiento | null;
+  cargandoCondicionesGenerales: boolean;
+  errorCondicionesGenerales: string | null;
+  aceptandoCondicionesGenerales: boolean;
+  aceptaCondicionesGenerales: boolean;
+  condicionesGeneralesAceptadas: boolean;
   catalogos: CatalogosRegistroSet;
   lineasVehiculo: CatalogoItem[];
   cargandoCatalogos: boolean;
@@ -61,6 +67,12 @@ export const INITIAL_TRAMITE_STATE: TramiteRegistroState = {
   cargandoHabeasData: false,
   errorHabeasData: null,
   cedulaHabeasDataAceptada: null,
+  documentoCondicionesGenerales: null,
+  cargandoCondicionesGenerales: false,
+  errorCondicionesGenerales: null,
+  aceptandoCondicionesGenerales: false,
+  aceptaCondicionesGenerales: false,
+  condicionesGeneralesAceptadas: false,
   catalogos: CATALOGOS_VACIOS,
   lineasVehiculo: [],
   cargandoCatalogos: false,

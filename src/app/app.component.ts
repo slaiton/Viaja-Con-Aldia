@@ -1,21 +1,18 @@
 import { Component, NgZone, OnDestroy, OnInit } from '@angular/core';
 import { Router } from '@angular/router';
-import { Observable, Subject } from 'rxjs';
-import { tap, takeUntil, defaultIfEmpty } from 'rxjs/operators';
+import { firstValueFrom, Observable, Subject } from 'rxjs';
+import { takeUntil } from 'rxjs/operators';
+import { defaultIfEmpty } from 'rxjs/operators';
 import { AuthService } from '@core/services/auth.service';
+import { CoreLoggerService } from '@core/services/core-logger.service';
 
-import { Network } from '@capacitor/network';
-import { PluginListenerHandle } from '@capacitor/core';
-import { App,  URLOpenListenerEvent } from '@capacitor/app';
+import { PlatformNetworkService } from '@core/platform/network-platform.service';
+import { App, URLOpenListenerEvent } from '@capacitor/app';
 import { LocalNotifications } from '@capacitor/local-notifications';
 import { UserService } from './core/services/user.service';
 import { Platform, ActionSheetController } from '@ionic/angular';
 import { PhotoService } from './core/services/photo.service';
 import { DocumentosFacade } from './features/datos/documentos.facade';
-
-
-
-
 
 @Component({
   selector: 'app-root',
@@ -25,14 +22,13 @@ import { DocumentosFacade } from './features/datos/documentos.facade';
 export class AppComponent implements OnInit, OnDestroy {
   public readonly tieneAlertasDocumentos$: Observable<boolean>;
   public readonly totalAlertasDocumentos$: Observable<number>;
-  private componentDestroyed = new Subject();
+  private readonly destroy$ = new Subject<void>();
   usserLogged: any;
 
-  networkListener!: PluginListenerHandle;
   statusNet!: boolean;
-  statusDoc:any = true;
-  docs:any = []
-  isMobile:any;
+  statusDoc: any = true;
+  docs: any = [];
+  isMobile: any;
 
   public appPages = [
     { title: 'Inicio', url: '/home', icon: 'home', hidden: false },
@@ -54,7 +50,9 @@ export class AppComponent implements OnInit, OnDestroy {
     private ngZone: NgZone,
     private platform: Platform,
     private actionSheetCtrl: ActionSheetController,
-    private docFacade: DocumentosFacade
+    private docFacade: DocumentosFacade,
+    private readonly coreLogger: CoreLoggerService,
+    private readonly networkPlatform: PlatformNetworkService,
   ) {
     this.tieneAlertasDocumentos$ = this.docFacade.tieneAlertasVencimiento$;
     this.totalAlertasDocumentos$ = this.docFacade.totalAlertas$;
@@ -72,74 +70,58 @@ export class AppComponent implements OnInit, OnDestroy {
   clase_estado: any;
   token: any;
   public fotoUser: any = '';
-  model: any = {}
-
+  model: any = {};
 
   initialize() {
     App.addListener('appUrlOpen', (event: URLOpenListenerEvent) => {
-      this.ngZone.run( () => {
-
+      this.ngZone.run(() => {
         const domain = 'www.3slogistica.com';
-        this.user.validateCap()
+        this.user.validateCap();
         const pathArray = event.url.split(domain);
         const appPath = pathArray.pop();
 
-        if(appPath)
-        {
-          this.router.navigateByUrl(appPath)
+        if (appPath) {
+          this.router.navigateByUrl(appPath);
         }
-
-      })
-    })
+      });
+    });
   }
-
-
 
   private dataUserInFlight: Promise<void> | null = null;
 
   async ngOnInit() {
-
-    // console.log(this.storage.get<string>("placa"););
     this.token = this.auth.getToken();
 
-    const network = await Network.addListener('networkStatusChange', status => {
-      console.log('Network status changed', status);
-      this.ngZone.run(() => {
-        this.chageNetWorkStatus(status);
-      })
-    });
-
-    const status = await Network.getStatus();
-    this.chageNetWorkStatus(status);
-
-    console.log(this.router.url);
+    this.networkPlatform.isOnline$
+      .pipe(takeUntil(this.destroy$))
+      .subscribe((connected) => {
+        this.ngZone.run(() => {
+          this.chageNetWorkStatus({ connected });
+        });
+      });
 
     await this.getData();
     if (this.statusLogin()) {
-      this.docFacade.verificarAlertasVencimiento().catch(() => {});
+      this.docFacade.verificarAlertasVencimiento().catch(() => {
+        this.coreLogger.logSafeError(
+          'AppComponent.verificarAlertasVencimiento fallo',
+        );
+      });
     }
-
-    LocalNotifications.addListener('localNotificationActionPerformed', (res) => {
-      console.log(res);
-    });
-
   }
 
   ngOnDestroy(): void {
-    if (this.networkListener) this.networkListener.remove();
+    this.destroy$.next();
+    this.destroy$.complete();
   }
 
- async getData()
-  {
-    this.auth.onChange.subscribe(
-      (data) => {
-        this.token = this.auth.getToken();
-      }
-    );
+  async getData() {
+    this.auth.onChange.subscribe((data) => {
+      this.token = this.auth.getToken();
+    });
 
-     await this.getDataUser();
+    await this.getDataUser();
   }
-
 
   async getDataUser() {
     if (!this.token) {
@@ -179,44 +161,46 @@ export class AppComponent implements OnInit, OnDestroy {
       // this.clase_vehiculo = datos.clase_vehiculo;
       // this.fotoUser = datos.apiFotoConductor;
 
-     await this.getDocument(datos.codigoTercerox, 'fotoperfil', 'conductor').then(
-        (doc: any) => {
-          if (doc['code'] !== '204') {
-            console.log(doc.data.fotoperfil);
-
-
-            this.fotoUser = doc.data.fotoperfil;
-          }
+      await this.getDocument(
+        datos.codigoTercerox,
+        'fotoperfil',
+        'conductor',
+      ).then((doc: any) => {
+        if (doc['code'] !== '204') {
+          this.fotoUser = doc.data.fotoperfil;
         }
-      )
-      console.log(this.placa);
+      });
 
-      this.placa = datos.numeroPlacaxxx.substr(0, 3) + " - " + datos.numeroPlacaxxx.substr(3, 5);
-
+      this.placa =
+        datos.numeroPlacaxxx.substr(0, 3) +
+        ' - ' +
+        datos.numeroPlacaxxx.substr(3, 5);
 
       if (datos.numeroEstadoxx == 'ACTIVO') {
         this.estado = 'ACTIVO';
-        this.clase_estado = "badge text-bg-success";
+        this.clase_estado = 'badge text-bg-success';
       } else {
         this.estado = 'INACTIVO';
-        this.clase_estado = "badge text-bg-danger";
+        this.clase_estado = 'badge text-bg-danger';
         this.appPages[2].hidden = true;
       }
-
-    } catch (err: any) {
-      console.error('Error en getData3SL:', err);
-    } 
-
+    } catch {
+      this.coreLogger.logSafeError('AppComponent.getDataUser fallo');
+    }
   }
 
-  async getDocument(codigo: string, tipo: string, tipoRegistro: string): Promise<unknown> {
-    const resp = await this.photo.getFotoTercero(codigo, tipo, tipoRegistro)
-      .pipe(defaultIfEmpty(null))
-      .toPromise();
+  async getDocument(
+    codigo: string,
+    tipo: string,
+    tipoRegistro: string,
+  ): Promise<unknown> {
+    const resp = await firstValueFrom(
+      this.photo
+        .getFotoTercero(codigo, tipo, tipoRegistro)
+        .pipe(defaultIfEmpty(null)),
+    );
     return resp;
   }
-
-
 
   checkStatus(status: any) {
     this.statusNet = status?.connected;
@@ -234,17 +218,20 @@ export class AppComponent implements OnInit, OnDestroy {
         titleColor: 'dark',
         color: 'meduim',
         button: 'Cargar',
-        buttonColor: 'dark'
-      }
-    }else{
+        buttonColor: 'dark',
+      };
+    } else {
       this.getDataUser();
     }
-
   }
 
-
-  async executeNotification(id: any, title: any, body: any, largeBody:any, sumaryBody:any) {
-
+  async executeNotification(
+    id: any,
+    title: any,
+    body: any,
+    largeBody: any,
+    sumaryBody: any,
+  ) {
     await LocalNotifications.schedule({
       notifications: [
         {
@@ -252,13 +239,11 @@ export class AppComponent implements OnInit, OnDestroy {
           title: title,
           body: body,
           largeBody: largeBody,
-          summaryText: sumaryBody
-        }
-      ]
+          summaryText: sumaryBody,
+        },
+      ],
     });
   }
-
-
 
   statusLogin() {
     return this.auth.getToken();
@@ -278,14 +263,14 @@ export class AppComponent implements OnInit, OnDestroy {
           icon: 'document-text-outline',
           handler: () => {
             this.router.navigate(['/datos']);
-          }
+          },
         },
         {
           text: 'Mis Vehículos',
           icon: 'car-sport-outline',
           handler: () => {
             this.router.navigate(['/vehiculos']);
-          }
+          },
         },
         {
           text: 'Cerrar Sesión',
@@ -293,14 +278,14 @@ export class AppComponent implements OnInit, OnDestroy {
           icon: 'log-out-outline',
           handler: () => {
             this.logout();
-          }
+          },
         },
         {
           text: 'Cancelar',
           role: 'cancel',
-          icon: 'close'
-        }
-      ]
+          icon: 'close',
+        },
+      ],
     });
     await actionSheet.present();
   }

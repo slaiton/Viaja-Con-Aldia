@@ -1,4 +1,4 @@
-<ng-container *ngIf="subpaso === 'SOLICITUD'; else verificacionStep">
+<ng-container *ngIf="subpaso === 'SOLICITUD'; else postSolicitud">
   <div class="login-form-card" *ngIf="pantallaSolicitud === 'CEDULA'">
     <h2 class="otp-card-title">Registro de Conductor Nuevo</h2>
     <p class="otp-card-sub">Ingresa tu cédula para continuar con el registro.</p>
@@ -151,7 +151,7 @@
   </div>
 </ng-container>
 
-<ng-template #verificacionStep>
+<ng-template #postSolicitud>
   <div class="login-form-card otp-card-center">
     <div class="otp-icon-shield"><ion-icon name="shield-checkmark-outline" size="large"></ion-icon></div>
     <h3 class="otp-card-title">Código de Verificación</h3>

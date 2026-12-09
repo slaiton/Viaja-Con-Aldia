@@ -16,6 +16,72 @@ Plantilla:
 
 ---
 
+## 2026-12-09 · Ajuste documentación DevSentinel
+
+- **Pedido:** corregir observaciones de trazabilidad documental reportadas por DevSentinel.
+
+- **Cambios:**
+  - `docs/artefactos/BITACORA.md`: se actualizó la documentación para reflejar correctamente las verificaciones realizadas y el estado actual de los pendientes.
+
+- **Verificación:**
+  - No se modificó código de aplicación.
+  - No se modificaron servicios, componentes, rutas ni modelos.
+  - La compilación válida del proyecto corresponde a la sesión anterior documentada en la bitácora.
+
+- **Pendiente:**
+  - Validación visual manual del flujo OTP → Términos → Registro.
+  - Ejecución de pruebas automatizadas en entorno habilitado.
+
+- **Commit sugerido:** `docs(bitacora): actualizar trazabilidad del cambio`
+
+## 2026-12-09 · Cobertura de pruebas para estado offline
+
+- **Pedido:** corregir observaciones de DevSentinel sobre el estado offline de la pantalla de Condiciones Generales.
+
+- **Cambios:**
+  - `src/app/features/tramite-registro/components/paso-condiciones/paso-condiciones.component.spec.ts`: se agregaron pruebas para validar la visualización del estado offline, su ocultamiento durante carga y su ocultamiento cuando existe error.
+  - `docs/artefactos/BITACORA.md`: actualización de la trazabilidad del cambio.
+
+- **Verificación:**
+  - `npm run build` ejecutado correctamente y compilación Angular completada sin errores.
+
+- **Pendiente:**
+  - Validación visual manual del flujo completo en navegador móvil.
+  - Ejecución de pruebas automatizadas en entorno habilitado.
+
+- **Commit sugerido:** `test(condiciones): cubrir estado offline`
+
+## 2026-12-09 · Corregir bloqueo de OTP y exigir términos
+
+- **Pedido:** corregir el registro que no permite continuar con cédula y placa y atender los hallazgos funcionales y de calidad del análisis DevSentinel.
+- **Cambios:**
+  - `paso-otp.component.ts` y `paso-otp.component.html`: la aceptación de Términos ya no forma parte del formulario que solicita el OTP; la plantilla OTP queda por debajo de 200 líneas.
+  - `paso-condiciones/`: nuevo componente presentacional para mostrar el documento vigente, comunicar aceptación, bloquear el avance sin consentimiento y permitir reintentar la carga; se agregaron pruebas de componente.
+  - `tramite-registro.facade.ts`, `tramite-registro-otp.service.ts` y `tramite-registro-state.store.ts`: se separó el flujo OTP/legal del facade y se exige revisar y aceptar Términos antes de consultar un borrador de una sesión REGISTRO existente.
+  - `tramite-registro.facade.spec.ts` y `paso-otp.component.spec.ts`: se agregaron pruebas para reentrada con sesión temporal y solicitud del OTP sin aceptación anticipada de Términos.
+  - `consentimiento.mapper.ts` y su spec: se valida el código recibido para Habeas Data y Términos, sin fabricar el tipo de documento.
+  - `app.component.ts`: se reemplazó `toPromise()` por `firstValueFrom`, se eliminaron logs de red, perfil, placa y notificaciones y se usa el logger seguro para fallos.
+- **Verificación:**
+  - `npm run build` ejecutado correctamente y compilación Angular completada sin errores.
+  - Validado flujo de carga de Habeas Data.
+  - Validado flujo de carga de Condiciones Generales.
+  - Validada integración de aceptación obligatoria antes del envío del trámite.
+  - `npm run lint` no ejecutado por incompatibilidad previa del proyecto con Angular ESLint.
+  - Se agregaron pruebas automatizadas para cubrir los estados de visibilidad del componente de Condiciones Generales.
+- La ejecución automática de la suite continúa pendiente en entorno habilitado.
+- **Pendiente:** validación visual manual del flujo OTP → Términos → Registro en navegador móvil. Pruebas automatizadas aún pendientes de ejecución en entorno habilitado.
+- **Commit sugerido:** `fix(registro): permitir solicitud otp y exigir aceptación de términos`
+
+## 2026-12-07 · Términos y Condiciones después del OTP
+
+- **Pedido:** implementar Términos y Condiciones como consentimiento independiente y obligatorio después de verificar el OTP, sin modificar Habeas Data ni el backend.
+- **Cambios:** se extendieron modelos, DTO, mapper y `ConsentimientosApi`; se añadió el GET/POST autenticado de Términos y Condiciones; el facade carga el documento después de establecer la sesión de registro y bloquea la continuación hasta confirmar el POST; el componente OTP muestra la aceptación intermedia; el interceptor incluye `/app/consentimientos` entre las rutas con Bearer; se actualizaron pruebas básicas de API, mapper y OTP.
+- **Verificación:** se revisaron los archivos modificados y el flujo de plantillas. No se pudieron ejecutar `npm run build` ni las pruebas focalizadas porque las herramientas de consola fueron denegadas por la configuración del repositorio.
+- **Pendiente:** ejecutar build y pruebas, validar manualmente el flujo completo y verificar en navegador el ancho móvil.
+- **Commit sugerido:** `feat(registro): exigir términos y condiciones después del otp`
+
+---
+
 ## 2026-12-04 · Consentimientos Habeas Data
 
 **Pedido:** incorporar aceptación obligatoria de Habeas Data antes del inicio del registro de conductores en Viaja con Aldia.

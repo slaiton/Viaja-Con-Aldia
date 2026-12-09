@@ -20,3 +20,14 @@ export interface AceptarConsentimientoResponseDto {
   aceptacion_id: number;
   mensaje: string;
 }
+
+export interface AceptarCondicionesGeneralesRequestDto {
+  plataforma?: string;
+}
+
+export interface AceptarCondicionesGeneralesResponseDto {
+  success: boolean;
+  ya_existia: boolean;
+  aceptacion_id: number;
+  mensaje: string;
+}
