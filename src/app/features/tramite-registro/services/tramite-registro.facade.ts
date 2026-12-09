@@ -1,13 +1,12 @@
 import { Injectable } from '@angular/core';
 import { Router } from '@angular/router';
-import { BehaviorSubject, firstValueFrom } from 'rxjs';
+import { firstValueFrom, Observable } from 'rxjs';
 import {
   EntidadTramiteSlug,
   EntidadTramiteUpper,
   EstadoRegistroEnCursoData,
   TramiteDetalle
 } from '@core/models/tramite-registro.model';
-import { DevicePlatformService } from '@core/platform/device-platform.service';
 import { AuthService } from '@core/services/auth.service';
 import { CoreLoggerService } from '@core/services/core-logger.service';
 import { SessionStore } from '@core/session/session.store';
@@ -17,19 +16,19 @@ import {
   EtapaRegistro,
   INITIAL_TRAMITE_STATE,
   TramiteRegistroState,
-  normalizarOtpInput,
   parsearErrorTramite,
   puedeAccederAEtapa,
   recalcularPasosTramite
 } from './tramite-registro-error.helper';
+import { TramiteRegistroOtpService } from './tramite-registro-otp.service';
 import { TramiteRegistroRecursosService } from './tramite-registro-recursos.service';
+import { TramiteRegistroStateStore } from './tramite-registro-state.store';
 
 export { TramiteRegistroState } from './tramite-registro-error.helper';
 
 @Injectable()
 export class TramiteRegistroFacade {
-  private readonly stateSubject = new BehaviorSubject<TramiteRegistroState>(INITIAL_TRAMITE_STATE);
-  public readonly state$ = this.stateSubject.asObservable();
+  public readonly state$: Observable<TramiteRegistroState>;
   private inicializandoEnCurso = false;
   private catalogosCargados = false;
 
@@ -37,23 +36,45 @@ export class TramiteRegistroFacade {
     private readonly tramiteApi: TramiteRegistroApi,
     private readonly recursos: TramiteRegistroRecursosService,
     private readonly sessionStore: SessionStore,
-    private readonly devicePlatform: DevicePlatformService,
     private readonly authService: AuthService,
     private readonly coreLogger: CoreLoggerService,
     private readonly ui: UiFeedbackService,
-    private readonly router: Router
-  ) {}
+    private readonly router: Router,
+    private readonly otpService: TramiteRegistroOtpService,
+    private readonly stateStore: TramiteRegistroStateStore
+  ) {
+    this.state$ = this.stateStore.state$;
+  }
 
   get snapshot(): TramiteRegistroState {
-    return this.stateSubject.getValue();
+    return this.stateStore.snapshot;
   }
 
   limpiarErrorOtp(): void {
-    this.patchState({ errorMensaje: null, intentosRestantesOtp: null });
+    this.otpService.limpiarErrorOtp();
   }
 
   volverASolicitudOtp(): void {
-    this.patchState({ subpasoOtp: 'SOLICITUD', errorMensaje: null, intentosRestantesOtp: null, reenviarEnSegundos: 0 });
+    this.otpService.volverASolicitudOtp();
+  }
+
+  async cargarHabeasData(): Promise<void> {
+    await this.otpService.cargarHabeasData();
+  }
+
+  async cargarCondicionesGenerales(): Promise<void> {
+    await this.otpService.cargarCondicionesGenerales();
+  }
+
+  establecerAceptacionCondiciones(expresamenteAceptada: boolean): void {
+    this.otpService.establecerAceptacionCondiciones(expresamenteAceptada);
+  }
+
+  async aceptarCondicionesGenerales(): Promise<void> {
+    const aceptada = await this.otpService.aceptarCondicionesGenerales();
+    if (aceptada) {
+      await this.inicializarFlujo();
+    }
   }
 
   seleccionarEtapa(etapa: EtapaRegistro): void {
@@ -84,115 +105,91 @@ export class TramiteRegistroFacade {
     this.inicializandoEnCurso = true;
     this.patchState({ cargando: true, cedulaActiva: cedula, placaActiva: placa });
     try {
-      const data = await firstValueFrom(this.tramiteApi.obtenerEstadoRegistro());
-      if (!data) {
-        this.patchState({ cargando: false, errorMensaje: 'No fue posible consultar el estado del registro.' });
+      if (!this.snapshot.condicionesGeneralesAceptadas) {
+        await this.exigirCondicionesGenerales();
         return;
       }
-      if (data.estado === 'APROBADO') {
-        this.recursos.limpiarCacheCatalogos();
-        this.sessionStore.clearRegistroSession();
-        this.patchState({
-          cargando: false,
-          estadoRegistro: 'APROBADO',
-          placaActiva: data.placa || placa,
-          errorMensaje: null
-        });
-        return;
-      }
-      const enCurso = data as EstadoRegistroEnCursoData;
-      this.patchState({
-        cargando: false,
-        estadoRegistro: enCurso.estado,
-        tramite: enCurso.tramite,
-        pasos: enCurso.pasos || [],
-        placaActiva: enCurso.tramite?.placa || placa,
-        errorMensaje: null
-      });
-      void this.cargarCatalogosIniciales(enCurso.tramite);
-    } catch (err: unknown) {
-      const parsed = parsearErrorTramite(err, 'Error al consultar el estado del registro.');
-      this.coreLogger.log('TramiteRegistroFacade.inicializarFlujo error', parsed);
-      if (parsed.status === 401) {
-        this.sessionStore.clearSession();
-        this.patchState({ ...INITIAL_TRAMITE_STATE, estadoRegistro: 'SIN_SESION', errorMensaje: parsed.message });
-        return;
-      }
-      this.patchState({ cargando: false, errorMensaje: parsed.message });
+
+      await this.cargarEstadoRegistro(placa);
+    } catch (error: unknown) {
+      this.manejarErrorInicializacion(error);
     } finally {
       this.inicializandoEnCurso = false;
     }
   }
 
-  async iniciarSolicitudOtp(payload: { cedula: string; placa: string; celular: string }): Promise<void> {
-    const { cedula, placa, celular } = normalizarOtpInput(payload);
-    this.patchState({ cargando: true, errorMensaje: null, erroresCampo: {} });
-    try {
-      const res = await firstValueFrom(this.tramiteApi.iniciarRegistro({ cedula, placa, celular }));
-      this.patchState({
-        cargando: false,
-        subpasoOtp: 'VERIFICACION',
-        celularEnmascarado: res.celular || celular.slice(-4),
-        reenviarEnSegundos: res.reenviarEnSegundos || 60,
-        intentosRestantesOtp: null
-      });
-    } catch (err: unknown) {
-      const parsed = parsearErrorTramite(err, 'No fue posible enviar el código de registro por WhatsApp.');
-      this.coreLogger.log('TramiteRegistroFacade.iniciarSolicitudOtp error', parsed);
-      if (parsed.code === 'YA_REGISTRADO') {
-        this.patchState({ cargando: false, errorMensaje: parsed.message });
-        const irLogin = await this.ui.confirm({
-          header: 'Conductor Ya Registrado',
-          message: parsed.message,
-          confirmText: 'Ir a Iniciar Sesión',
-          cancelText: 'Cerrar'
-        });
-        if (irLogin) {
-          await this.irALogin();
-        }
-        return;
-      }
-      const irAVerif = parsed.code === 'ESPERA_REENVIO' && (parsed.reenviarEnSegundos ?? 0) > 0;
-      this.patchState({
-        cargando: false,
-        errorMensaje: parsed.message,
-        erroresCampo: parsed.erroresCampo,
-        subpasoOtp: irAVerif ? 'VERIFICACION' : this.snapshot.subpasoOtp,
-        reenviarEnSegundos: irAVerif ? parsed.reenviarEnSegundos ?? 0 : this.snapshot.reenviarEnSegundos
-      });
+  private async exigirCondicionesGenerales(): Promise<void> {
+    this.patchState({
+      cargando: false,
+      estadoRegistro: 'SIN_SESION',
+      tramite: null,
+      pasos: [],
+      subpasoOtp: 'CONDICIONES',
+      errorMensaje: null
+    });
+    await this.cargarCondicionesGenerales();
+  }
+
+  private async cargarEstadoRegistro(placa: string | null): Promise<void> {
+    const data = await firstValueFrom(this.tramiteApi.obtenerEstadoRegistro());
+    if (!data) {
+      this.patchState({ cargando: false, errorMensaje: 'No fue posible consultar el estado del registro.' });
+      return;
     }
+    if (data.estado === 'APROBADO') {
+      this.recursos.limpiarCacheCatalogos();
+      this.sessionStore.clearRegistroSession();
+      this.patchState({
+        cargando: false,
+        estadoRegistro: 'APROBADO',
+        placaActiva: data.placa || placa,
+        errorMensaje: null
+      });
+      return;
+    }
+
+    const enCurso = data as EstadoRegistroEnCursoData;
+    this.patchState({
+      cargando: false,
+      estadoRegistro: enCurso.estado,
+      tramite: enCurso.tramite,
+      pasos: enCurso.pasos || [],
+      placaActiva: enCurso.tramite?.placa || placa,
+      errorMensaje: null
+    });
+    void this.cargarCatalogosIniciales(enCurso.tramite);
+  }
+
+  private manejarErrorInicializacion(error: unknown): void {
+    const parsed = parsearErrorTramite(error, 'Error al consultar el estado del registro.');
+    this.coreLogger.log('TramiteRegistroFacade.inicializarFlujo error', parsed);
+    if (parsed.status === 401) {
+      this.sessionStore.clearSession();
+      this.patchState({ ...INITIAL_TRAMITE_STATE, estadoRegistro: 'SIN_SESION', errorMensaje: parsed.message });
+      return;
+    }
+    this.patchState({ cargando: false, errorMensaje: parsed.message });
+  }
+
+  async iniciarSolicitudOtp(payload: {
+    cedula: string;
+    placa: string;
+    celular: string;
+    aceptaHabeasData: boolean;
+  }): Promise<void> {
+    await this.otpService.iniciarSolicitudOtp(payload);
+  }
+
+  async aceptarHabeasData(cedulaEntrada: string): Promise<void> {
+    await this.otpService.aceptarHabeasData(cedulaEntrada);
+  }
+
+  limpiarAceptacionHabeasData(): void {
+    this.otpService.limpiarAceptacionHabeasData();
   }
 
   async verificarSolicitudOtp(payload: { cedula: string; placa: string; celular: string; codigo: string }): Promise<void> {
-    const { cedula, placa, celular, codigo } = normalizarOtpInput(payload);
-    this.patchState({ cargando: true, errorMensaje: null, erroresCampo: {}, intentosRestantesOtp: null });
-    try {
-      const meta = await this.devicePlatform.getDeviceMetadata();
-      const res = await firstValueFrom(
-        this.tramiteApi.verificarRegistro({
-          cedula,
-          placa,
-          celular,
-          codigo,
-          dispositivoId: meta.dispositivo_id,
-          plataforma: meta.plataforma,
-          versionApp: meta.version_app,
-          pushToken: meta.push_token
-        })
-      );
-      this.sessionStore.setAldiaRegistroSession(res, cedula, placa);
-      await this.inicializarFlujo();
-    } catch (err: unknown) {
-      const parsed = parsearErrorTramite(err, 'Código incorrecto o expirado.');
-      this.coreLogger.log('TramiteRegistroFacade.verificarSolicitudOtp error', parsed);
-      this.patchState({
-        cargando: false,
-        errorMensaje: parsed.message,
-        erroresCampo: parsed.erroresCampo,
-        intentosRestantesOtp: parsed.intentosRestantes ?? null,
-        subpasoOtp: parsed.code === 'CODIGO_BLOQUEADO' ? 'SOLICITUD' : this.snapshot.subpasoOtp
-      });
-    }
+    await this.otpService.verificarSolicitudOtp(payload);
   }
 
   async guardarEntidad(entidad: EntidadTramiteSlug, datos: object): Promise<void> {
@@ -379,6 +376,6 @@ export class TramiteRegistroFacade {
   }
 
   private patchState(partial: Partial<TramiteRegistroState>): void {
-    this.stateSubject.next({ ...this.snapshot, ...partial });
+    this.stateStore.patchState(partial);
   }
 }

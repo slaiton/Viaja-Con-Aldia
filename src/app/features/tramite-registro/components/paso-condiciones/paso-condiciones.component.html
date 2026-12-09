@@ -1,0 +1,117 @@
+<div class="login-form-card">
+  <div class="conditions-intro">
+    <div class="conditions-icon" aria-hidden="true">
+      <ion-icon name="document-text-outline"></ion-icon>
+    </div>
+    <p class="conditions-step">PASO FINAL · Condiciones generales</p>
+    <h2 class="otp-card-title">Términos y Condiciones</h2>
+    <p class="otp-card-sub">
+      Lee el documento vigente y acepta expresamente antes de continuar con el
+      registro.
+    </p>
+  </div>
+
+  <section
+    class="conditions-document"
+    aria-labelledby="condiciones-generales-title"
+  >
+    <h3 id="condiciones-generales-title">
+      {{ documento?.nombre || "Términos y Condiciones" }}
+    </h3>
+    <div *ngIf="cargando" class="conditions-loading" role="status">
+      <ion-skeleton-text
+        animated
+        style="width: 100%; height: 18px"
+      ></ion-skeleton-text>
+      <ion-skeleton-text
+        animated
+        style="width: 95%; height: 18px"
+      ></ion-skeleton-text>
+      <ion-skeleton-text
+        animated
+        style="width: 85%; height: 18px"
+      ></ion-skeleton-text>
+      <p>
+        <ion-spinner name="crescent" color="primary"></ion-spinner>
+        Cargando los Términos y Condiciones...
+      </p>
+    </div>
+    <div
+      *ngIf="documentoDisponible"
+      class="conditions-content"
+      tabindex="0"
+      aria-label="Términos y Condiciones; desplázate para leerlos completos"
+    >
+      <p>{{ documento?.contenido }}</p>
+    </div>
+    <p *ngIf="documento && !documentoDisponible" role="alert">
+      Los términos no contienen información disponible, por lo que no puedes
+      continuar.
+    </p>
+    <div *ngIf="error" role="alert">
+      <p>{{ error }}</p>
+
+      <ion-button
+        type="button"
+        fill="clear"
+        size="small"
+        (click)="reintentar.emit()"
+        [disabled]="cargando"
+      >
+        Reintentar
+      </ion-button>
+    </div>
+
+    <div
+      *ngIf="!cargando && !documentoDisponible && !error"
+      class="conditions-offline"
+      role="alert"
+    >
+      <ion-icon name="cloud-offline-outline"></ion-icon>
+
+      <p>
+        No fue posible obtener el documento. Verifica la conexión e intenta
+        nuevamente.
+      </p>
+    </div>
+  </section>
+
+  <ion-item
+    *ngIf="documentoDisponible"
+    lines="none"
+    class="conditions-acceptance"
+  >
+    <ion-checkbox
+      slot="start"
+      [checked]="aceptacion"
+      (ionChange)="cambiarEstadoAceptacion($event)"
+      [disabled]="aceptando"
+      aria-label="Acepto los Términos y Condiciones"
+    ></ion-checkbox>
+    <ion-label
+      >He leído y acepto los Términos y Condiciones de Viaja con
+      Aldia.</ion-label
+    >
+  </ion-item>
+
+  <div class="conditions-actions">
+    <button
+      type="button"
+      class="btn-login-submit"
+      (click)="continuar()"
+      [disabled]="
+        cargando || aceptando || !documentoDisponible || !aceptacion || aceptada
+      "
+    >
+      <ion-spinner
+        *ngIf="aceptando"
+        name="crescent"
+        color="light"
+      ></ion-spinner>
+      <span>{{
+        aceptando ? "Registrando aceptación..." : "Aceptar y continuar"
+      }}</span>
+      <ion-icon *ngIf="!aceptando" name="arrow-forward-outline"></ion-icon>
+    </button>
+  </div>
+</div>
