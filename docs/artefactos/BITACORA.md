@@ -17,12 +17,14 @@ Plantilla:
 
 ## 2026-12-09 · Liberar listener de red y neutralizar posiciones faltantes
 - **Pedido:** Guardar y limpiar el handle de Network en el ciclo de vida de AppComponent y sustituir posiciones de cola inventadas por un marcador neutro que conserve el cero.
+- **Alcance del commit funcional:** Los ajustes de `src/app/app.component.ts` y `src/app/features/home/pages/home.page.html` quedan cerrados en este commit funcional.
 - **Cambios:**
   - `src/app/app.component.ts`: `ngOnInit()` asigna el handle devuelto por `Network.addListener()`; `ngOnDestroy()` comprueba su existencia y lo remueve.
   - `src/app/features/home/pages/home.page.html`: las posiciones faltantes usan `—` con `??`, manteniendo `0` como valor visible; se retiraron los respaldos fijos.
-  - `docs/ARQUITECTURA_APP_Y_FLUJOS.md`: actualizado el comportamiento documentado de posiciones sin dato.
 - **Verificación:** `problems` no reportó errores en `app.component.ts` ni en `home.page.html`; la búsqueda confirmó que las posiciones se renderizan con `?? '—'` y que el listener se asigna y remueve. Los intentos de `npm run lint` y `npm run build` fueron denegados por el hook `preToolUse` (`hook errored`); no se ejecutaron. No se realizó validación visual.
-- **Pendiente:** Ejecutar lint y build cuando el hook permita los comandos; validar la tarjeta de Inicio en navegador/dispositivo.
+- **Alcance separado:** Las vulnerabilidades HIGH preexistentes de Angular 18.2.x en `package-lock.json` no se modifican en este commit; se atenderán en una tarea y rama separadas.
+- **Respaldo de cierre:** No se citan archivos ignorados o no versionados como evidencia de cierre.
+- **Pendiente:** Ejecutar lint y build cuando el hook permita los comandos; validar la tarjeta de Inicio en navegador/dispositivo. La vulnerabilidad de dependencias queda fuera de este alcance.
 - **Commit sugerido:** `fix(ui): limpiar listener de red y mostrar posiciones neutras`
 
 ## 2026-12-09 · Higiene de AppComponent y revisión del consentimiento OTP
