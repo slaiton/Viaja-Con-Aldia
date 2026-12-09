@@ -2,14 +2,14 @@
 
 Contexto y reglas para cualquier agente de código que trabaje en este repositorio (Claude Code, Cursor, Codex, Copilot u otros), incluidos los subagentes que lancen. Si una instrucción de una tarea contradice este archivo, pregunta antes de actuar.
 
-El diagnóstico completo y el plan de refactor están en [docs/artefactos/2026-10-21-plan-refactor.html](docs/artefactos/2026-10-21-plan-refactor.html).
+La fuente actual de arquitectura y flujos es [docs/ARQUITECTURA_APP_Y_FLUJOS.md](docs/ARQUITECTURA_APP_Y_FLUJOS.md); el diagnóstico y plan históricos están en [docs/artefactos/2026-10-21-plan-refactor.html](docs/artefactos/2026-10-21-plan-refactor.html).
 
 ---
 
 ## 1. El proyecto
 
 - App móvil para conductores terceros de Aldia Logística: login, enturnamiento por regional, preoperacional diario, documentos del conductor y del vehículo, gestión de vehículos y registro de conductores nuevos.
-- **Stack:** Angular 15 (NgModules), Ionic 6, Capacitor 7, TypeScript 4.8, RxJS 7. Proyecto iOS en `ios/`; Android todavía no está en el repositorio.
+- **Stack actual verificado:** Angular 18.2 (NgModules), Ionic 8.3, Capacitor 7, TypeScript 5.4, RxJS 7. Proyecto iOS en `ios/`; Android no está en el repositorio actual.
 - **Backends:** API 3SL (`api.3slogistica.com`, autenticación Bearer), API Aldia (`api.aldialogistica.com`) y SIAT (`siat.aldialogistica.*`).
 - **Usuarios:** conductores en cabina, muchas veces con sol directo, señal intermitente y una sola mano libre.
 
@@ -17,7 +17,7 @@ El diagnóstico completo y el plan de refactor están en [docs/artefactos/2026-1
 
 | Tarea | Comando |
 |---|---|
-| Instalar | `npm install --legacy-peer-deps` |
+| Instalar | `npm install` (usa `--legacy-peer-deps` solo si hace falta resolver peers) |
 | Servidor local | `npm start` (`ionic serve`) |
 | Build | `npm run build` (sale en `www/`, ignorado por git) |
 | Lint | `npm run lint` |
@@ -56,35 +56,24 @@ Para correr la app hace falta `src/environments/environment.ts`, que se crea cop
 
 ## 4. Arquitectura actual (en transición)
 
-Estado al 21 de octubre de 2026. Esto es lo que vas a encontrar; no es el modelo a copiar.
+Estado observado el 4 de diciembre de 2026. El mapa detallado de carpetas, rutas, autenticación, estado y límites está en [docs/ARQUITECTURA_APP_Y_FLUJOS.md](docs/ARQUITECTURA_APP_Y_FLUJOS.md). `src/app/` contiene `api/`, `core/` (config, interceptors, models, offline, platform, services, session y ui), `domain/`, `features/`, `shared/`, `guard/`, `directives/` y `utils/`. La app sigue usando NgModules y combina APIs/mappers nuevos con servicios HTTP legados.
 
-```
-src/app/
-├─ api/            servicios HTTP sueltos (geodata, turnos, global, notificaciones) y face-api sin uso
-├─ core/models/    3 interfaces
-├─ core/services/  auth, user (805 líneas, 3 backends), registro, photo, alert, storage, local-notification
-├─ directives/     tipo-documento (sin uso real)
-├─ guard/          login.guard (valida la expiración del JWT)
-├─ features/       home, login, registro, datos, turnos, preform, vehiculo, dashboard, empty-screen
-└─ utils/          runner.js (sin uso)
-```
-
-- **Modelo a seguir:** `features/login`. Página de 70 líneas, formulario reactivo y `AuthFacadeService` que orquesta `VersionService` y `AuthService` con RxJS.
+- **Referencia de facade:** `features/login` contiene `AuthFacadeService` y una página reactiva, pero no asumas que toda la autenticación o las demás features ya fueron migradas al mismo patrón.
 - **Archivos congelados.** Solo se aceptan correcciones de errores, nunca funciones nuevas. Si un cambio necesita más, se extrae a la estructura objetivo y el archivo viejo pasa a usar lo extraído:
-  - `features/registro/registro.page.ts` (3.444 líneas) y `registro.page.html`
-  - `features/datos/datos.page.ts` (2.968) y `datos.page.html`
-  - `features/vehiculo/vehiculo.component.ts` (1.293) y su HTML
-  - `features/home/pages/home.page.ts` (697)
+  - `features/registro/registro.page.ts` y `registro.page.html`
+  - `features/datos/datos.page.ts` y `datos.page.html`
+  - `features/vehiculo/vehiculo.component.ts` y su HTML
+  - `features/home/pages/home.page.ts`
   - `features/registro/components/documentos` y `features/datos/components/documentos`
-  - `core/services/user.service.ts` (805) y `core/services/registro.service.ts`
-  - `src/global.scss` (1.010)
+  - `core/services/user.service.ts` y `core/services/registro.service.ts`
+  - `src/global.scss`
 - **No copies bloques** de estos archivos a archivos nuevos. Si necesitas su lógica, extráela una sola vez a `domain/` o `shared/`.
 
 ---
 
 ## 5. Arquitectura objetivo
 
-Capas dentro de cada feature (estilo feature-sliced) con tres patrones: **Facade** por pantalla, **Container / Presentational** para los componentes y **Repository** para los datos (`*.api.ts`). No se usa NgRx: un facade con `BehaviorSubject` mientras siga Angular 15, y signals después de la actualización.
+Arquitectura objetivo dentro de cada feature (estilo feature-sliced) con tres patrones: **Facade** por pantalla, **Container / Presentational** para los componentes y **Repository** para los datos (`*.api.ts`). No se usa NgRx ni Signals actualmente; los facades existentes emplean RxJS/`BehaviorSubject`. No migres el estado a otro patrón como parte de una corrección ajena a ese alcance.
 
 ```
 src/app/
@@ -120,8 +109,8 @@ src/app/
 1. Las dependencias van hacia abajo: `features → domain → shared → core`. Una feature no importa de otra feature.
 2. Una página solo inyecta su facade y los servicios de `core/ui`. Nunca `HttpClient` ni plugins de Capacitor.
 3. Los componentes de presentación solo usan `@Input` y `@Output`, con `ChangeDetectionStrategy.OnPush`, y no inyectan servicios.
-4. Los facades exponen un view model (`vm$`, o signals tras la actualización) y métodos con nombre de intención (`cargar()`, `enturnar()`, `guardarDocumento()`). Manejan los estados de carga, error y vacío.
-5. Las APIs de dominio son la única capa que conoce URLs y DTOs. Devuelven modelos tipados a través de un mapper (`toConductor(dto)`). Los nombres del backend (`nombreTercerox`, `numeroPlacaxxx`) no salen del mapper.
+4. Los facades exponen un view model observable (`vm$`) y métodos con nombre de intención (`cargar()`, `enturnar()`, `guardarDocumento()`). Manejan los estados de carga, error y vacío.
+5. **Objetivo para código nuevo:** las APIs de dominio son la única capa que conoce URLs y DTOs. Devuelven modelos tipados a través de un mapper (`toConductor(dto)`). Los nombres del backend (`nombreTercerox`, `numeroPlacaxxx`) no salen del mapper. Los flujos legados aún pueden incumplirlo; consulta el documento maestro antes de reutilizarlos.
 6. Los plugins nativos se usan solo a través de `core/platform`.
 7. La sesión (token, cédula, placa) vive solo en `SessionStore`. Nadie lee `localStorage` directamente.
 8. Un componente hijo nunca inyecta a su página padre.
@@ -147,7 +136,7 @@ src/app/
 
 ### RxJS
 - Observables de punta a punta. No uses `toPromise()`; si de verdad necesitas una promesa, usa `firstValueFrom` o `lastValueFrom`.
-- En plantillas, `async` pipe. Si suscribes dentro de un componente, cancela con `takeUntil(this.destroy$)` (o `takeUntilDestroyed` después de la actualización).
+- En plantillas, `async` pipe. Si suscribes dentro de un componente, cancela con `takeUntil(this.destroy$)` o el patrón `takeUntilDestroyed` disponible en Angular 16+.
 - No uses `rxjs-compat` ni `rxjs-observable`.
 
 ### Angular
@@ -163,10 +152,10 @@ src/app/
 
 ## 7. HTTP y datos
 
-- Las URLs salen de `API_CONFIG` (InjectionToken alimentado por `environment`); nunca se escriben en el código.
-- Las cabeceras de autenticación solo se agregan en interceptores (`core/http`). El 401 lo maneja el interceptor: cierra la sesión y lleva al login.
-- Los reintentos se hacen solo en GET idempotentes y en el interceptor.
-- Cada respuesta pasa por un mapper. Las plantillas nunca ven DTOs.
+- En código nuevo, las URLs salen de `API_CONFIG` (InjectionToken alimentado por `environment`); nunca se escriben en el código. Hay servicios legados con URLs directas: consulta el documento maestro antes de modificarlos o reutilizarlos.
+- Para nuevas APIs Aldia protegidas, las cabeceras Bearer se agregan en el interceptor. No extiendas los headers de credenciales de los servicios legados; documenta el contrato real antes de migrarlo.
+- En código nuevo, los reintentos se hacen solo en GET idempotentes y en el interceptor.
+- En código nuevo, cada respuesta pasa por un mapper. Las plantillas no reciben DTOs.
 - Los catálogos (clase, marca, línea, carrocería, color, satelital, parentesco, regionales) se cachean con `shareReplay` en su API.
 - Compresión, rotación y recorte de imágenes solo con `shared/utils/image.ts`.
 
@@ -210,11 +199,11 @@ src/app/
 
 | Fase | Contenido | Estado |
 |---|---|---|
-| 0 · Seguridad | Rotar credenciales, BFF en el backend, sacar llaves y build del repo, login con código SMS | En curso. `.gitignore` y desindexado de `www/`, keystore y `google-services.json` listos el 21 oct 2026; faltan rotación, BFF y SMS |
-| 1 · Cimientos | `api.config`, interceptores, `SessionStore`, modelos y mappers, limpieza de dependencias, tema | Pendiente |
+| 0 · Seguridad | Rotar credenciales, BFF en el backend, sacar llaves y build del repo, login OTP | En curso. `.gitignore` y desindexado de `www/`, keystore y `google-services.json` listos el 21 oct 2026; faltan rotación y BFF |
+| 1 · Cimientos | `api.config`, interceptores, `SessionStore`, modelos y mappers, limpieza de dependencias, tema | Parcial: ya existen config, interceptores, sesión y APIs/mappers; faltan la migración completa y limpieza indicada en el plan |
 | 2 · Piezas compartidas | `CatalogPicker`, `VehiculoForm`, `TerceroForm`, `DocCapture`, piloto en Mis vehículos | Pendiente |
 | 3 · Pantallas | Inicio, Perfil, Documentos, Registro por pasos y barra de pestañas | Pendiente |
-| 4 · Actualización | Angular e Ionic vigentes, standalone, signals, pruebas y CI de Android | Pendiente |
+| 4 · Actualización | Angular/Ionic vigentes (Angular 18 e Ionic 8 en dependencias); standalone, adopción de Signals, cobertura y CI de Android siguen pendientes | Parcial |
 
 ---
 
@@ -223,7 +212,7 @@ src/app/
 - No agregues dependencias sin aprobación. Antes de proponer una, revisa si Angular, Ionic o Capacitor ya resuelven la necesidad.
 - **Sin uso, se eliminan en la Fase 1 (no las uses):** `cors`, `@syncfusion/ej2-angular-dropdowns`, `@ng-bootstrap/ng-bootstrap`, `rxjs-compat`, `rxjs-observable`, `face-api.js`, `@tensorflow/tfjs`, `@awesome-cordova-plugins/geolocation`, `cordova-plugin-geolocation`, `ngx-cookie-service`, `lodash`.
 - **En uso, se reemplazan al migrar cada pantalla (no agregues usos nuevos):** `bootstrap`, `@popperjs/core`, `angular-ng-autocomplete` (lo reemplaza `CatalogPicker`).
-- Instala siempre con `--legacy-peer-deps` mientras siga Angular 15.
+- No instales dependencias sin aprobación. Usa `--legacy-peer-deps` solo si la resolución de peers del proyecto actual lo requiere.
 
 ---
 
@@ -235,3 +224,37 @@ src/app/
 - [ ] Lint y build corridos, o explicado por qué no.
 - [ ] Entrada en `docs/artefactos/BITACORA.md` con commit sugerido.
 - [ ] Ningún commit, push ni cambio de rama.
+
+## 14. Protocolo obligatorio para flujos de negocio
+
+Antes de editar código:
+
+1. Lee primero [docs/ARQUITECTURA_APP_Y_FLUJOS.md](docs/ARQUITECTURA_APP_Y_FLUJOS.md) y verifica en el workspace las rutas y versiones citadas.
+2. Para enturnamiento, reenturnamiento o cualquier flujo ya existente, compara la implementación de `Viaja-Con-Aldia-main` con el código actual y contrasta cada request/respuesta con `Aldia-Backend`. No infieras contratos a partir del nombre de una función o de documentación histórica.
+3. Presenta el diagnóstico técnico con archivos y líneas exactas antes de modificar código de producción, salvo autorización explícita para implementar sin diagnóstico previo.
+4. Resuelve la causa raíz en el facade, mapper, contrato o ciclo de vida correspondiente. No ocultes errores con `?.` aislados, `try/catch` vacíos ni respuestas de éxito artificiales.
+
+Reglas específicas de enturnamiento y reenturnamiento:
+
+- Fallos de GPS, permisos o ausencia de token 3SL nunca deben bloquear la carga del turno activo, los selectores manuales de origen ni los tres destinos.
+- La ubicación al enturnarse queda fuera de alcance hasta que Aldia-Backend entregue el endpoint acordado. No cambies la fuente de GPS ni agregues otro endpoint por anticipado.
+- Antes de afirmar que el reenturnamiento funciona, verifica que el turno activo se cargue y se muestre, que el formulario se hidrate con sus datos cuando corresponda, que `nuevo` tenga la semántica exigida por el backend y que una respuesta informativa no se reporte como creación exitosa.
+- Todo payload debe pasar por un mapper tipado y respetar los nombres, mayúsculas y formatos que realmente valida el controlador.
+
+Después de implementar y verificar un cambio de código, actualiza las secciones afectadas y el changelog de [docs/ARQUITECTURA_APP_Y_FLUJOS.md](docs/ARQUITECTURA_APP_Y_FLUJOS.md), además de registrar la sesión en [docs/artefactos/BITACORA.md](docs/artefactos/BITACORA.md). Distingue explícitamente las verificaciones ejecutadas de las pendientes.
+
+---reglas adicionales
+# Directivas de Ingeniería para Viaja-Con-Aldia
+
+## 1. Principio de No-Regresión y Cero Suposiciones
+- NUNCA propongas "parches" rápidos (como operadores opcionales aislados o `try-catch` silenciosos) para solucionar errores de UI o de estado. Todo cambio debe resolver la causa raíz en el ciclo de vida del componente o en el `TurnoFacade`.
+- NUNCA asumas rutas de archivos o nombres de variables externos sin antes verificar el workspace.
+
+## 2. Reglas del Módulo de Turnos y Enturnamiento
+- **Independencia del GPS:** La falla de geolocalización o la ausencia de token 3SL (en sesiones OTP) NUNCA debe bloquear los selectores manuales de origen ni los 3 slots de destino. El sistema debe caer en modo manual de forma fluida.
+- **Sincronización Backend:** Cualquier payload enviado hacia `EnturnamientoController` debe respetar estrictamente el formato de mayúsculas/normalización que espera la base de datos para las ciudades.
+
+## 3. Flujo de Trabajo Obligatorio para el Asistente
+1. Antes de escribir código, realizar un análisis lógico de impacto.
+2. Explicar claramente el "por qué" técnico antes de proponer cualquier ajuste.
+3. Priorizar siempre la paridad con el comportamiento estable de la versión anterior (`Viaja-Con-Aldia-main`).

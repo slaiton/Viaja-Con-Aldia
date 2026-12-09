@@ -5,7 +5,12 @@ import { ActionSheetController } from '@ionic/angular';
 import { CameraSource } from '@core/platform/camera-platform.service';
 import { ViajeFacade } from '../viaje.facade';
 import { TurnoFacade } from '../../turnos/turno.facade';
-import { RegionalListItem } from '@core/models/turno.model';
+import {
+  RegionalItem,
+  RegionalListItem,
+  TurnoActivo,
+  TurnoInicioResumen
+} from '@core/models/turno.model';
 import { RemesaPOD } from '@core/models/viaje.model';
 import { FormBuilder, FormGroup, Validators } from '@angular/forms';
 import { AlertController, IonModal, LoadingController, ModalController, Platform } from '@ionic/angular';
@@ -42,10 +47,8 @@ export class HomePage implements OnInit {
 
   showAlerts: boolean = false;
   turnoExistente: boolean = false;
+  turnoInicioResumen: TurnoInicioResumen | null = null;
   statusDoc: boolean = true
-  posicionTurno1: any;
-  posicionTurno2: any;
-  posicionTurno3: any;
   dataTercero: any;
   dataInCorrect: any;
   cedula: any;
@@ -56,7 +59,6 @@ export class HomePage implements OnInit {
   direccion: any;
   fecha: any;
   ciudad: any;
-  listTurnos: any = [];
   conductor: any;
   estado: any = false;
   botonInactivo: any = false;
@@ -76,15 +78,10 @@ export class HomePage implements OnInit {
   longitud: any;
   nombre: any;
   idModal: any;
-  idTurno: any;
-  destino1: any;
-  destino2: any;
-  destino3: any;
   placa: any;
   placaLetras: any;
   placaNum: any;
   origen: any;
-  vacio: any;
   ejecutada: any;
   anulada: any;
   autorizada: any;
@@ -92,8 +89,6 @@ export class HomePage implements OnInit {
   fechaCreacion: any;
   fechaModifica: any;
   user: any;
-  tipoRemolque: any;
-  tiempoRestante: any;
   viewTurno: any;
   fotoUser: any;
   modulos: any;
@@ -147,6 +142,7 @@ export class HomePage implements OnInit {
   // Observables TurnoFacade (Mockup v4 - Pantalla 5 y 6)
   public readonly modalEnturnamientoOpen$ = this.turnoFacade.modalEnturnamientoOpen$;
   public readonly modalSelectorDestinosOpen$ = this.turnoFacade.modalSelectorDestinosOpen$;
+  public readonly modalSelectorOrigenOpen$ = this.turnoFacade.modalSelectorOrigenOpen$;
   public readonly origenGps$ = this.turnoFacade.origenGps$;
   public readonly isLoadingGps$ = this.turnoFacade.isLoadingGps$;
   public readonly errorGps$ = this.turnoFacade.errorGps$;
@@ -157,6 +153,8 @@ export class HomePage implements OnInit {
   public readonly slotsDestinos$ = this.turnoFacade.slotsDestinos$;
   public readonly regionalesCalculadas$ = this.turnoFacade.regionalesCalculadas$;
   public readonly filtroBusqueda$ = this.turnoFacade.filtroBusqueda$;
+  public readonly regionalesOrigenFiltradas$ = this.turnoFacade.regionalesOrigenFiltradas$;
+  public readonly filtroOrigen$ = this.turnoFacade.filtroOrigen$;
   public readonly canSubmit$ = this.turnoFacade.canSubmit$;
   public readonly puedeGuardarDestinos$ = this.turnoFacade.puedeGuardarDestinos$;
   public readonly isSubmitting$ = this.turnoFacade.isSubmitting$;
@@ -621,27 +619,32 @@ export class HomePage implements OnInit {
   }
 
   async getTurnoTecero() {
+    const resultado = await this.turnoFacade.cargarTurnoActivo();
 
-    const data: any = await this.userService.getTurnoUser()
-
-    if (data['code'] == '200') {
+    if (resultado.estado === 'activo') {
       this.clase_estado = 'color-green';
-      this.listTurnos = data;
-      // console.log(this.listTurnos);
+      this.turnoInicioResumen = resultado.resumen;
       this.turnoExistente = true;
       this.estadoBoton = 'Reenturnarse';
       this.idModal = 'open-modal2';
-      this.destino1 = this.listTurnos.data.destino1;
-      this.destino1 = this.listTurnos.data.destino1;
-      this.destino2 = this.listTurnos.data.destino2;
-      this.destino3 = this.listTurnos.data.destino3;
-      this.origen = this.listTurnos.data.origen_nombre;
-      this.posicionTurno1 = this.listTurnos.data.posicionDestino1;
-      this.posicionTurno2 = this.listTurnos.data.posicionDestino2;
-      this.posicionTurno3 = this.listTurnos.data.posicionDestino3;
+      this.origen = resultado.resumen.turno.origen;
+      return;
     }
 
-    if (data['code'] == '204') {
+    if (resultado.estado === 'incompleto') {
+      this.turnoInicioResumen = null;
+      this.turnoExistente = false;
+      this.alert.presentAlert(
+        'No se pudo cargar el turno',
+        '',
+        'La información recibida del turno está incompleta. Intenta actualizarla.',
+        'Entendido'
+      );
+      return;
+    }
+
+    if (resultado.estado === 'sin-turno') {
+      this.turnoInicioResumen = null;
       this.turnoExistente = false;
       this.estadoBoton = 'Enturnase';
       this.clase_estado = 'color-red';
@@ -672,7 +675,17 @@ export class HomePage implements OnInit {
       await this.mostrarAlertaDocsPendientes();
       return;
     }
-    await this.turnoFacade.iniciarEnturnamiento(this.origen);
+    const turnoActivo = this.turnoInicioResumen?.turno;
+    if (!turnoActivo) {
+      await this.alert.presentAlert(
+        'Turno no disponible',
+        '',
+        'Actualiza la información del turno antes de reenturnarte.',
+        'Entendido'
+      );
+      return;
+    }
+    this.turnoFacade.iniciarReenturnamiento(turnoActivo);
   }
 
   async nuevoTurno() {
@@ -795,6 +808,35 @@ export class HomePage implements OnInit {
     this.turnoFacade.detectarUbicacionGps();
   }
 
+  abrirSelectorOrigen() {
+    this.turnoFacade.abrirSelectorOrigen();
+  }
+
+  cerrarSelectorOrigen() {
+    this.turnoFacade.cerrarSelectorOrigen();
+  }
+
+  seleccionarOrigen(nombre: string) {
+    this.turnoFacade.seleccionarOrigen(nombre);
+  }
+
+  setFiltroOrigen(query: string) {
+    this.turnoFacade.setFiltroOrigen(query);
+  }
+
+  onFiltroOrigenInput(event: Event) {
+    const target = event.target as HTMLInputElement | null;
+    this.setFiltroOrigen(target?.value || '');
+  }
+
+  limpiarFiltroOrigen() {
+    this.setFiltroOrigen('');
+  }
+
+  trackByRegional(_index: number, item: RegionalItem | RegionalListItem): string {
+    return item.nombre;
+  }
+
   abrirSelectorDestinos() {
     this.turnoFacade.abrirSelectorDestinos();
   }
@@ -853,16 +895,14 @@ export class HomePage implements OnInit {
   }
 
   async getTurno() {
-
-    const data: any = await this.userService.getTurnoUser();
-    this.listTurnos = data;
-
+    const resultado = await this.turnoFacade.cargarTurnoActivo();
+    if (resultado.estado !== 'activo') {
+      return;
+    }
+    this.turnoInicioResumen = resultado.resumen;
     this.modalTurno?.present();
-
-    this.loadForm(data);
-
+    this.loadForm(resultado.resumen.turno);
     await this.getLocation();
-
   }
 
 
@@ -1024,13 +1064,13 @@ export class HomePage implements OnInit {
     }
   }
 
-  loadForm(data: any) {
+  loadForm(turno: TurnoActivo) {
     this.turnoForm.patchValue({
-      destino1: data.data.destino1,
-      destino2: data.data.destino2,
-      destino3: data.data.destino3,
-      remolque: data.data.tiporemolque,
-      vehiculovac: data.data.vacio,
+      destino1: turno.destinos[0],
+      destino2: turno.destinos[1],
+      destino3: turno.destinos[2],
+      remolque: turno.tipoRemolque,
+      vehiculovac: turno.viajaVacio,
     });
   }
 }
