@@ -68,6 +68,23 @@ export interface ZonaGpsResponse {
   } | null;
 }
 
+export interface RegionalOrigenRequest {
+  latitud: number;
+  longitud: number;
+}
+
+export interface RegionalOrigenData {
+  cddid: number;
+  nombre: string;
+}
+
+export interface RegionalOrigenResponse {
+  success: boolean;
+  data?: RegionalOrigenData;
+  error?: string;
+  message?: string;
+}
+
 export interface RegionalItem {
   nombre: string;
 }

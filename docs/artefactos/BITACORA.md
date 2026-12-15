@@ -15,6 +15,62 @@ Plantilla:
 
 ---
 
+## 2026-12-15 · Exigir consentimientos tras verificar OTP
+- **Pedido:** Mostrar y exigir Términos y Condiciones y Habeas Data después de validar OTP, antes de entrar al borrador, sin interrumpir trámites enviados o aprobados.
+- **Cambios:**
+  - `src/app/features/tramite-registro/components/consentimientos-registro/`: extrae la tarjeta y los modales a un componente reutilizable; PasoDocumentos y la compuerta previa al borrador usan la misma UI y los mismos textos legales.
+  - `src/app/features/tramite-registro/services/tramite-registro-error.helper.ts`: añade `requiereConsentimientos` al estado, inicialmente falso.
+  - `src/app/features/tramite-registro/services/tramite-registro.facade.ts`: al hidratar un `BORRADOR`, activa la compuerta si no se aceptaron ambos consentimientos; la desactiva al aceptar ambos, impide cambiar de etapa mientras esté activa y no la exige para `ENVIADO`/`APROBADO`.
+  - `src/app/features/tramite-registro/pages/tramite-registro.page.html` y `tramite-registro.module.ts`: presentan la compuerta antes de la primera etapa y cargan el componente compartido.
+  - `src/app/features/tramite-registro/components/paso-documentos/`: reemplaza el marcado duplicado por el componente reutilizable; conserva la validación final de envío.
+  - `src/app/features/tramite-registro/services/tramite-registro.facade.spec.ts`: cubre la compuerta tras OTP, el desbloqueo con ambos consentimientos y los estados `ENVIADO`/`APROBADO`.
+- **Verificación:** Revisión estática del flujo OTP → sesión → hidratación → compuerta → primera etapa, y de las rutas de estado `ENVIADO`/`APROBADO`. No se ejecutaron pruebas, lint ni build por instrucción expresa.
+- **Pendiente:** Ejecutar `npx ng test --watch=false --browsers=ChromeHeadless`, `npm run lint` y `npm run build` en terminal. La aceptación sigue siendo estado local: el API existente no define persistencia de consentimientos. `docs/ARQUITECTURA_APP_Y_FLUJOS.md` no está en el workspace y no se pudo actualizar.
+- **Commit sugerido:** `feat(registro): exigir consentimientos antes del borrador`
+
+## 2026-12-14 · Exigir consentimientos en el registro OTP
+- **Pedido:** Incorporar la aceptación de Términos y Condiciones y Habeas Data en el flujo activo de `tramite-registro`, sin cambiar `/registro` ni tocar los archivos de `regional-origen` excluidos.
+- **Cambios:**
+  - `src/app/shared/ui/legal-consent-documento/legal-consent-documento.component.{ts,html}` y `src/app/shared/utils/consentimientos.{ts,spec.ts}`: reutilizan el texto legal y centralizan/proban la regla que exige ambos consentimientos.
+  - `src/app/features/tramite-registro/tramite-registro.module.ts`, `components/paso-documentos/paso-documentos.component.{ts,html}`, `pages/tramite-registro.page.{ts,html}` y `services/tramite-registro-error.helper.ts`: incorporan casillas y modales al paso de documentos y propagan ambos valores por el estado del facade; el botón queda deshabilitado mientras falte una aceptación.
+  - `src/app/features/tramite-registro/services/tramite-registro.facade.ts`: vuelve a validar ambos valores antes de pedir confirmación o llamar al API.
+  - `src/app/features/registro/registro.module.ts`, `registro.page.{ts,html}` y `services/registro-helper.service.ts`: reutilizan el componente compartido, corrigen el título del modal de Habeas Data y evitan registrar firmas desde los callbacks de aceptación; `onSubmit()` conserva el registro de firmas.
+  - `src/app/features/tramite-registro/services/tramite-registro.facade.spec.ts`: agrega cobertura del bloqueo de envío cuando falta consentimiento y actualiza los casos de envío válido para aceptar ambos.
+- **Verificación:** Revisión estática de los enlaces entre casillas, estado, guard del facade y servicio de firmas legado. No se ejecutaron lint, build ni pruebas por instrucción expresa.
+- **Pendiente:** Ejecutar `npm run lint`, `npm run build` y `npx ng test --watch=false --browsers=ChromeHeadless` en terminal. El flujo existente de `TramiteRegistroApi.enviarTramite()` no incluye un contrato para persistir consentimientos; confirmar con backend si su registro debe enviarse por otro mecanismo. Esta implementación valida la aceptación localmente y no afirma que el backend la almacene. `docs/ARQUITECTURA_APP_Y_FLUJOS.md` no está en el workspace, por lo que no se pudo actualizar.
+- **Commit sugerido:** `feat(registro): requerir aceptación de términos y habeas data`
+
+## 2026-12-14 · Integrar regional de origen en TurnoFacade
+- **Pedido:** Conectar el endpoint de regional de origen para sesiones Aldía, conservando el flujo 3SL anterior y la selección manual cuando no se pueda resolver una regional.
+- **Cambios:** `src/app/features/turnos/turno.facade.ts` distingue sesiones Aldía activas de sesiones con token 3SL, consulta `getRegionalOrigenAldia` con las coordenadas del dispositivo, normaliza `data.nombre` y solo asigna una regional si coincide con el catálogo actual. Las respuestas funcionales fallidas, nombres sin coincidencia y errores HTTP mantienen habilitada la selección manual; el logger recibe mensajes genéricos, sin tokens ni coordenadas. El flujo existente `getZonaGps` se conserva para 3SL. `src/app/features/turnos/turno.facade.spec.ts` agrega cobertura para éxito Aldía, respuesta fallida, nombre no catalogado, fallo HTTP y la ruta 3SL existente.
+- **Verificación:** Revisión estática de `SessionStore`, `TurnoApi`, `TurnoMapper` y los estados `errorGps`/selector manual. Se intentó ejecutar lint, build y la prueba focalizada de `TurnoFacade`; el hook `preToolUse` denegó el comando (`hook errored`), por lo que ninguno se ejecutó. No se encontró `docs/ARQUITECTURA_APP_Y_FLUJOS.md` en el workspace, así que su sección y changelog no pudieron actualizarse.
+- **Pendiente:** Ejecutar `npx ng test --watch=false --browsers=ChromeHeadless`, `npm run lint` y `npm run build` en un entorno donde el hook permita esos comandos. Actualizar el documento de arquitectura cuando esté disponible.
+- **Commit sugerido:** `feat(turnos): detectar regional de origen con API Aldía`
+
+## 2026-12-14 · Ajustar contrato real de regional de origen
+- **Pedido:** Retirar el mock temporal y definir la respuesta tipada confirmada para `POST /app/conductor/regional-origen`, sin integrar aún `TurnoFacade` ni `home.page.ts`.
+- **Cambios:** `src/app/core/models/turno.model.ts` ajusta `RegionalOrigenData` al contrato (`cddid`, `nombre`) y elimina campos opcionales que no están en la respuesta confirmada. `src/app/domain/turno.api.ts` elimina `USE_MOCK_REGIONAL_ORIGEN`, el valor simulado y el `catchError` que transformaba errores en `null`; `getRegionalOrigenAldia` ahora envía `{ latitud, longitud }` y devuelve el `Observable<RegionalOrigenResponse>` del POST sin autorización manual.
+- **Compatibilidad anterior:** El flujo anterior obtenía la ciudad desde `GeodataService.getCityFromCurrentLocation()`; el método nuevo conserva la entrada de coordenadas, pero entrega la respuesta tipada completa (`data.nombre`) para que la capa superior decida cómo usarla.
+- **Verificación:** Revisión estática de los tipos y del request. Lint y build no se ejecutaron porque el hook `preToolUse` bloqueó los comandos en esta sesión.
+- **Pendiente:** Integrar el mapeo de `data.nombre` y el manejo de errores en `TurnoFacade`; ejecutar lint/build cuando el entorno permita comandos.
+- **Commit sugerido:** `fix(turnos): usar contrato real de regional de origen`
+
+## 2026-12-14 · Preparar consulta de regional de origen
+- **Pedido:** Añadir los tipos de request/response y el método de dominio para `POST /app/conductor/regional-origen`, sin integrar todavía `TurnoFacade` ni la pantalla Inicio.
+- **Cambios:** `src/app/core/models/turno.model.ts` define `RegionalOrigenRequest`, `RegionalOrigenData` y `RegionalOrigenResponse`. `src/app/domain/turno.api.ts` incorpora el método `getRegionalOrigenAldia(latitud, longitud)`, el POST previsto, el mapeo de campos de respuesta, la captura con registro seguro de errores y el mock temporal `MEDELLIN` con 400 ms. El mock queda activo hasta que el backend habilite el proveedor de geocodificación; la integración en el facade queda pendiente.
+- **Contrato pendiente:** No se encontró `regional-origen` ni `GEOCODIFICACION_NO_DISPONIBLE` en el workspace Aldia-Backend consultado; la forma de respuesta y la ruta real deben confirmarse allí antes de desactivar el mock.
+- **Verificación:** Revisión estática de los tipos, URL y método. `npm run lint` y `npx ng build --configuration development` fueron bloqueados por el hook `preToolUse` (`hook errored`); no se ejecutaron.
+- **Pendiente:** Validar contrato/backend, poner `USE_MOCK_REGIONAL_ORIGEN` en `false` cuando el proveedor esté habilitado y volver a ejecutar lint y build.
+- **Commit sugerido:** `feat(turnos): preparar consulta de regional de origen`
+
+## 2026-12-14 · Proteger el resumen del turno en la plantilla de Inicio
+- **Pedido:** Corregir errores TS2532 en la tarjeta de turno activo sin cambiar el comportamiento visible.
+- **Causa:** La plantilla accedía repetidamente a `turnoInicioResumen`, declarado como `TurnoInicioResumen | null` en `home.page.ts`, dentro de expresiones encadenadas que el verificador estricto de plantillas reportaba como posiblemente indefinidas.
+- **Cambios:** `home.page.html` agrega un guard con alias `resumenTurno` alrededor del contenido de turno activo y usa el alias para origen, destinos, posiciones y tiempo restante. Se conservan textos, clases, fallback de origen y valores de respaldo de posiciones. No se modificó `home.page.ts`; el estado «sin turno» y las acciones «Reenturnamiento» y «Modificar» permanecen en sus ramas y manejadores existentes.
+- **Verificación:** Revisión estática de todas las referencias a `turnoInicioResumen` en la plantilla y de las asignaciones de `turnoExistente`; se confirmó que el estado sin turno usa la condición inversa y que el resumen se asigna antes de activar el turno. No se ejecutaron comandos, build ni pruebas por instrucción expresa.
+- **Pendiente:** Ejecutar `npx ng build --configuration development 2>&1 | grep -c "error TS"` y confirmar que imprime `0`.
+- **Commit sugerido:** `fix(home): proteger acceso al turno activo en la plantilla`
+
 ## 2026-12-09 · Registro documental de alcance y dependencias
 - **Pedido:** Registrar exclusivamente el alcance documental de la rama actual sin modificar código ejecutable ni archivos congelados.
 - **Cambios:** El único archivo tocado es `docs/artefactos/BITACORA.md`. Este commit queda exclusivamente documental y no altera `src/app`, `package.json` ni `package-lock.json`.

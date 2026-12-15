@@ -11,6 +11,7 @@ import { PasoConductorComponent } from './components/paso-conductor/paso-conduct
 import { PasoVehiculoComponent } from './components/paso-vehiculo/paso-vehiculo.component';
 import { PasoOpcionalesComponent } from './components/paso-opcionales/paso-opcionales.component';
 import { PasoDocumentosComponent } from './components/paso-documentos/paso-documentos.component';
+import { ConsentimientosRegistroComponent } from './components/consentimientos-registro/consentimientos-registro.component';
 import { TramiteRegistroRecursosService } from './services/tramite-registro-recursos.service';
 
 @NgModule({
@@ -19,7 +20,8 @@ import { TramiteRegistroRecursosService } from './services/tramite-registro-recu
     FormsModule,
     ReactiveFormsModule,
     IonicModule,
-    TramiteRegistroRoutingModule
+    TramiteRegistroRoutingModule,
+    ConsentimientosRegistroComponent
   ],
   declarations: [
     TramiteRegistroPage,

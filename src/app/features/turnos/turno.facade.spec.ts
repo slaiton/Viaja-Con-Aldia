@@ -1,7 +1,8 @@
 import { TestBed } from '@angular/core/testing';
-import { firstValueFrom } from 'rxjs';
+import { firstValueFrom, of, throwError } from 'rxjs';
 import { PlatformGeolocationService, Position } from '@core/platform/geolocation-platform.service';
 import { AlertService } from '@core/services/alert.service';
+import { CoreLoggerService } from '@core/services/core-logger.service';
 import { LocalNotificationService } from '@core/services/local-notification.service';
 import { RegistroService } from '@core/services/registro.service';
 import { StorageService } from '@core/services/storage.service';
@@ -18,28 +19,37 @@ describe('TurnoFacade', () => {
   let turnoApiSpy: jasmine.SpyObj<TurnoApi>;
   let storageSpy: jasmine.SpyObj<StorageService>;
   let alertSpy: jasmine.SpyObj<AlertService>;
+  let coreLoggerSpy: jasmine.SpyObj<CoreLoggerService>;
   let localNotiSpy: jasmine.SpyObj<LocalNotificationService>;
   let regSpy: jasmine.SpyObj<RegistroService>;
   let geoSpy: jasmine.SpyObj<PlatformGeolocationService>;
   let userServiceSpy: jasmine.SpyObj<UserService>;
   let vehiculoApiSpy: jasmine.SpyObj<VehiculoApi>;
-  let sessionStoreMock: { snapshot: { placa: string }; hasAldiaSession: jasmine.Spy };
+  let sessionStoreMock: {
+    snapshot: { placa: string; estado: 'ACTIVA' | 'REGISTRO' | null };
+    hasAldiaSession: jasmine.Spy;
+    getAldiaAccessToken: jasmine.Spy;
+    isActiveConductorSession: jasmine.Spy;
+  };
 
   beforeEach(() => {
     turnoApiSpy = jasmine.createSpyObj<TurnoApi>('TurnoApi', [
       'getTurnoActual',
       'crearTurno',
       'getZonas',
-      'getZonaGps'
+      'getZonaGps',
+      'getRegionalOrigenAldia'
     ]);
     turnoApiSpy.getZonas.and.resolveTo({ status: true, data: REGIONALES_ALDIA });
     turnoApiSpy.getZonaGps.and.resolveTo(null);
+    turnoApiSpy.getRegionalOrigenAldia.and.returnValue(of({ success: false }));
     turnoApiSpy.crearTurno.and.resolveTo({ code: 200, data: 'Vehiculo Enturnado 123' });
 
     storageSpy = jasmine.createSpyObj<StorageService>('StorageService', ['get', 'set', 'remove']);
     storageSpy.get.and.callFake(<T>(key: string): T | null => (key === 'placa' ? ('ABC123' as unknown as T) : null));
 
     alertSpy = jasmine.createSpyObj<AlertService>('AlertService', ['presentAlert', 'presentAlertButtons']);
+    coreLoggerSpy = jasmine.createSpyObj<CoreLoggerService>('CoreLoggerService', ['logSafeError']);
     localNotiSpy = jasmine.createSpyObj<LocalNotificationService>('LocalNotificationService', ['executeNotification']);
     regSpy = jasmine.createSpyObj<RegistroService>('RegistroService', ['getDataVehiculo']);
     userServiceSpy = jasmine.createSpyObj<UserService>('UserService', ['getTurnoUser']);
@@ -50,8 +60,10 @@ describe('TurnoFacade', () => {
     vehiculoApiSpy = jasmine.createSpyObj<VehiculoApi>('VehiculoApi', ['getDataVehiculoPorPlaca']);
     vehiculoApiSpy.getDataVehiculoPorPlaca.and.resolveTo({ tipoxxVehiculo: 'RIGIDO' });
     sessionStoreMock = {
-      snapshot: { placa: 'ABC123' },
-      hasAldiaSession: jasmine.createSpy('hasAldiaSession').and.returnValue(true)
+      snapshot: { placa: 'ABC123', estado: null },
+      hasAldiaSession: jasmine.createSpy('hasAldiaSession').and.returnValue(false),
+      getAldiaAccessToken: jasmine.createSpy('getAldiaAccessToken').and.returnValue(null),
+      isActiveConductorSession: jasmine.createSpy('isActiveConductorSession').and.returnValue(false)
     };
 
     TestBed.configureTestingModule({
@@ -60,6 +72,7 @@ describe('TurnoFacade', () => {
         { provide: TurnoApi, useValue: turnoApiSpy },
         { provide: StorageService, useValue: storageSpy },
         { provide: AlertService, useValue: alertSpy },
+        { provide: CoreLoggerService, useValue: coreLoggerSpy },
         { provide: LocalNotificationService, useValue: localNotiSpy },
         { provide: RegistroService, useValue: regSpy },
         { provide: UserService, useValue: userServiceSpy },
@@ -85,6 +98,25 @@ describe('TurnoFacade', () => {
         vacio: 'NO',
         tiporemolque: 'PLANCHA'
       }
+    });
+  }
+
+  function configurarSesionAldiaConGps(): void {
+    sessionStoreMock.snapshot.estado = 'ACTIVA';
+    sessionStoreMock.hasAldiaSession.and.returnValue(true);
+    sessionStoreMock.getAldiaAccessToken.and.returnValue('token-aldia-ficticio');
+    sessionStoreMock.isActiveConductorSession.and.returnValue(true);
+    geoSpy.getCurrentPosition.and.resolveTo({
+      coords: {
+        latitude: 4.7,
+        longitude: -74.1,
+        accuracy: 10,
+        altitude: null,
+        altitudeAccuracy: null,
+        heading: null,
+        speed: null
+      },
+      timestamp: Date.now()
     });
   }
 
@@ -173,6 +205,85 @@ describe('TurnoFacade', () => {
     expect(geoSpy.getCurrentPosition).toHaveBeenCalled();
     expect(turnoApiSpy.getZonaGps).toHaveBeenCalledWith(4.7, -74.1);
     expect(await firstValueFrom(facade.origenGps$)).toBe('REGIONAL BOGOTA');
+  });
+
+  it('debe resolver la respuesta Aldía con el nombre normalizado del catálogo', async () => {
+    configurarSesionAldiaConGps();
+    turnoApiSpy.getRegionalOrigenAldia.and.returnValue(of({
+      success: true,
+      data: { cddid: 610, nombre: 'Bogotá' }
+    }));
+
+    const regional = await facade.detectarUbicacionGps();
+
+    expect(turnoApiSpy.getRegionalOrigenAldia).toHaveBeenCalledWith(4.7, -74.1);
+    expect(turnoApiSpy.getZonaGps).not.toHaveBeenCalled();
+    expect(regional).toBe('REGIONAL BOGOTA');
+    expect(await firstValueFrom(facade.origenGps$)).toBe('REGIONAL BOGOTA');
+  });
+
+  it('no debe reemplazar el origen existente cuando la detección no debe actualizarlo', async () => {
+    configurarSesionAldiaConGps();
+    facade.seleccionarOrigen('REGIONAL CALI');
+    turnoApiSpy.getRegionalOrigenAldia.and.returnValue(of({
+      success: true,
+      data: { cddid: 610, nombre: 'Bogotá' }
+    }));
+
+    const regionalDetectada = await facade.detectarUbicacionGps(false);
+
+    expect(regionalDetectada).toBe('REGIONAL BOGOTA');
+    expect(await firstValueFrom(facade.origenGps$)).toBe('REGIONAL CALI');
+  });
+
+  it('debe dejar selección manual y registrar cuando el backend no resuelve la regional', async () => {
+    configurarSesionAldiaConGps();
+    turnoApiSpy.getRegionalOrigenAldia.and.returnValue(of({
+      success: false,
+      error: 'GEOCODIFICACION_NO_DISPONIBLE',
+      message: 'No se pudo consultar la ubicación. Intenta de nuevo.'
+    }));
+    facade.abrirSelectorOrigen();
+
+    const regional = await facade.detectarUbicacionGps();
+
+    expect(regional).toBeNull();
+    expect(await firstValueFrom(facade.errorGps$))
+      .toBe('No se pudo consultar la ubicación. Intenta de nuevo.');
+    expect(await firstValueFrom(facade.modalSelectorOrigenOpen$)).toBeTrue();
+    expect(coreLoggerSpy.logSafeError).toHaveBeenCalled();
+  });
+
+  it('debe conservar selección manual si el nombre del backend no está en el catálogo', async () => {
+    configurarSesionAldiaConGps();
+    turnoApiSpy.getRegionalOrigenAldia.and.returnValue(of({
+      success: true,
+      data: { cddid: 610, nombre: 'SABANETA' }
+    }));
+
+    const regional = await facade.detectarUbicacionGps();
+
+    expect(regional).toBeNull();
+    expect(await firstValueFrom(facade.origenGps$)).toBeNull();
+    expect(await firstValueFrom(facade.errorGps$))
+      .toBe('Ubicación detectada (SABANETA). Selecciona tu regional de origen manualmente.');
+    expect(coreLoggerSpy.logSafeError).toHaveBeenCalled();
+  });
+
+  it('debe registrar sin datos sensibles un error HTTP de regional de origen y mantener selección manual', async () => {
+    configurarSesionAldiaConGps();
+    turnoApiSpy.getRegionalOrigenAldia.and.returnValue(
+      throwError(() => new Error('fallo de red'))
+    );
+
+    const regional = await facade.detectarUbicacionGps();
+
+    expect(regional).toBeNull();
+    expect(await firstValueFrom(facade.errorGps$))
+      .toBe('GPS no disponible. Selecciona tu regional de origen.');
+    expect(coreLoggerSpy.logSafeError).toHaveBeenCalledWith(
+      'TurnoFacade.detectarUbicacionGps: fallo al consultar la ubicación o regional'
+    );
   });
 
   it('debe hidratar el reenturnamiento sin invocar GPS ni servicios de zonas', async () => {

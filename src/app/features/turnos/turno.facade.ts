@@ -1,5 +1,5 @@
 import { Injectable, Optional } from '@angular/core';
-import { BehaviorSubject, Observable, combineLatest } from 'rxjs';
+import { BehaviorSubject, combineLatest, firstValueFrom, Observable } from 'rxjs';
 import { map } from 'rxjs/operators';
 import { PlatformGeolocationService } from '@core/platform/geolocation-platform.service';
 import { TurnoApi } from '@domain/turno.api';
@@ -7,6 +7,7 @@ import { TurnoMapper, REGIONALES_ALDIA } from '@domain/turno.mapper';
 import { VehiculoApi } from '@domain/vehiculo.api';
 import { StorageService } from '@core/services/storage.service';
 import { AlertService } from '@core/services/alert.service';
+import { CoreLoggerService } from '@core/services/core-logger.service';
 import { LocalNotificationService } from '@core/services/local-notification.service';
 import { RegistroService } from '@core/services/registro.service';
 import { SessionStore } from '@core/session/session.store';
@@ -16,6 +17,7 @@ import {
   ResultadoCargaTurnoInicio,
   RegionalItem,
   RegionalListItem,
+  RegionalOrigenResponse,
   SelectorContext,
   TurnoActivo,
   TurnoSubmitResult,
@@ -25,6 +27,11 @@ import {
 export { REGIONALES_ALDIA };
 
 type EstadoVerificacionDestinos = 'coinciden' | 'no-coinciden' | 'no-confirmada';
+
+interface ResultadoOrigenDetectado {
+  regional: string | null;
+  errorGps?: string;
+}
 
 const INITIAL_STATE: TurnoWizardState = {
   origen: null,
@@ -115,6 +122,7 @@ export class TurnoFacade {
     private readonly reg: RegistroService,
     private readonly geoPlatform: PlatformGeolocationService,
     private readonly userService: UserService,
+    private readonly coreLogger: CoreLoggerService,
     @Optional() private readonly sessionStore?: SessionStore,
     @Optional() private readonly vehiculoApi?: VehiculoApi
   ) {}
@@ -331,75 +339,168 @@ export class TurnoFacade {
     this.updateState({ filtroOrigen: query });
   }
 
-  async detectarUbicacionGps(actualizarOrigen = true): Promise<string | null> {
-    const requestId = ++this.gpsRequestId;
+  private buscarRegionalCatalogada(nombre: string): RegionalItem | null {
+    const nombreNormalizado = TurnoMapper.normalizarCiudadOrigen(nombre);
+    const catalogo = this.snapshot.regionalesCatalogo.length > 0
+      ? this.snapshot.regionalesCatalogo
+      : REGIONALES_ALDIA;
+
+    return catalogo.find(regional =>
+      TurnoMapper.normalizarCiudadOrigen(regional.nombre) === nombreNormalizado
+    ) || null;
+  }
+
+  private obtenerModoDeteccionGps(): {
+    tieneSesionAldia: boolean;
+    puedeUsarToken3SL: boolean;
+  } {
     const token3sl = String(this.storage.get<string>('token_3sl') || '')
       .replace(/^["']|["']$/g, '')
       .trim();
     const tokenLegado = String(this.storage.get<string>('token') || '')
       .replace(/^["']|["']$/g, '')
       .trim();
-    const tieneSesionAldia = this.sessionStore?.hasAldiaSession() || false;
+    const haySesionAldia = this.sessionStore?.hasAldiaSession() || false;
+    const tieneSesionAldia = Boolean(this.sessionStore?.getAldiaAccessToken()) ||
+      (haySesionAldia && (this.sessionStore?.isActiveConductorSession() || false));
 
-    // PENDIENTE-BE-ZONA: Sustituir la detección de zona 3SL por el endpoint de backend; el login OTP no obtiene token 3SL. Mientras tanto: sin token 3SL se conserva el selector manual.
-    // Registro: docs/ARQUITECTURA_APP_Y_FLUJOS.md, sección "Pendientes y brechas conocidas".
-    if (!token3sl && (tieneSesionAldia || !tokenLegado)) {
-      this.updateState({
-        isLoadingGps: false,
-        errorGps: 'GPS no disponible. Selecciona tu regional de origen.'
-      });
+    return {
+      tieneSesionAldia,
+      puedeUsarToken3SL: Boolean(token3sl) || (!haySesionAldia && Boolean(tokenLegado))
+    };
+  }
+
+  private async resolverRegionalPorCoordenadas(
+    latitud: number,
+    longitud: number,
+    usarSesionAldia: boolean
+  ): Promise<ResultadoOrigenDetectado> {
+    if (usarSesionAldia) {
+      return this.resolverRegionalAldia(latitud, longitud);
+    }
+
+    const respuesta = await this.turnoApi.getZonaGps(latitud, longitud);
+    const regional = respuesta?.status && respuesta.data?.ciudad_oigen_final
+      ? respuesta.data.ciudad_oigen_final
+      : respuesta?.data?.nombre || '';
+
+    return { regional: regional || null };
+  }
+
+  private async resolverRegionalAldia(
+    latitud: number,
+    longitud: number
+  ): Promise<ResultadoOrigenDetectado> {
+    const respuesta = await firstValueFrom(
+      this.turnoApi.getRegionalOrigenAldia(latitud, longitud)
+    );
+    return this.mapearRespuestaRegionalAldia(respuesta);
+  }
+
+  private mapearRespuestaRegionalAldia(
+    respuesta: RegionalOrigenResponse
+  ): ResultadoOrigenDetectado {
+    if (!respuesta.success) {
+      return this.errorRegionalAldia(
+        'TurnoFacade.detectarUbicacionGps: el backend no pudo resolver la regional',
+        respuesta.message || 'GPS no disponible. Selecciona tu regional de origen.'
+      );
+    }
+
+    const nombre = String(respuesta.data?.nombre || '').trim();
+    if (!nombre) {
+      return this.errorRegionalAldia(
+        'TurnoFacade.detectarUbicacionGps: respuesta de regional sin nombre',
+        'No se pudo identificar tu regional por GPS. Elígela manualmente.'
+      );
+    }
+
+    const regional = this.buscarRegionalCatalogada(nombre);
+    if (!regional) {
+      return this.errorRegionalAldia(
+        'TurnoFacade.detectarUbicacionGps: ubicación sin coincidencia en el catálogo',
+        `Ubicación detectada (${nombre}). Selecciona tu regional de origen manualmente.`
+      );
+    }
+
+    return { regional: regional.nombre };
+  }
+
+  private errorRegionalAldia(contexto: string, errorGps: string): ResultadoOrigenDetectado {
+    this.coreLogger.logSafeError(contexto);
+    return { regional: null, errorGps };
+  }
+
+  private actualizarErrorGps(errorGps: string): null {
+    this.updateState({ isLoadingGps: false, errorGps });
+    return null;
+  }
+
+  private async obtenerRegionalGps(
+    requestId: number,
+    tieneSesionAldia: boolean
+  ): Promise<ResultadoOrigenDetectado | null> {
+    const position = await this.geoPlatform.getCurrentPosition({
+      enableHighAccuracy: true,
+      timeout: 8000
+    });
+
+    if (requestId !== this.gpsRequestId) {
       return null;
     }
 
+    return this.resolverRegionalPorCoordenadas(
+      position.coords.latitude,
+      position.coords.longitude,
+      tieneSesionAldia
+    );
+  }
+
+  private async ejecutarDeteccionGps(
+    requestId: number,
+    actualizarOrigen: boolean,
+    tieneSesionAldia: boolean
+  ): Promise<string | null> {
     this.updateState({ isLoadingGps: true, errorGps: null });
 
     try {
-      const position = await this.geoPlatform.getCurrentPosition({
-        enableHighAccuracy: true,
-        timeout: 8000
-      });
-
-      if (requestId !== this.gpsRequestId) {
+      const resultado = await this.obtenerRegionalGps(requestId, tieneSesionAldia);
+      if (!resultado || requestId !== this.gpsRequestId) {
         return this.snapshot.origen;
       }
 
-      const zonaGpsResp = await this.turnoApi.getZonaGps(
-        position.coords.latitude,
-        position.coords.longitude
-      );
-
-      if (requestId !== this.gpsRequestId) {
-        return this.snapshot.origen;
-      }
-
-      const regional = zonaGpsResp?.status && zonaGpsResp?.data?.ciudad_oigen_final
-        ? zonaGpsResp.data.ciudad_oigen_final
-        : zonaGpsResp?.data?.nombre || '';
-
-      if (regional) {
-        this.updateState({
-          ...(actualizarOrigen ? { origen: regional } : {}),
-          isLoadingGps: false,
-          errorGps: null
-        });
-        return regional;
+      if (!resultado.regional) {
+        return this.actualizarErrorGps(
+          resultado.errorGps || 'No se pudo identificar tu regional por GPS. Elígela manualmente.'
+        );
       }
 
       this.updateState({
+        ...(actualizarOrigen ? { origen: resultado.regional } : {}),
         isLoadingGps: false,
-        errorGps: 'No se pudo identificar tu regional por GPS. Elígela manualmente.'
+        errorGps: null
       });
-      return null;
+      return resultado.regional;
     } catch {
       if (requestId !== this.gpsRequestId) {
         return this.snapshot.origen;
       }
-      this.updateState({
-        isLoadingGps: false,
-        errorGps: 'GPS no disponible. Selecciona tu regional de origen.'
-      });
-      return null;
+      this.coreLogger.logSafeError(
+        'TurnoFacade.detectarUbicacionGps: fallo al consultar la ubicación o regional'
+      );
+      return this.actualizarErrorGps('GPS no disponible. Selecciona tu regional de origen.');
     }
+  }
+
+  async detectarUbicacionGps(actualizarOrigen = true): Promise<string | null> {
+    const requestId = ++this.gpsRequestId;
+    const { tieneSesionAldia, puedeUsarToken3SL } = this.obtenerModoDeteccionGps();
+
+    if (!tieneSesionAldia && !puedeUsarToken3SL) {
+      return this.actualizarErrorGps('GPS no disponible. Selecciona tu regional de origen.');
+    }
+
+    return this.ejecutarDeteccionGps(requestId, actualizarOrigen, tieneSesionAldia);
   }
 
   async confirmarTurno(): Promise<TurnoSubmitResult> {

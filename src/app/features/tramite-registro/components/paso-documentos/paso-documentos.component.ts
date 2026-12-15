@@ -121,6 +121,8 @@ export class PasoDocumentosComponent implements OnInit, OnChanges {
   @Input() guardando = false;
   @Input() subiendoArchivoKey: string | null = null;
   @Input() faltanEnviar: CampoFaltanteRegistro[] = [];
+  @Input() aceptaTerminos = false;
+  @Input() aceptaHabeasData = false;
 
   @Output() subirSoporte = new EventEmitter<{
     entidad: EntidadTramiteSlug;
@@ -130,6 +132,8 @@ export class PasoDocumentosComponent implements OnInit, OnChanges {
   @Output() solicitarEliminarSoporte = new EventEmitter<number>();
   @Output() solicitarEnviarTramite = new EventEmitter<void>();
   @Output() irAPaso = new EventEmitter<EtapaRegistro>();
+  @Output() aceptaTerminosChange = new EventEmitter<boolean>();
+  @Output() aceptaHabeasDataChange = new EventEmitter<boolean>();
 
   adicionalesVisibles: Record<string, boolean> = {};
   seccionesActivas: SeccionDocumentos[] = [];
@@ -168,6 +172,14 @@ export class PasoDocumentosComponent implements OnInit, OnChanges {
       return;
     }
     this.subirSoporte.emit({ entidad, tipo, etiqueta });
+  }
+
+  actualizarAceptaTerminos(acepta: boolean): void {
+    this.aceptaTerminosChange.emit(acepta);
+  }
+
+  actualizarAceptaHabeasData(acepta: boolean): void {
+    this.aceptaHabeasDataChange.emit(acepta);
   }
 
   emitirIrAPaso(paso: string): void {

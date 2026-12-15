@@ -1,5 +1,6 @@
 import { Injectable } from '@angular/core';
 import { UserService } from '@core/services/user.service';
+import { consentimientosRegistroAceptados } from '@shared/utils/consentimientos';
 
 @Injectable({
   providedIn: 'root'
@@ -24,7 +25,10 @@ export class RegistroHelperService {
   }
 
   validarConsentimientos(): boolean {
-    return this.aceptaTerminos && this.aceptaHabeasData;
+    return consentimientosRegistroAceptados({
+      terminos: this.aceptaTerminos,
+      habeasData: this.aceptaHabeasData
+    });
   }
 
   reset(): void {

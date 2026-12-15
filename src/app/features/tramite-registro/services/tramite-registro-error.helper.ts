@@ -29,6 +29,9 @@ export interface TramiteRegistroState {
   celularEnmascarado: string;
   reenviarEnSegundos: number;
   intentosRestantesOtp: number | null;
+  aceptaTerminos: boolean;
+  aceptaHabeasData: boolean;
+  requiereConsentimientos: boolean;
   catalogos: CatalogosRegistroSet;
   lineasVehiculo: CatalogoItem[];
   cargandoCatalogos: boolean;
@@ -52,6 +55,9 @@ export const INITIAL_TRAMITE_STATE: TramiteRegistroState = {
   celularEnmascarado: '••••',
   reenviarEnSegundos: 0,
   intentosRestantesOtp: null,
+  aceptaTerminos: false,
+  aceptaHabeasData: false,
+  requiereConsentimientos: false,
   catalogos: CATALOGOS_VACIOS,
   lineasVehiculo: [],
   cargandoCatalogos: false,

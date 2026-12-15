@@ -148,6 +148,14 @@ export class TramiteRegistroPage implements OnInit, OnDestroy {
     void this.facade.solicitarEnvioFinal();
   }
 
+  onActualizarAceptaTerminos(acepta: boolean): void {
+    this.facade.actualizarAceptaTerminos(acepta);
+  }
+
+  onActualizarAceptaHabeasData(acepta: boolean): void {
+    this.facade.actualizarAceptaHabeasData(acepta);
+  }
+
   onReabrir(): void {
     void this.facade.reabrirTramiteRechazado();
   }

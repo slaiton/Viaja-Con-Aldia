@@ -18,7 +18,7 @@
       </div>
     </div>
 
-    <div *ngIf="state.estadoRegistro === 'BORRADOR'" class="reg-progress-bar-wrap">
+    <div *ngIf="state.estadoRegistro === 'BORRADOR' && !state.requiereConsentimientos" class="reg-progress-bar-wrap">
       <div class="reg-progress-head">
         <span class="reg-progress-label">Paso {{ numeroEtapa(state.etapaActual) }} de 4: {{ tituloEtapa(state.etapaActual) }}</span>
         <span class="reg-progress-pct">{{ numeroEtapa(state.etapaActual) * 25 }}%</span>
@@ -100,7 +100,15 @@
         ></app-estado-tramite>
 
         <ng-container *ngSwitchCase="'BORRADOR'">
-          <ng-container [ngSwitch]="state.etapaActual">
+          <app-consentimientos-registro
+            *ngIf="state.requiereConsentimientos"
+            [aceptaTerminos]="state.aceptaTerminos"
+            [aceptaHabeasData]="state.aceptaHabeasData"
+            (aceptaTerminosChange)="onActualizarAceptaTerminos($event)"
+            (aceptaHabeasDataChange)="onActualizarAceptaHabeasData($event)"
+          ></app-consentimientos-registro>
+
+          <ng-container *ngIf="!state.requiereConsentimientos" [ngSwitch]="state.etapaActual">
             <app-paso-conductor
               *ngSwitchCase="'conductor'"
               [tramite]="state.tramite"
@@ -155,9 +163,13 @@
               [guardando]="state.guardando"
               [subiendoArchivoKey]="state.subiendoArchivoKey"
               [faltanEnviar]="state.faltanEnviar"
+              [aceptaTerminos]="state.aceptaTerminos"
+              [aceptaHabeasData]="state.aceptaHabeasData"
               (subirSoporte)="onSubirSoporte($event)"
               (solicitarEliminarSoporte)="onSolicitarEliminarSoporte($event)"
               (solicitarEnviarTramite)="onSolicitarEnviarTramite()"
+              (aceptaTerminosChange)="onActualizarAceptaTerminos($event)"
+              (aceptaHabeasDataChange)="onActualizarAceptaHabeasData($event)"
               (irAPaso)="seleccionarEtapa($event)"
             ></app-paso-documentos>
           </ng-container>

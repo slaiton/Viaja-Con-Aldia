@@ -145,8 +145,22 @@ describe('TramiteRegistroFacade', () => {
       expect(facade.snapshot.estadoRegistro).toBe('BORRADOR');
       expect(facade.snapshot.tramite).toEqual(tramite);
       expect(facade.snapshot.pasos.length).toBe(3);
+      expect(facade.snapshot.requiereConsentimientos).toBeTrue();
       expect(recursosSpy.cargarCatalogos).toHaveBeenCalled();
       expect(facade.snapshot.cargando).toBeFalse();
+    });
+
+    it('debe quitar la compuerta de consentimiento solo después de aceptar ambos términos', async () => {
+      tramiteApiSpy.obtenerEstadoRegistro.and.returnValue(
+        of({ estado: 'BORRADOR', tramite: baseTramite(), pasos: basePasos })
+      );
+      await facade.inicializarFlujo();
+
+      facade.actualizarAceptaTerminos(true);
+      expect(facade.snapshot.requiereConsentimientos).toBeTrue();
+
+      facade.actualizarAceptaHabeasData(true);
+      expect(facade.snapshot.requiereConsentimientos).toBeFalse();
     });
 
     it('debe limpiar sesión temporal, limpiar catálogos y quedar en estado APROBADO sin navegar a /home', async () => {
@@ -159,8 +173,20 @@ describe('TramiteRegistroFacade', () => {
       expect(recursosSpy.limpiarCacheCatalogos).toHaveBeenCalled();
       expect(sessionStoreSpy.clearRegistroSession).toHaveBeenCalled();
       expect(facade.snapshot.estadoRegistro).toBe('APROBADO');
+      expect(facade.snapshot.requiereConsentimientos).toBeFalse();
       expect(facade.snapshot.cargando).toBeFalse();
       expect(routerSpy.navigate).not.toHaveBeenCalled();
+    });
+
+    it('no debe pedir consentimientos para un trámite ENVIADO', async () => {
+      tramiteApiSpy.obtenerEstadoRegistro.and.returnValue(
+        of({ estado: 'ENVIADO', tramite: baseTramite({ estado: 'ENVIADO' }), pasos: basePasos })
+      );
+
+      await facade.inicializarFlujo();
+
+      expect(facade.snapshot.estadoRegistro).toBe('ENVIADO');
+      expect(facade.snapshot.requiereConsentimientos).toBeFalse();
     });
 
     it('debe limpiar sesión ante 401 y exponer error sin quedar en cargando=true ante fallo', async () => {
@@ -262,6 +288,7 @@ describe('TramiteRegistroFacade', () => {
         'SXT482'
       );
       expect(facade.snapshot.estadoRegistro).toBe('BORRADOR');
+      expect(facade.snapshot.requiereConsentimientos).toBeTrue();
     });
   });
 
@@ -286,6 +313,8 @@ describe('TramiteRegistroFacade', () => {
             })
         )
       );
+      facade.actualizarAceptaTerminos(true);
+      facade.actualizarAceptaHabeasData(true);
       uiSpy.confirm.and.resolveTo(true);
       await facade.solicitarEnvioFinal();
 
@@ -383,7 +412,27 @@ describe('TramiteRegistroFacade', () => {
       expect(uiSpy.showToast).toHaveBeenCalledWith('Documento eliminado', 'success');
     });
 
+    it('debe bloquear el envío si falta cualquiera de los consentimientos', async () => {
+      await facade.solicitarEnvioFinal();
+
+      expect(uiSpy.confirm).not.toHaveBeenCalled();
+      expect(tramiteApiSpy.enviarTramite).not.toHaveBeenCalled();
+
+      facade.actualizarAceptaTerminos(true);
+      await facade.solicitarEnvioFinal();
+
+      expect(uiSpy.confirm).not.toHaveBeenCalled();
+      expect(tramiteApiSpy.enviarTramite).not.toHaveBeenCalled();
+      expect(uiSpy.showToast).toHaveBeenCalledTimes(2);
+      expect(uiSpy.showToast).toHaveBeenCalledWith(
+        'Debes aceptar los Términos y Condiciones y autorizar el tratamiento de datos personales para enviar el registro.',
+        'warning'
+      );
+    });
+
     it('solicitarEnvioFinal debe pasar a ENVIADO con 200 y poblar faltanEnviar con 422', async () => {
+      facade.actualizarAceptaTerminos(true);
+      facade.actualizarAceptaHabeasData(true);
       uiSpy.confirm.and.resolveTo(true);
       tramiteApiSpy.enviarTramite.and.returnValue(
         throwError(
