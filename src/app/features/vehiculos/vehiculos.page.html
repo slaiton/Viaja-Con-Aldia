@@ -1,0 +1,106 @@
+<ng-container *ngIf="vista$ | async as vista">
+  <ion-header class="ion-no-border">
+    <ion-toolbar color="primary" class="cabecera">
+      <ion-buttons slot="start">
+        <ion-back-button defaultHref="/home" text="" aria-label="Volver"></ion-back-button>
+      </ion-buttons>
+      <ion-title>Mis vehículos</ion-title>
+    </ion-toolbar>
+  </ion-header>
+
+  <ion-content class="contenido">
+    <ion-refresher slot="fixed" [disabled]="vista.lista.estado !== 'listo'" (ionRefresh)="refrescar($event)">
+      <ion-refresher-content></ion-refresher-content>
+    </ion-refresher>
+
+    <div class="contenedor" [ngSwitch]="vista.lista.estado">
+      <div *ngSwitchCase="'cargando'" class="lista" aria-busy="true" aria-label="Cargando tus vehículos">
+        <div *ngFor="let item of esqueletos" class="esqueleto">
+          <ion-skeleton-text [animated]="true" class="esqueleto-placa"></ion-skeleton-text>
+          <ion-skeleton-text [animated]="true" class="esqueleto-linea"></ion-skeleton-text>
+          <ion-skeleton-text [animated]="true" class="esqueleto-linea esqueleto-corta"></ion-skeleton-text>
+        </div>
+      </div>
+
+      <div *ngSwitchCase="'error'" class="estado" role="alert">
+        <ion-icon [name]="vista.lista.sinConexion ? 'cloud-offline-outline' : 'alert-circle-outline'" aria-hidden="true"></ion-icon>
+        <h2>{{ vista.lista.sinConexion ? 'Sin conexión' : 'No pudimos cargar tus vehículos' }}</h2>
+        <p>
+          {{ vista.lista.sinConexion
+            ? 'Conéctate a internet para ver tus vehículos.'
+            : 'Revisa tu conexión e inténtalo de nuevo.' }}
+        </p>
+        <ion-button fill="outline" class="boton-estado" (click)="cargar()">Reintentar</ion-button>
+      </div>
+
+      <ng-container *ngSwitchCase="'listo'">
+        <div *ngIf="vista.lista.soloLectura" class="aviso-sin-conexion" role="status">
+          <ion-icon name="cloud-offline-outline" aria-hidden="true"></ion-icon>
+          <p>Sin conexión. Ves la última lista guardada; conéctate para usar o agregar vehículos.</p>
+          <ion-button fill="clear" size="default" (click)="cargar()">Actualizar</ion-button>
+        </div>
+        <div *ngIf="vista.lista.vehiculos.length === 0; else lista" class="estado">
+          <ion-icon name="car-outline" aria-hidden="true"></ion-icon>
+          <h2>Aún no tienes vehículos</h2>
+          <p>Agrega el vehículo que vas a manejar con Aldia.</p>
+        </div>
+        <ng-template #lista>
+          <ul class="lista" aria-label="Tus vehículos">
+            <li *ngFor="let vehiculo of vista.lista.vehiculos; trackBy: trackByPlaca">
+              <app-vehiculo-card
+                [vehiculo]="vehiculo"
+                [ocupado]="vista.lista.placaOcupada === vehiculo.placa"
+                [bloqueado]="!!vista.lista.placaOcupada || vista.lista.soloLectura"
+                [resaltado]="vista.lista.placaResaltada === vehiculo.placa"
+                (accion)="atenderAccion($event, vehiculo)"
+                (opciones)="abrirOpciones($event)"
+              ></app-vehiculo-card>
+            </li>
+          </ul>
+        </ng-template>
+      </ng-container>
+    </div>
+  </ion-content>
+
+  <ion-footer class="ion-no-border pie">
+    <div class="pie-contenido">
+      <ion-button expand="block" class="boton-agregar" [disabled]="!!vista.lista.placaOcupada || vista.lista.soloLectura" (click)="abrirAgregar()">
+        <ion-icon slot="start" name="add" aria-hidden="true"></ion-icon>
+        Agregar vehículo
+      </ion-button>
+    </div>
+  </ion-footer>
+
+  <ion-action-sheet
+    [isOpen]="!!opcionesDe"
+    [header]="'Vehículo ' + (opcionesDe?.placa ?? '')"
+    [buttons]="botonesOpciones"
+    (didDismiss)="alCerrarOpciones($event)"
+  ></ion-action-sheet>
+
+  <ion-modal
+    [canDismiss]="!hayPeticionEnCurso(vista.agregar)"
+    [isOpen]="agregarAbierto"
+    (didDismiss)="alCerrarAgregar()"
+  >
+    <ng-template>
+      <app-agregar-vehiculo
+        class="ion-page"
+        [vm]="vista.agregar"
+        [formulario]="vista.formulario"
+        (cerrar)="agregarAbierto = false"
+        (volver)="volver(vista.agregar.paso)"
+        (buscar)="buscarPlaca($event)"
+        (validar)="validar()"
+        (confirmarCodigo)="confirmarCodigo($event)"
+        (reintentarApertura)="reintentarApertura()"
+        (marcaElegida)="elegirMarca($event)"
+        (tomarFoto)="tomarFoto($event)"
+        (pedirCatalogos)="pedirCatalogos($event)"
+        (enviarSolicitud)="enviarSolicitud($event)"
+        (pedirCondiciones)="pedirCondiciones()"
+        (aceptarCondiciones)="aceptarCondiciones()"
+      ></app-agregar-vehiculo>
+    </ng-template>
+  </ion-modal>
+</ng-container>

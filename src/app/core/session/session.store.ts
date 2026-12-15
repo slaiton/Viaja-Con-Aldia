@@ -119,6 +119,16 @@ export class SessionStore {
     });
   }
 
+  /** Cambia el vehículo en uso sin cerrar la sesión: el token del conductor sigue siendo el mismo. */
+  public actualizarPlacaActiva(placa: string): void {
+    const limpia = placa.replace(/[\s-]/g, '').toUpperCase();
+    if (!limpia || this.inMemoryOnly || this.snapshot.estado === 'REGISTRO') {
+      return;
+    }
+    this.storage.set(SessionStore.KEY_LEGACY_PLACA, limpia);
+    this.stateSubject.next({ ...this.snapshot, placa: limpia });
+  }
+
   public isRegistroSession(): boolean {
     return this.isSessionValid() && this.snapshot.estado === 'REGISTRO';
   }
@@ -236,6 +246,29 @@ export class SessionStore {
 
   public getLegacyToken(): string | null {
     return this.storage.get<string>(SessionStore.KEY_LEGACY_TOKEN) || localStorage.getItem(SessionStore.KEY_LEGACY_TOKEN);
+  }
+
+  /** Cédula del conductor: la de la sesión Aldia o, en sesión 3SL, la guardada al iniciar sesión. */
+  public getCedulaConductor(): string {
+    return SessionStore.limpiarValor(
+      this.snapshot.cedula ||
+        this.storage.get<string>(SessionStore.KEY_LEGACY_CONDUCTOR) ||
+        localStorage.getItem(SessionStore.KEY_LEGACY_CONDUCTOR)
+    );
+  }
+
+  /** Placa con la que el conductor tiene la sesión abierta. */
+  public getPlacaActiva(): string {
+    return SessionStore.limpiarValor(
+      this.snapshot.placa ||
+        this.storage.get<string>(SessionStore.KEY_LEGACY_PLACA) ||
+        localStorage.getItem(SessionStore.KEY_LEGACY_PLACA)
+    ).toUpperCase();
+  }
+
+  /** Quita las comillas con que algunos flujos antiguos guardan los valores. */
+  private static limpiarValor(valor: string | null | undefined): string {
+    return String(valor ?? '').replace(/^["']|["']$/g, '').trim();
   }
 
   public getLegacy3slToken(): string | null {

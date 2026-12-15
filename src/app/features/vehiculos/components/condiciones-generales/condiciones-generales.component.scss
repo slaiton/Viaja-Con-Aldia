@@ -1,0 +1,63 @@
+.condiciones {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.texto {
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.45;
+  color: var(--ink-main);
+}
+
+.linea {
+  height: 18px;
+  margin-bottom: 10px;
+}
+
+.linea-corta {
+  width: 60%;
+}
+
+.titulo {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--ink-main);
+}
+
+.documento {
+  max-height: 45vh;
+  padding: 14px;
+  overflow-y: auto;
+  border: 1px solid var(--border-line);
+  border-radius: 12px;
+  background: var(--ion-item-background);
+  font-size: 15px;
+  line-height: 1.5;
+  white-space: pre-line;
+  color: var(--ink-main);
+}
+
+.casilla {
+  min-height: 48px;
+  font-size: 16px;
+  color: var(--ink-main);
+}
+
+.aviso-error {
+  margin: 0;
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--state-crit-bg);
+  color: var(--state-crit);
+  font-size: 15px;
+}
+
+.boton-principal {
+  --border-radius: 12px;
+  min-height: 52px;
+  margin: 0;
+  font-weight: 700;
+}

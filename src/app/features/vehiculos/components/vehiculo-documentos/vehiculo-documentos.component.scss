@@ -1,0 +1,56 @@
+:host {
+  display: block;
+}
+
+.documentos {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+}
+
+.documento {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2px 12px;
+  font-size: 15px;
+
+  dt {
+    margin: 0;
+    font-weight: 400;
+    color: var(--ink-muted);
+  }
+
+  dd {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin: 0 0 0 auto;
+    font-weight: 700;
+    color: var(--ink-main);
+  }
+
+  ion-icon {
+    flex: none;
+    font-size: 18px;
+    color: var(--ink-muted);
+  }
+}
+
+.al-dia ion-icon {
+  color: var(--state-ok);
+}
+
+.vencido {
+  dd,
+  ion-icon {
+    color: var(--state-crit);
+  }
+}
+
+.sin-dato dd {
+  font-weight: 400;
+  color: var(--ink-muted);
+}

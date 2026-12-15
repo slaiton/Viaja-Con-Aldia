@@ -1,0 +1,104 @@
+:host {
+  display: block;
+}
+
+.tarjeta {
+  padding: 16px;
+  border: 1px solid var(--border-line);
+  border-radius: 16px;
+  background: var(--ion-item-background);
+}
+
+.tarjeta-activa {
+  border: 2px solid var(--state-ok);
+}
+
+.tarjeta-resaltada {
+  border: 2px solid var(--ion-color-primary);
+}
+
+.tarjeta-cabecera {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 48px;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 12px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  font-size: 14px;
+  font-weight: 700;
+
+  ion-icon {
+    font-size: 18px;
+  }
+}
+
+.ok {
+  background: var(--state-ok-bg);
+  color: var(--state-ok);
+}
+
+.info {
+  background: var(--aldia-soft);
+  color: var(--ink-main);
+}
+
+.atencion {
+  background: var(--state-warn-bg);
+  color: var(--state-warn);
+}
+
+.bloqueo {
+  background: var(--state-crit-bg);
+  color: var(--state-crit);
+}
+
+.boton-opciones {
+  --color: var(--ink-main);
+  --padding-start: 0;
+  --padding-end: 0;
+  width: 48px;
+  height: 48px;
+  margin: 0;
+}
+
+.tarjeta-titulo {
+  margin: 12px 0 2px;
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--ink-main);
+}
+
+.tarjeta-detalle {
+  margin: 0;
+  font-size: 15px;
+  color: var(--ink-muted);
+}
+
+.tarjeta-motivo {
+  margin: 12px 0 0;
+  font-size: 16px;
+  line-height: 1.45;
+  color: var(--ink-main);
+}
+
+.tarjeta-documentos {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border-line);
+}
+
+.boton-accion {
+  --border-radius: 12px;
+  --border-width: 2px;
+  min-height: 48px;
+  margin: 16px 0 0;
+  font-weight: 700;
+}

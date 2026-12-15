@@ -1,0 +1,48 @@
+<article
+  class="tarjeta"
+  [class.tarjeta-activa]="vehiculo.situacion === 'en-uso'"
+  [class.tarjeta-resaltada]="resaltado"
+>
+  <div class="tarjeta-cabecera">
+    <app-plate-badge [placa]="vehiculo.placa" size="md"></app-plate-badge>
+    <ion-button
+      *ngIf="presentacion.accion"
+      fill="clear"
+      class="boton-opciones"
+      [attr.aria-label]="'Opciones del vehículo ' + vehiculo.placa"
+      [disabled]="ocupado || bloqueado"
+      (click)="opciones.emit(vehiculo)"
+    >
+      <ion-icon slot="icon-only" name="ellipsis-horizontal" aria-hidden="true"></ion-icon>
+    </ion-button>
+  </div>
+
+  <span class="chip" [ngClass]="presentacion.tono">
+    <ion-icon [name]="presentacion.icono" aria-hidden="true"></ion-icon>
+    {{ presentacion.etiqueta }}
+  </span>
+
+  <h2 *ngIf="titulo" class="tarjeta-titulo">{{ titulo }}</h2>
+  <p *ngIf="vehiculo.clase" class="tarjeta-detalle">{{ vehiculo.clase }}</p>
+  <p *ngIf="vehiculo.situacion === 'rechazado' && vehiculo.motivoRechazo" class="tarjeta-motivo">
+    {{ vehiculo.motivoRechazo }}
+  </p>
+
+  <app-vehiculo-documentos
+    *ngIf="vehiculo.documentos"
+    class="tarjeta-documentos"
+    [documentos]="vehiculo.documentos"
+  ></app-vehiculo-documentos>
+
+  <ion-button
+    *ngIf="presentacion.accion as principal"
+    expand="block"
+    fill="outline"
+    class="boton-accion"
+    [disabled]="ocupado || bloqueado"
+    (click)="accion.emit(principal.tipo)"
+  >
+    <ion-spinner *ngIf="ocupado" slot="start" name="crescent"></ion-spinner>
+    {{ ocupado ? 'Un momento…' : principal.texto }}
+  </ion-button>
+</article>

@@ -1,0 +1,154 @@
+<ion-header>
+  <ion-toolbar>
+    <ion-buttons *ngIf="puedeVolver" slot="start">
+      <ion-button aria-label="Volver al paso anterior" [disabled]="ocupado" (click)="volver.emit()">
+        <ion-icon slot="icon-only" name="arrow-back" aria-hidden="true"></ion-icon>
+      </ion-button>
+    </ion-buttons>
+    <ion-title>{{ titulo }}</ion-title>
+    <ion-buttons slot="end">
+      <ion-button [disabled]="ocupado" (click)="cerrar.emit()">Cerrar</ion-button>
+    </ion-buttons>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content class="ion-padding">
+  <div class="agregar" [ngSwitch]="vm.paso">
+    <form *ngSwitchCase="'buscar'" class="paso" [formGroup]="busqueda" (ngSubmit)="enviarBusqueda()" novalidate>
+      <p class="texto">Escribe la placa del vehículo que vas a manejar.</p>
+      <ion-input
+        formControlName="placa"
+        class="campo-placa"
+        label="Placa"
+        labelPlacement="stacked"
+        fill="outline"
+        autocapitalize="characters"
+        enterkeyhint="search"
+        [maxlength]="largoPlaca"
+        placeholder="ABC123"
+        [errorText]="errorPlaca"
+        (ionInput)="alEscribirPlaca()"
+      ></ion-input>
+      <p *ngIf="vm.error" class="aviso-error" role="alert">{{ vm.error }}</p>
+      <ion-button type="submit" expand="block" class="boton-principal" [disabled]="vm.ocupado">
+        <ion-spinner *ngIf="vm.ocupado" slot="start" name="crescent"></ion-spinner>
+        {{ vm.ocupado ? 'Buscando…' : 'Buscar placa' }}
+      </ion-button>
+    </form>
+
+    <section *ngSwitchCase="'cargando'" class="paso">
+      <app-plate-badge [placa]="vm.placa" size="md"></app-plate-badge>
+      <ng-container *ngIf="vm.error; else abriendo">
+        <p class="aviso-error" role="alert">{{ vm.error }}</p>
+        <ion-button expand="block" fill="outline" class="boton-principal" (click)="reintentarApertura.emit()">
+          Reintentar
+        </ion-button>
+      </ng-container>
+      <ng-template #abriendo>
+        <div aria-busy="true" aria-label="Abriendo la solicitud">
+          <ion-skeleton-text [animated]="true" class="linea"></ion-skeleton-text>
+          <ion-skeleton-text [animated]="true" class="linea"></ion-skeleton-text>
+          <ion-skeleton-text [animated]="true" class="linea linea-corta"></ion-skeleton-text>
+        </div>
+      </ng-template>
+    </section>
+
+    <section *ngSwitchCase="'confirmar'" class="paso">
+      <div class="vista-previa">
+        <app-plate-badge [placa]="vm.placa" size="lg"></app-plate-badge>
+        <p *ngIf="vm.ficha?.clase" class="vista-previa-clase">{{ vm.ficha?.clase }}</p>
+        <p *ngIf="descripcion" class="vista-previa-detalle">{{ descripcion }}</p>
+      </div>
+
+      <ng-container *ngIf="vm.corrigiendo; else nuevo">
+        <div class="motivo">
+          <h2>Por qué la rechazaron</h2>
+          <p>{{ vm.motivoRechazo || 'Aldia no dejó un motivo. Comunícate con ellos antes de corregirla.' }}</p>
+        </div>
+        <p class="texto">
+          Abriremos una solicitud nueva con los datos que ya habías escrito. Las fotos hay que tomarlas otra vez.
+        </p>
+      </ng-container>
+      <ng-template #nuevo>
+        <app-vehiculo-documentos
+          *ngIf="vm.ficha as ficha; else sinFicha"
+          [documentos]="ficha.documentos"
+        ></app-vehiculo-documentos>
+        <ng-template #sinFicha>
+          <p class="texto">Esta placa no está registrada en Aldia, pero puedes agregarla con sus datos y una foto.</p>
+        </ng-template>
+      </ng-template>
+      <p class="texto texto-suave">
+        Aldia revisa la solicitud antes de que puedas usar el vehículo. Si otra persona debe autorizarlo, le enviaremos
+        un código por WhatsApp al propietario.
+      </p>
+
+      <p *ngIf="vm.error" class="aviso-error" role="alert">{{ vm.error }}</p>
+      <ng-container *ngIf="{ segundos: (espera$ | async) ?? 0 } as espera">
+        <ion-button
+          *ngIf="vm.puedeContinuar"
+          expand="block"
+          class="boton-principal"
+          [disabled]="vm.ocupado || espera.segundos > 0"
+          (click)="validar.emit()"
+        >
+          <ion-spinner *ngIf="vm.ocupado" slot="start" name="crescent"></ion-spinner>
+          {{ textoContinuar(espera.segundos) }}
+        </ion-button>
+      </ng-container>
+      <ion-button
+        *ngIf="!vm.corrigiendo"
+        expand="block"
+        fill="clear"
+        class="boton-principal"
+        [disabled]="vm.ocupado"
+        (click)="volver.emit()"
+      >
+        Buscar otra placa
+      </ion-button>
+    </section>
+
+    <app-verificacion-codigo
+      *ngSwitchCase="'codigo'"
+      [placa]="vm.placa"
+      [codigo]="vm.codigo"
+      (confirmar)="confirmarCodigo.emit($event)"
+      (reenviar)="validar.emit()"
+    ></app-verificacion-codigo>
+
+    <section *ngSwitchCase="'formulario'" class="paso">
+      <app-plate-badge [placa]="vm.placa" size="md"></app-plate-badge>
+      <app-vehiculo-form
+        [vm]="formulario"
+        [oficial]="vm.oficial"
+        [abrirDatos]="vm.corrigiendo"
+        [inicial]="vm.datosIniciales"
+        [fotosCargadas]="vm.fotosCargadas"
+        [guardando]="vm.enviando"
+        [error]="vm.error"
+        (marcaElegida)="marcaElegida.emit($event)"
+        (tomarFoto)="tomarFoto.emit($event)"
+        (pedirCatalogos)="pedirCatalogos.emit($event)"
+        (guardar)="enviarSolicitud.emit($event)"
+      ></app-vehiculo-form>
+    </section>
+
+    <app-condiciones-generales
+      *ngSwitchCase="'condiciones'"
+      [condiciones]="vm.condiciones"
+      (aceptar)="aceptarCondiciones.emit()"
+      (reintentar)="pedirCondiciones.emit()"
+    ></app-condiciones-generales>
+
+    <section *ngSwitchCase="'revision'" class="paso revision" role="status">
+      <ion-icon name="time-outline" aria-hidden="true"></ion-icon>
+      <app-plate-badge [placa]="vm.placa" size="lg"></app-plate-badge>
+      <h2>Aldia está revisando tu solicitud</h2>
+      <p *ngIf="fechaEnvio" class="texto">La enviaste el {{ fechaEnvio }}.</p>
+      <p class="texto texto-suave">
+        Cuando la aprueben, el vehículo aparecerá como disponible en tu lista y podrás usarlo.
+      </p>
+      <ion-button expand="block" class="boton-principal" (click)="cerrar.emit()">Entendido</ion-button>
+    </section>
+  </div>
+</ion-content>

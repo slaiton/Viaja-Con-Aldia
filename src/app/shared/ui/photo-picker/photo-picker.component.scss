@@ -1,0 +1,72 @@
+:host {
+  display: block;
+}
+
+.foto {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px;
+  border: 1px solid var(--border-line);
+  border-radius: 12px;
+  background: var(--ion-item-background);
+}
+
+.foto-con-error {
+  border-color: var(--state-crit);
+}
+
+.foto-miniatura {
+  flex: 0 0 72px;
+  width: 72px;
+  height: 72px;
+  overflow: hidden;
+  border-radius: 10px;
+  background: var(--surface-bg);
+
+  img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+}
+
+.foto-miniatura-vacia {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px dashed var(--border-line);
+  color: var(--ink-muted);
+  font-size: 28px;
+}
+
+.foto-texto {
+  flex: 1;
+  min-width: 0;
+}
+
+.foto-etiqueta {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--ink-main);
+}
+
+.foto-ayuda {
+  margin: 2px 0 0;
+  font-size: 13px;
+  color: var(--ink-muted);
+}
+
+.foto-boton {
+  --border-radius: 10px;
+  min-height: 48px;
+  margin: 8px 0 0;
+  font-weight: 700;
+}
+
+.foto-texto-error {
+  margin: 6px 4px 0;
+  font-size: 13px;
+  color: var(--state-crit);
+}

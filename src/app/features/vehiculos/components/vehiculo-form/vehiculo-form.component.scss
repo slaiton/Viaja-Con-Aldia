@@ -1,0 +1,101 @@
+.formulario {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.seccion {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.seccion-titulo {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--ink-main);
+}
+
+.texto {
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.45;
+  color: var(--ink-main);
+}
+
+.texto-suave {
+  color: var(--ink-muted);
+}
+
+.resumen {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--ink-main);
+}
+
+.boton-editar {
+  --border-radius: 12px;
+  min-height: 48px;
+  margin: 0;
+  align-self: flex-start;
+  font-weight: 700;
+}
+
+/* global.scss fija ion-toggle en 50 px, con el botón rojo y sin espacio para el texto. */
+.interruptor {
+  --track-background: var(--border-line);
+  --track-background-checked: var(--ion-color-primary);
+  --handle-background: var(--surface-bg);
+  --handle-background-checked: var(--surface-bg);
+  --handle-width: 24px;
+  --handle-height: 24px;
+  --handle-border-radius: 50%;
+  --handle-spacing: 4px;
+  width: 100%;
+  min-height: 48px;
+  padding: 0;
+  font-size: 16px;
+  color: var(--ink-main);
+
+  &::part(track) {
+    width: 56px;
+    height: 32px;
+  }
+}
+
+ion-input {
+  --border-radius: 12px;
+  --border-color: var(--border-line);
+  --highlight-color-focused: var(--ion-color-primary);
+  min-height: 56px;
+  font-size: 16px;
+}
+
+.aviso {
+  margin: 0;
+  padding: 12px;
+  border-radius: 12px;
+  font-size: 15px;
+
+  p {
+    margin: 0 0 8px;
+  }
+}
+
+.aviso-error {
+  background: var(--state-crit-bg);
+  color: var(--state-crit);
+}
+
+/* padding, border-radius y background anulan la regla ion-button[type="submit"] de global.scss. */
+.boton-guardar {
+  --border-radius: 12px;
+  min-height: 52px;
+  margin: 4px 0 0;
+  padding: 0;
+  border-radius: 0;
+  background: none;
+  font-weight: 700;
+}

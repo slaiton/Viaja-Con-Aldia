@@ -40,6 +40,13 @@ export class UiFeedbackService {
     await this.alertService.presentAlert(header, '', message, 'Aceptar');
   }
 
+  /** Como showAlert, pero resuelve cuando la persona cierra la alerta. */
+  async showAlertAndWait(header: string, message: string, buttonText = 'Aceptar'): Promise<void> {
+    const alert = await this.alertCtrl.create({ header, message, buttons: [{ text: buttonText, role: 'confirm' }] });
+    await alert.present();
+    await alert.onDidDismiss();
+  }
+
   async confirm(options: ConfirmDialogOptions): Promise<boolean> {
     return new Promise<boolean>((resolve) => {
       let resolved = false;

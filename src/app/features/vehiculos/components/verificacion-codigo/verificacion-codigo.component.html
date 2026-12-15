@@ -1,0 +1,35 @@
+<div class="verificacion">
+  <app-plate-badge [placa]="placa" size="md"></app-plate-badge>
+  <p class="verificacion-texto">{{ explicacion }}</p>
+  <p *ngIf="codigo.aviso" class="verificacion-aviso" role="status">{{ codigo.aviso }}</p>
+
+  <app-otp-input
+    etiqueta="Código que recibió el propietario"
+    [longitud]="longitud"
+    [formControl]="campo"
+    [error]="errorCampo"
+    (completo)="enviar()"
+  ></app-otp-input>
+
+  <div *ngIf="codigo.error" class="verificacion-error" role="alert">
+    <ion-icon name="alert-circle" aria-hidden="true"></ion-icon>
+    <p>{{ codigo.error }} <ng-container *ngIf="intentos">{{ intentos }}</ng-container></p>
+  </div>
+
+  <div *ngIf="{ segundos: (restantes$ | async) ?? 0 } as espera" class="verificacion-acciones">
+    <ion-button *ngIf="codigo.vigente" expand="block" class="boton-principal" [disabled]="ocupado" (click)="enviar()">
+      <ion-spinner *ngIf="codigo.confirmando" slot="start" name="crescent"></ion-spinner>
+      {{ codigo.confirmando ? 'Verificando…' : 'Confirmar código' }}
+    </ion-button>
+    <ion-button
+      *ngIf="!codigo.reenvioBloqueado"
+      expand="block"
+      [fill]="codigo.vigente ? 'clear' : 'solid'"
+      class="boton-principal"
+      [disabled]="ocupado || espera.segundos > 0"
+      (click)="pedirOtro()"
+    >
+      {{ textoReenviar(espera.segundos) }}
+    </ion-button>
+  </div>
+</div>

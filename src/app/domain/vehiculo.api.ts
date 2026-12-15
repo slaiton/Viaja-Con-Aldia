@@ -1,13 +1,23 @@
 import { Injectable, Optional } from '@angular/core';
-import { HttpClient, HttpHeaders, HttpParams } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse, HttpHeaders, HttpParams } from '@angular/common/http';
 import { firstValueFrom, throwError } from 'rxjs';
 import { catchError, retry, timeout } from 'rxjs/operators';
 import { StorageService } from '@core/services/storage.service';
 import { AldiaDatabase } from '@core/offline/database';
 import { DocumentoItem, DocumentoValidacionResponse } from '@core/models/documento.model';
-import { VehiculoListItem } from '@core/models/vehiculo.model';
+import { ResultadoConsultaPlaca, VehiculoPlacaDto } from '@core/models/vehiculo.model';
 import { SessionStore } from '@core/session/session.store';
 import { CoreLoggerService } from '@core/services/core-logger.service';
+
+const HTTP_SOLICITUD_INVALIDA = 400;
+const HTTP_NO_AUTORIZADO = 401;
+const HTTP_NO_ENCONTRADO = 404;
+
+/** Forma común de las respuestas de lista de 3SL: { status, data: [...] }. */
+interface RespuestaLista3sl<T> {
+  status?: boolean;
+  data?: T[];
+}
 
 @Injectable({
   providedIn: 'root'
@@ -199,64 +209,23 @@ export class VehiculoApi {
     }
   }
 
-  // ─── Métodos nuevos F2-04 ─────────────────────────────────────────────────
-
   /**
-   * Obtiene la lista de vehículos vinculados al conductor (GET /api/mis-vehiculos).
-   * Contrato 3SL preservado: cedula + placa (vacía) como query params, Bearer token.
-   * Caché offline Dexie TTL 5 min.
-   */
-  async getVehiculosConductor(cedulaParam?: string, tokenParam?: string): Promise<any[]> {
-    const cedula = (cedulaParam || this.getCedula()).trim();
-    const token  = (tokenParam  || this.getToken()).trim();
-    const cacheKey = `vehiculos_lista_${cedula}`;
-
-    const headers = new HttpHeaders({
-      'Content-Type': 'application/json; charset=utf-8',
-      'Accept': 'application/json',
-      'Authorization': `Bearer ${token}`
-    });
-
-    const params = new HttpParams({
-      fromString: `cedula=${encodeURIComponent(cedula)}&placa=`
-    });
-
-    try {
-      const resp: any = await firstValueFrom(
-        this.http.get<any>(`${this.baseUrl3SL}/mis-vehiculos`, { headers, params }).pipe(
-          timeout(10000),
-          retry(1),
-          catchError(async (err) => {
-            console.warn('[VehiculoApi] Falla GET /mis-vehiculos. Buscando en Dexie...', err);
-            const cached = await this.db.getCache<any[]>(cacheKey);
-            if (cached) return cached;
-            throw err;
-          })
-        )
-      );
-
-      const lista: any[] = (resp?.status && Array.isArray(resp.data)) ? resp.data : [];
-      await this.db.setCache(cacheKey, lista, 5 * 60 * 1000);
-      return lista;
-    } catch {
-      return [];
-    }
-  }
-
-  /**
-   * Obtiene los datos completos de un vehículo por placa (GET /api/vehiculo?placa=).
+   * Consulta un vehículo por placa (GET /api/vehiculo?placa=) y distingue si la placa
+   * existe, si no existe (respuesta sin datos, 404, o 400 con { status: false }, que es lo que
+   * responde 3SL ante una placa inexistente) o si no se pudo consultar
+   * (sin conexión, tiempo de espera, error del servidor o 401).
    * Usa caché en Dexie (TTL 30 min) para evitar demoras repetidas de 3SL al navegar.
    */
-  async getDataVehiculoPorPlaca(placa: string): Promise<any | null> {
+  async consultarVehiculoPorPlaca(placa: string): Promise<ResultadoConsultaPlaca> {
     const cleanPlaca = (placa || '').trim().toUpperCase();
     if (!cleanPlaca) {
-      return null;
+      return { estado: 'no-existe' };
     }
 
     const cacheKey = `vehiculo_data_${cleanPlaca}`;
-    const cached = await this.db.getCache<any>(cacheKey);
+    const cached = await this.db.getCache<VehiculoPlacaDto>(cacheKey);
     if (cached) {
-      return cached;
+      return { estado: 'encontrado', datos: cached };
     }
 
     const headers = new HttpHeaders({
@@ -269,69 +238,40 @@ export class VehiculoApi {
     });
 
     try {
-      const resp: any = await firstValueFrom(
-        this.http.get<any>(`${this.baseUrl3SL}/vehiculo`, { headers, params }).pipe(
-          timeout(5000),
-          catchError((err) => throwError(() => err))
+      const resp = await firstValueFrom(
+        this.http.get<RespuestaLista3sl<VehiculoPlacaDto>>(`${this.baseUrl3SL}/vehiculo`, { headers, params }).pipe(
+          timeout(5000)
         )
       );
-      const data = (resp?.status && Array.isArray(resp.data) && resp.data.length) ? resp.data[0] : null;
-      if (data) {
-        await this.db.setCache(cacheKey, data, 30 * 60 * 1000);
+      const datos = (resp?.status && Array.isArray(resp.data) && resp.data.length) ? resp.data[0] : null;
+      if (!datos) {
+        return { estado: 'no-existe' };
       }
-      return data;
-    } catch (err: any) {
-      if (err?.status === 401) throw err;
-      return null;
+      await this.db.setCache(cacheKey, datos, 30 * 60 * 1000);
+      return { estado: 'encontrado', datos };
+    } catch (err: unknown) {
+      const status = err instanceof HttpErrorResponse ? err.status : 0;
+      const cuerpo = err instanceof HttpErrorResponse ? (err.error as RespuestaLista3sl<unknown> | null) : null;
+      const placaInexistente = status === HTTP_SOLICITUD_INVALIDA && cuerpo?.status === false;
+      if (status === HTTP_NO_ENCONTRADO || placaInexistente) {
+        return { estado: 'no-existe' };
+      }
+      return { estado: 'error', noAutorizado: status === HTTP_NO_AUTORIZADO };
     }
   }
 
   /**
-   * Cambia el vehículo activo del conductor (POST /api/vehiculo/change).
-   * Contrato 3SL preservado: { placa, cedula }.
+   * Obtiene los datos completos de un vehículo por placa (GET /api/vehiculo?placa=).
+   * Devuelve null si la placa no existe o no se pudo consultar; lanza el error solo ante un 401.
    */
-  async cambiarVehiculoActivo(json: { placa: string; cedula: string }, tokenParam?: string): Promise<any> {
-    const token = (tokenParam || this.getToken()).trim();
-
-    const headers = new HttpHeaders({
-      'Content-Type': 'application/json; charset=utf-8',
-      'Accept': 'application/json',
-      'Authorization': `Bearer ${token}`
-    });
-
-    return firstValueFrom(
-      this.http.post<any>(`${this.baseUrl3SL}/vehiculo/change`, json, { headers }).pipe(
-        timeout(10000),
-        retry(1)
-      )
-    );
-  }
-
-  /**
-   * Valida si existe un código de verificación SMS pendiente para el par cedula/placa.
-   * Contrato 3SL preservado.
-   */
-  async getDataCode(cedula: string, placa: string, tokenParam?: string): Promise<any> {
-    const token = (tokenParam || this.getToken()).trim();
-
-    const headers = new HttpHeaders({
-      'Content-Type': 'application/json; charset=utf-8',
-      'Accept': 'application/json',
-      'Authorization': `Bearer ${token}`
-    });
-
-    const params = new HttpParams({
-      fromString: `cedula=${encodeURIComponent(cedula)}&placa=${encodeURIComponent(placa)}`
-    });
-
-    try {
-      return await firstValueFrom(
-        this.http.get<any>(`${this.baseUrl3SL}/vehiculo/code`, { headers, params }).pipe(
-          timeout(8000)
-        )
-      );
-    } catch {
-      return { status: false };
+  async getDataVehiculoPorPlaca(placa: string): Promise<any | null> {
+    const resultado = await this.consultarVehiculoPorPlaca(placa);
+    if (resultado.estado === 'encontrado') {
+      return resultado.datos;
     }
+    if (resultado.estado === 'error' && resultado.noAutorizado) {
+      throw new HttpErrorResponse({ status: HTTP_NO_AUTORIZADO });
+    }
+    return null;
   }
 }

@@ -1,0 +1,65 @@
+<ion-item
+  button
+  lines="none"
+  class="picker-campo"
+  [class.picker-campo-error]="!!error"
+  [detail]="true"
+  [disabled]="deshabilitado"
+  (click)="abrir()"
+>
+  <ion-label>
+    <p class="picker-etiqueta">{{ etiqueta }}</p>
+    <h3 class="picker-valor" [class.picker-valor-vacio]="!valor">{{ valor?.nombre ?? placeholder }}</h3>
+  </ion-label>
+  <ion-spinner *ngIf="cargando" slot="end" name="crescent" aria-label="Cargando opciones"></ion-spinner>
+</ion-item>
+<p *ngIf="error" class="picker-texto-error" role="alert">{{ error }}</p>
+
+<ion-modal [isOpen]="abierto" (didDismiss)="cerrar()">
+  <ng-template>
+    <ion-header>
+      <ion-toolbar>
+        <ion-title>{{ etiqueta }}</ion-title>
+        <ion-buttons slot="end">
+          <ion-button (click)="cerrar()">Cerrar</ion-button>
+        </ion-buttons>
+      </ion-toolbar>
+      <ion-toolbar>
+        <ion-searchbar
+          placeholder="Buscar"
+          aria-label="Buscar en la lista"
+          [debounce]="150"
+          [value]="busqueda"
+          (ionInput)="buscar($event)"
+        ></ion-searchbar>
+      </ion-toolbar>
+    </ion-header>
+    <ion-content>
+      <ion-list lines="full">
+        <ion-item
+          *ngFor="let opcion of filtradas; trackBy: trackById"
+          button
+          [detail]="false"
+          class="picker-opcion"
+          (click)="elegir(opcion)"
+        >
+          <ion-label>{{ opcion.nombre }}</ion-label>
+          <ion-icon
+            *ngIf="opcion.id === valor?.id"
+            slot="end"
+            name="checkmark"
+            color="primary"
+            aria-label="Opción elegida"
+          ></ion-icon>
+        </ion-item>
+      </ion-list>
+      <div *ngIf="cargando" class="picker-estado">
+        <ion-spinner name="crescent"></ion-spinner>
+        <p>Cargando opciones…</p>
+      </div>
+      <p *ngIf="!cargando && filtradas.length === 0" class="picker-estado">
+        {{ busqueda ? 'Sin resultados para "' + busqueda + '".' : textoSinOpciones }}
+      </p>
+    </ion-content>
+  </ng-template>
+</ion-modal>

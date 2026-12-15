@@ -1,0 +1,26 @@
+<label class="otp" [class.otp-con-error]="!!error">
+  <span class="otp-etiqueta">{{ etiqueta }}</span>
+  <span class="otp-zona">
+    <span class="otp-casillas" aria-hidden="true" [style.grid-template-columns]="'repeat(' + longitud + ', 1fr)'">
+      <span
+        *ngFor="let indice of casillas"
+        class="otp-casilla"
+        [class.otp-casilla-llena]="!!valor.charAt(indice)"
+        [class.otp-casilla-actual]="valor.length === indice"
+        >{{ valor.charAt(indice) }}</span
+      >
+    </span>
+    <input
+      class="otp-campo"
+      type="text"
+      inputmode="numeric"
+      autocomplete="one-time-code"
+      [attr.maxlength]="longitud"
+      [value]="valor"
+      [disabled]="deshabilitado"
+      (input)="alEscribir($event)"
+      (blur)="onTouched()"
+    />
+  </span>
+</label>
+<p *ngIf="error" class="otp-texto-error" role="alert">{{ error }}</p>

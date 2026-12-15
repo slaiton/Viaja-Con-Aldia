@@ -34,6 +34,7 @@ const CONDUCTOR_APP_PREFIXES: readonly string[] = [
   '/app/conductor',
   '/app/registro',
   '/app/tramites',
+  '/app/vehiculos',
   '/app/catalogos',
   '/app/consentimientos'
 ];
@@ -112,7 +113,7 @@ export class AuthInterceptor implements HttpInterceptor {
 
   /**
    * Retorna true únicamente si la URL apunta a baseUrlAldia Y el pathname relativo
-   * coincide por segmento estricto con /app/conductor, /app/registro, /app/tramites o /app/catalogos.
+   * coincide por segmento estricto con uno de CONDUCTOR_APP_PREFIXES.
    */
   private isConductorAppRoute(url: string): boolean {
     const relativePath = this.extractApiRelativePath(url);
@@ -196,8 +197,8 @@ export class AuthInterceptor implements HttpInterceptor {
 
     if (!refreshToken || !this.sessionStore.isRefreshTokenValid()) {
       this.coreLogger.log('AUTH_INTERCEPTOR_SESSION_EXPIRED', {
-        reason: 'Refresh token no disponible o vencido',
-        url: req.url
+        // Sin la URL: la ruta de la ficha del vehículo lleva la placa.
+        reason: 'Refresh token no disponible o vencido'
       });
       this.sessionStore.clearSession();
       void this.router.navigate(['/login'], { replaceUrl: true });
@@ -209,28 +210,24 @@ export class AuthInterceptor implements HttpInterceptor {
       this.refreshSubject.next(null);
 
       return this.authConductorApi.renovarToken(refreshToken).pipe(
+        catchError((refreshErr: unknown) => {
+          this.isRefreshing = false;
+          this.coreLogger.log('AUTH_INTERCEPTOR_REFRESH_FAILED', {
+            error: refreshErr instanceof Error ? refreshErr.message : 'Error desconocido en renovación'
+          });
+          this.cerrarSesionVencida();
+          return throwError(() => refreshErr);
+        }),
         switchMap((res) => {
           this.isRefreshing = false;
           if (res?.success && res.data?.access_token) {
             const { access_token, expira_at, refresh_token, refresh_expira_at } = res.data;
             this.sessionStore.updateRotatedTokens(access_token, expira_at, refresh_token, refresh_expira_at);
             this.refreshSubject.next({ token: access_token, failed: false });
-            return next.handle(this.cloneWithToken(req, access_token, true));
+            return this.repetirConTokenNuevo(req, next, access_token);
           }
-          this.sessionStore.clearSession();
-          this.refreshSubject.next({ token: null, failed: true });
-          void this.router.navigate(['/login'], { replaceUrl: true });
+          this.cerrarSesionVencida();
           return throwError(() => new Error('Fallo al renovar sesión'));
-        }),
-        catchError((refreshErr: unknown) => {
-          this.isRefreshing = false;
-          this.coreLogger.log('AUTH_INTERCEPTOR_REFRESH_FAILED', {
-            error: refreshErr instanceof Error ? refreshErr.message : 'Error desconocido en renovación'
-          });
-          this.sessionStore.clearSession();
-          this.refreshSubject.next({ token: null, failed: true });
-          void this.router.navigate(['/login'], { replaceUrl: true });
-          return throwError(() => refreshErr);
         })
       );
     }
@@ -245,6 +242,31 @@ export class AuthInterceptor implements HttpInterceptor {
         return next.handle(this.cloneWithToken(req, res.token, true));
       })
     );
+  }
+
+  /**
+   * Repite la petición con el token renovado. Solo un segundo 401 cierra la sesión: los demás errores
+   * (por ejemplo, el 404 de una placa no registrada) son respuestas normales y siguen su camino.
+   */
+  private repetirConTokenNuevo(
+    req: HttpRequest<unknown>,
+    next: HttpHandler,
+    token: string
+  ): Observable<HttpEvent<unknown>> {
+    return next.handle(this.cloneWithToken(req, token, true)).pipe(
+      catchError((error: unknown) => {
+        if (error instanceof HttpErrorResponse && error.status === 401) {
+          this.cerrarSesionVencida();
+        }
+        return throwError(() => error);
+      })
+    );
+  }
+
+  private cerrarSesionVencida(): void {
+    this.sessionStore.clearSession();
+    this.refreshSubject.next({ token: null, failed: true });
+    void this.router.navigate(['/login'], { replaceUrl: true });
   }
 
   private cloneWithToken(req: HttpRequest<unknown>, token: string, isRetry: boolean = false): HttpRequest<unknown> {

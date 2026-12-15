@@ -16,6 +16,172 @@ Plantilla:
 
 ---
 
+## 2026-12-15 · Mis vehículos sobre el backend de Aldia, sin 3SL
+
+- **Pedido:** continuar con el retiro de 3SL e implementar la base nueva en producción (`https://api.aldialogistica.com/api`), según la especificación de vehículos que entregó la persona.
+- **Cambios en Mis vehículos:**
+  - `domain/`: `mis-vehiculos.api`, `vehiculo.dto`, `vehiculo.mapper` y `vehiculo-catalogos.api` reescritos contra Aldia; `vehiculo-error.mapper` (nuevo) decide por el código `error`, nunca por el texto. `vehiculo.api.ts` pierde `getVehiculosConductor`, `cambiarVehiculoActivo` y `getDataCode`, que ya nadie usaba.
+  - `features/vehiculos/`: lista con cinco estados (En uso, Disponible, Sin terminar, En revisión, Rechazado) y vigencia de documentos; agregar por pasos (placa, ficha, código del propietario si el backend lo pide, datos y fotos, condiciones, en revisión); corregir una solicitud rechazada con lo ya escrito; usar y quitar. Sin conexión muestra la copia guardada en solo lectura y se actualiza al volver la señal.
+  - `core/models/vehiculo.model.ts`, `shared/validators/placa.ts` (5 a 8 caracteres), `shared/utils/fechas.ts` y `shared/utils/cuenta-regresiva.ts`.
+- **Cambios en la sesión:**
+  - `core/session/session.store.ts`: `actualizarPlacaActiva`. Usar un vehículo ya no cierra la sesión.
+  - `core/interceptors/auth.interceptor.ts`: prefijo `/app/vehiculos`. **Error corregido:** después de renovar el token, cualquier error de la petición repetida (incluso un 404 normal) cerraba la sesión; ahora solo un segundo 401. El registro de sesión vencida ya no incluye la URL, que puede llevar la placa.
+  - `features/home/pages/home.page.ts` (congelado, corrección de error): al volver a Inicio relee la placa y recarga si cambió. `app.component.ts`: el menú de perfil muestra la placa actual.
+- **Documentación:** `2026-12-09-endpoints-mis-vehiculos.html` con los endpoints en uso, lo que falta para apagar 3SL y los puntos por confirmar; su fila en el índice; sección 11 de `AGENTS.md`.
+- **Verificación:**
+  - `npm run build` sin errores. Pruebas de vehículos, sesión, interceptor y `shared/`: 151 de 151. Suite completa: 220 pasan y 18 fallan, las mismas ajenas del 9 de diciembre (16 "should create" sin `HttpClient` y 2 de `PasoCondicionesComponent`). Lint sigue roto desde antes.
+  - Navegador, 375 × 812 px, con sesión y respuestas inventadas y sin salida a internet: lista, agregar con código malo y bueno, enviar con condiciones, corregir, continuar, quitar, usar con Inicio ya abierto, placa repetida y sin conexión con su botón "Actualizar".
+  - Producción: solo peticiones GET sin sesión; las rutas existen y responden `401 SESION_INVALIDA`. **No se probó con una cuenta real**, ni la cámara en un teléfono.
+- **Pendiente:**
+  - Confirmar con el backend: tipo de archivo para la tarjeta de propiedad (`tarjePro1`, `tarjePro2`; hoy no se piden), `vista_frontal` y `foto_trailer`, y qué responde `vehiculo-actual` si hay un turno activo.
+  - Endpoints de Aldia para documentos vencidos, fechas de vencimiento, token push, regionales y zona por GPS, capacitaciones y datos del vehículo. El detalle está en el documento de endpoints.
+  - **Inicio muestra datos que no son reales:** `home.page.html` tiene fijo "Preoperacional aprobado · Hoy, 06:12" y, con el login nuevo, "Documentos habilitados · Al día" sale siempre porque no se consulta nada. No se tocó.
+  - `POST /load/token` envía a 3SL el token de la sesión de Aldia.
+  - Código de 3SL sin uso que se puede borrar con permiso: `features/registro` (unas 5.800 líneas), sus métodos en `registro.service` y el login anterior.
+  - `CatalogosAppApi` guarda en caché una lista vacía cuando la petición falla; si renovar el token falla por falta de señal, el interceptor cierra la sesión. Ambos son anteriores y no se tocaron.
+- **Commit sugerido:** `feat(vehiculos): migrar Mis vehículos al backend de Aldia y retirar 3SL`
+
+## 2026-12-10 · Mis vehículos: revisión visual y correcciones
+
+- **Pedido:** terminar la revisión visual del rediseño de Mis vehículos con la sesión de la persona en el navegador integrado.
+- **Cómo se revisó:** 375 × 812 px en `localhost:8100/vehiculos`, con la sesión que inició la persona. Con el login nuevo, 3SL responde 401 a la lista, así que la lista con datos y el estado vacío se vieron con datos inventados sembrados en la caché local (Dexie) del navegador, que se borraron al terminar. La hoja de verificación se abrió cambiando solo el estado local del facade, sin pulsar "Usar este vehículo". No se pulsó Usar, Eliminar, Guardar, Enviar código ni Confirmar.
+- **Errores encontrados y corregidos:**
+  - `features/vehiculos/vehiculos.page.html`: las hojas de agregar y de verificación se recortaban a 56 px de contenido porque sus componentes no tenían la clase `ion-page`. Se agregó a `app-agregar-vehiculo` y `app-verificacion-sms`.
+  - `components/agregar-vehiculo/agregar-vehiculo.component.{ts,html}`: el formulario de búsqueda usaba `(ngSubmit)` sin `[formGroup]`. El navegador lo enviaba de forma nativa, recargaba la página y ponía la placa en la URL (`?ion-input-0=…`). Ahora usa un `FormGroup` y `formControlName`.
+  - `domain/vehiculo.api.ts` (+ spec): 3SL responde 400 con `{ status: false, data: [] }` cuando la placa no existe y la app lo mostraba como "No pudimos consultar la placa", así que nunca se llegaba al formulario de registro. Ahora ese caso es "no existe". Turnos y Datos siguen recibiendo `null`, como antes.
+  - `agregar-vehiculo.component.scss` y `vehiculo-form.component.scss`: la regla `ion-button[type="submit"]` de `global.scss` (congelado) le ponía fondo y padding al host de "Buscar placa" y "Guardar y usar", y se veía una doble caja. Se anuló en los estilos de los componentes.
+  - `agregar-vehiculo.component.scss`: la placa del aviso "Esta placa no está registrada" se partía en dos líneas; el badge ya no se encoge.
+- **Revisado sin cambios:** carga (skeleton), error con reintentar, lista con el vehículo en uso primero, menú "…" con Eliminar y Cancelar, formulario de registro con el error de catálogos, `CatalogPicker` sin opciones, verificación SMS y casillas del código, estado vacío. Los objetivos táctiles miden 48 px o más.
+- **Verificación:** `npm run build` sin errores ni advertencias. Pruebas de `domain/vehiculo.api`, `domain/mis-vehiculos.api`, `features/vehiculos` y `shared/ui`: 64 de 64 pasan, incluidas 2 nuevas para el 400 de 3SL. Lint sigue roto desde antes (ESLint 10 con `.eslintrc.json`).
+- **Pendiente:**
+  - Mis vehículos no puede cargar datos reales con el login nuevo hasta que existan los endpoints de Aldia: 3SL rechaza el token. Está en el documento de endpoints.
+  - No se vio el estado "sin conexión", porque el navegador integrado no permite simular la red caída.
+  - Cuando la lista sale de la caché porque la petición falló, la pantalla no avisa que son datos guardados.
+  - `shared/ui/plate-badge` muestra "COLOMBIA" arriba y abajo (el municipio por defecto es "COLOMBIA"), y el menú "…" muestra la placa sin espacio ("Vehículo XYZ987"). Son detalles menores; no se tocaron.
+- **Commit sugerido:** `fix(vehiculos): corregir hojas recortadas, envío nativo de la búsqueda y placa inexistente de 3SL`
+
+## 2026-12-10 · Endpoints de Mis vehículos: decisiones del contrato
+
+- **Pedido:** registrar en el documento de endpoints las respuestas de la persona a las preguntas abiertas.
+- **Cambios:** `docs/artefactos/2026-12-09-endpoints-mis-vehiculos.html`, republicado en el mismo enlace (https://claude.ai/artifact/N9j3NgYdViB4jC9Zn7GfkW, privado):
+  - `codigoTercerox` es el número de documento de la persona, del backend legacy, y se retira; el servidor calcula `requiere_autorizacion`.
+  - Al registrar, `cedula_propietario` es opcional: si no viene, el propietario es el conductor.
+  - Confirmar el código hace el cambio de vehículo y responde como Cambiar; la autorización se consume ahí.
+  - Un turno activo bloquea el cambio (`409 turno_activo`), también al confirmar el código.
+  - El backend de la migración es `https://api.aldialogistica.com/api`; todo lo de 3SL es legacy. Se quitó la regla de escribir en 3SL durante la transición.
+  - Siguen abiertas: sesión nueva o cierre de sesión tras el cambio, y catálogos por nombre o por id.
+- **Verificación:** solo documentación; no aplica lint ni build.
+- **Pendiente:** la persona retira los métodos legacy de 3SL en la app.
+- **Commit sugerido:** `docs(vehiculos): registrar decisiones del contrato de endpoints de Mis vehículos`
+
+## 2026-12-09 · Mis vehículos: inventario de endpoints para migrar de 3SL
+
+- **Pedido:** inventariar las llamadas al backend que hace Mis vehículos y especificar los requisitos de cada endpoint para migrarlas de 3SL al backend propio. La persona indicará las rutas.
+- **Cambios:**
+  - `docs/artefactos/2026-12-09-endpoints-mis-vehiculos.html` (nuevo, publicado privado en https://claude.ai/artifact/N9j3NgYdViB4jC9Zn7GfkW). Mapa de las 16 llamadas actuales (15 a 3SL y 1 a `aldia /api/documento`) contra 8 operaciones nuevas (listar, consultar por placa, solicitar código, confirmar código, cambiar vehículo activo, quitar, registrar, subir fotos) y 2 ajustes a `/app/catalogos` (`articulado` en `clasevehiculo`, filtro `?clase=` en `carroceria`). Para cada una: qué reemplaza, entrada, salida, reglas, errores y riesgos actuales. Además: reglas comunes, decisiones abiertas y otras pantallas que usan las mismas llamadas.
+  - `docs/artefactos/README.md`: fila del artefacto en el índice.
+- **Verificación:** el inventario sale del código (`domain/mis-vehiculos.api.ts`, `domain/vehiculo.api.ts`, `core/services/registro.service.ts`, `user.service.ts`) y de los planes de desacople en `docs/artefactos/`. No se llamó a ningún backend. Sin cambios de código: no aplica lint ni build.
+- **Pendiente:**
+  - La persona define las rutas y responde las decisiones abiertas del documento (dueño de `codigoTercerox`, propietario al registrar, sesión nueva tras el cambio, si confirmar el código hace el cambio, turno activo).
+  - Con los endpoints listos, reescribir `domain/mis-vehiculos.api.ts`, `vehiculo-catalogos.api.ts` (a `CatalogosAppApi`), `vehiculo.dto.ts` y `vehiculo.mapper.ts`, y agregar el prefijo nuevo a `AuthInterceptor` si hace falta.
+  - Sigue pendiente la revisión visual del rediseño (entrada de abajo).
+- **Commit sugerido:** `docs(vehiculos): inventariar endpoints de Mis vehículos y requisitos para migrarlos de 3SL`
+
+## 2026-12-09 · Mis vehículos: rediseño con la arquitectura objetivo
+
+- **Pedido:** rediseñar Mis vehículos según la arquitectura objetivo y la maqueta del plan de refactor. Decisiones de la persona: borrar `features/vehiculo/` al terminar, GPS obligatorio como hoy, sin "Editar" por ahora y revisión visual con su sesión en el navegador integrado.
+
+- **Cambios:**
+  - **Feature nueva `src/app/features/vehiculos/`** (lazy, misma ruta `/vehiculos` con `LoginGuard`):
+    - `vehiculos.page.*`: contenedor que solo inyecta sus facades y `UiFeedbackService`. Estados de carga (skeleton), error con reintento, sin conexión y vacío. Lista con `trackBy` y el vehículo en uso primero. Botón "Agregar vehículo" abajo. Menú "…" con `ion-action-sheet` declarativo (solo Eliminar, con confirmación). Modal de agregar y hoja de verificación SMS.
+    - `vehiculos.facade.ts`: `vm$` de la lista, `usar`, `activarRegistrado`, `eliminar`, verificación SMS (`enviarCodigo`, `confirmarCodigo`, `cerrarVerificacion`) y `cerrarSesion`. El celular del propietario no entra al view model; la vista solo ve el enmascarado.
+    - `agregar-vehiculo.facade.ts`: búsqueda por placa, catálogos (los dependientes descartan respuestas viejas), fotos con `PlatformCameraService` y `ImageCompressionService`, y registro. Si las fotos fallan después de registrar, la pantalla ofrece reintentar solo las fotos o seguir sin ellas.
+    - Componentes de presentación (OnPush, solo `@Input`/`@Output`): `vehiculo-card`, `agregar-vehiculo`, `vehiculo-form` y `verificacion-sms`.
+  - **`shared/ui`** (standalone, OnPush): `catalog-picker` (reemplaza `ng-autocomplete`, con búsqueda sin tildes), `otp-input` (casillas, teclado numérico y autocompletado del SMS) y `photo-picker`.
+  - **`shared/utils/texto.ts`** y **`shared/validators/placa.ts`**: normalización y filtro sin tildes; normalización y validación de placa.
+  - **`domain/`**:
+    - `mis-vehiculos.api.ts` (nuevo): envuelve `VehiculoApi`, `RegistroService` y `UserService` para que los facades no conozcan los nombres del backend. Las peticiones y los contratos no cambian.
+    - `vehiculo-catalogos.api.ts` (nuevo): catálogos mapeados y en caché con `shareReplay`; un error no queda en caché.
+    - `vehiculo.dto.ts` y `vehiculo.mapper.ts` (nuevos): DTOs parciales de 3SL y mappers de lista, catálogos y registro.
+  - **`core/`**:
+    - `models/vehiculo.model.ts`: `VehiculoListItem` sin los campos que la lista nueva no usa (`cedula`, `enUso`, `foto`). Nuevos `ClaseVehiculoOpcion`, `CatalogosVehiculo`, `FotoVehiculoClave` y `DatosVehiculoNuevo`. Se quitó `CatalogoItem`, que ya no tenía usos.
+    - `models/opcion-catalogo.model.ts` (nuevo).
+    - `session/session.store.ts`: `getCedulaConductor()` y `getPlacaActiva()`, para no leer `localStorage` desde la feature.
+    - `ui/ui-feedback.service.ts`: `showAlertAndWait()`, para cerrar la sesión solo después de que el conductor lee el aviso.
+    - `platform/camera-platform.service.ts`: `fuentePorDefecto()` (cámara en el teléfono, archivos en el navegador).
+  - **`app-routing.module.ts`** y **`app.module.ts`**: la ruta carga el módulo nuevo; `VehiculoComponent` y `AutocompleteLibModule` salen de `AppModule` (`datos` y `registro` importan el autocompletar en sus propios módulos).
+  - **Borrado (aprobado):** `src/app/features/vehiculo/` completo (componente, facade y sus specs).
+  - **Cambios de comportamiento frente a la pantalla anterior:**
+    - El registro ya no envía `fechaSoat`, `fechaTecno`, `cuentaSatelital` ni `remolque` vacíos: se omiten, como hace `registro.page`.
+    - Las fotos ya no se guardan en el almacenamiento del teléfono (antes `PhotoService` las escribía en Filesystem y Preferences).
+    - La lista no consulta las fotos de cada vehículo.
+
+- **Verificación:**
+  - `npm run build`: sin errores ni advertencias del código nuevo. Persisten las 28 reglas CSS de Ionic omitidas por selectores `:dir`/`:host-context`, que vienen del CSS global de Ionic.
+  - Specs nuevos y relacionados (`vehiculo.mapper`, `vehiculo-catalogos.api`, `mis-vehiculos.api`, `vehiculo.api`, los dos facades, `catalog-picker`, `otp-input`, `texto`, `placa`, `session.store`): 97 de 97 pasan.
+  - Suite completa: 169 pasan y 18 fallan. Ninguno de los que fallan toca este cambio: 16 son "should create" sin `HttpClient` en el `TestBed` (AppComponent, AuthService, DatosPage, DocumentosComponent, GeodataService, HomePage, LoginPage, PhotoService, PreformPage, RegistroPage, TurnosPage, TurnosService, UserService) y 2 son de `PasoCondicionesComponent` (estado offline).
+  - `npm run lint` sigue sin correr (ESLint 10 con `.eslintrc.json`). Revisé a mano los archivos nuevos: sin `any`, `console.*`, DOM directo, `!important` ni colores literales.
+  - Revisión en el navegador: pendiente de la sesión de la persona.
+
+- **Pendiente:**
+  - Confirmar con 3SL que el código de verificación del vehículo es numérico de 6 dígitos (el campo anterior aceptaba 6 caracteres; `OtpInput` solo acepta dígitos).
+  - Confirmar con 3SL que omitir las fechas y la cuenta satelital en `POST /api/vehiculo` equivale a enviarlas vacías.
+  - Siguen vigentes las confirmaciones de backend de la entrada anterior (404 o `status:false`, a quién pertenece `codigoTercerox`, si validar el SMS vincula el vehículo).
+  - Fase 0: `UserService.cargaDocumentos` (fotos) sigue enviando credenciales de servicio; se movió de lugar, no se agregó un uso nuevo.
+  - `VehiculoApi.cambiarVehiculoActivo` reintenta un POST (`retry(1)`); las reglas piden reintentos solo en GET.
+  - `vehiculo-form` vive en la feature; pasarlo a `domain/vehiculo/` cuando el registro de conductores lo necesite.
+  - Tras "Seguir sin fotos", la foto del vehículo queda sin subir y no hay un lugar claro para subirla luego.
+  - `AGENTS.md` sigue diciendo Angular 15 e Ionic 6.
+
+- **Commit sugerido:** `feat(vehiculos): rediseñar Mis vehículos con facade, CatalogPicker, OtpInput y verificación SMS en hoja`
+
+---
+
+## 2026-12-09 · Mis vehículos: corrección de errores funcionales
+
+- **Pedido:** corregir los errores funcionales del flujo de agregar, cambiar y eliminar vehículo encontrados en la revisión del feature `vehiculo`. Solo correcciones, sin rediseño (`vehiculo.component.*` es archivo congelado).
+
+- **Cambios:**
+  - `src/app/features/vehiculo/vehiculo.component.ts`:
+    - Registro de vehículo nuevo: ahora envía los datos del vehículo (antes se armaban y nunca se enviaban). La placa ya no se pierde: el control oculto `placa` sobrescribía la placa con `null` antes de subir fotos y asignar.
+    - Guardar ya no repite el flujo: registra, cierra el formulario y activa una sola vez, sin la doble navegación ni los loaders superpuestos.
+    - "Usar este vehículo" lleva la placa y el celular del propietario a la verificación SMS (antes el modal salía vacío).
+    - `approveCode`: loader, mensaje de código incorrecto, manejo de errores y el mismo cierre que el flujo principal (antes la sesión quedaba con la placa vieja).
+    - `sendCodeValidation`: loader y aviso si el SMS no sale.
+    - Las alertas esperan a que el conductor las cierre antes de seguir (antes el cierre de sesión ocurría con la alerta abierta).
+    - Búsqueda por placa: lee el formulario en vez de `document.getElementById`, normaliza la placa (mayúsculas, sin espacios), avisa si está incompleta y distingue "no existe" de "sin conexión" (antes un fallo de red ofrecía registrar una placa existente). Limpia el celular del propietario entre búsquedas.
+    - Lista: un error de carga ya no se muestra como lista vacía; estado de error con reintento.
+    - Eliminar vuelve a estar disponible (se perdió en el refactor F2-04): menú "…" en la tarjeta con confirmación; tras eliminar recarga la lista en vez de ir a Inicio.
+    - `resetVehicle` limpia todas las fotos (antes quedaba el base64 de la foto anterior y se subía con la placa nueva) y la validación del remolque, que quedaba obligatoria al cambiar de clase articulada a no articulada.
+    - Las fotos del remolque solo se suben si la clase es articulada.
+    - El mensaje de campos faltantes usa nombres legibles y texto plano (Ionic 8 no interpreta HTML en las alertas y mostraba las etiquetas `<ul><li>`).
+  - `src/app/features/vehiculo/vehiculo.component.html`: botón "Usar este vehículo" con `usarVehiculo(v)`; ícono "…" convertido en `ion-button` con `aria-label`; estado de error; `(didDismiss)` en los dos modales (antes no se volvían a abrir si se cerraban deslizando) y "Cancelar" con `dismiss()`; buscador sin `[ngModel]`/`[value]` junto a `formControlName`; modal SMS con texto si no hay celular y botón "Reenviar código".
+  - `src/app/features/vehiculo/vehiculo.component.scss`: estilos del estado de error y del botón "…" (48 px), con variables de Ionic.
+  - `src/app/features/vehiculo/vehiculos.facade.ts`: `consultarPlaca`, `activarVehiculoRegistrado` (no vuelve a vincular), `registrarVehiculo` con subida de fotos, constantes `ErrorCambioVehiculo` y `ErrorRegistroVehiculo`.
+  - `src/app/domain/vehiculo.api.ts`: `consultarVehiculoPorPlaca` con resultado tipado (`encontrado` / `no-existe` / `error`); `getDataVehiculoPorPlaca` conserva su contrato apoyándose en ella. `getVehiculosConductor` lanza el error si no hay caché (antes devolvía `[]`) y la caché offline ya funciona (antes devolvía `[]` aunque hubiera caché). Sin `console.warn`.
+  - `src/app/core/models/vehiculo.model.ts`: `VehiculoPlacaDto`, `ResultadoConsultaPlaca`, `ArchivoVehiculo`.
+  - `src/app/domain/vehiculo.api.spec.ts` y `src/app/features/vehiculo/vehiculos.facade.spec.ts` (nuevos): 21 pruebas.
+
+- **Verificación:**
+  - `npm run build`: sin errores.
+  - `npx ng test --watch=false --browsers=ChromeHeadless --include=...` con los dos specs nuevos: 21 de 21 pasan.
+  - `vehiculo.component.spec.ts` ("should create") falla, igual que antes del cambio: no provee `HttpClient` para `PhotoService`.
+  - `npm run lint` no corre: está instalado ESLint 10 con un `.eslintrc.json` y opciones que ESLint 10 ya no acepta. Es un problema previo de dependencias, no de este cambio.
+  - No se probó en la app: requiere sesión real de conductor.
+
+- **Pendiente:**
+  - Confirmar con backend:
+    - Si `GET /api/vehiculo?placa=` responde 404 o `status: false` cuando la placa no existe. Hoy ambos se tratan como "no existe".
+    - Si `codigoTercerox` en `/mis-vehiculos` es la cédula del conductor o del propietario: si es del propietario, todos los vehículos alternos caen en "asociada a otro conductor".
+    - Si validar el código SMS (`PUT /vehiculo/validation`) vincula el vehículo. `approveCode` solo cambia el vehículo activo, igual que en la versión original.
+    - Si repetir el registro después de un fallo de fotos duplica el vehículo. El formulario queda abierto para reintentar, como en la versión original.
+    - Que `GET /api/vehiculo?placa=` se llama sin token y devuelve celular del propietario y usuario/clave del GPS; y que la respuesta de `sendCode` puede traer el código (`data.code`).
+  - Editar los datos de un vehículo sigue sin acceso desde la lista: en el diseño nuevo "Usar este vehículo" reemplazó al antiguo "Asignar", que pasaba por el formulario. Decidir si se agrega "Editar" al menú "…".
+  - `vehiculo.component.ts` creció de 632 a 826 líneas con las correcciones; la reducción llega con la extracción de `VehiculoForm`, `OtpInput` y `CatalogPicker` (Fase 2).
+  - Fuera de alcance, vistos en la revisión (los de la pantalla vieja se resolvieron con el rediseño del mismo día): `truck-empty.svg` no existe; imagen de demo remota en la vista previa; carga de fotos en serie en `getListaVehiculos` (y la foto no se muestra); `console.error` en `processImage`; credenciales escritas en `postPreoperacional` de `vehiculo.api.ts`; bypass de SMS en `registro.page.ts`; `AGENTS.md` desactualizado (dice Angular 15 e Ionic 6; están instalados Angular 18 e Ionic 8).
+
+- **Commit sugerido:** `fix(vehiculo): registrar datos del vehículo, completar verificación SMS y restaurar eliminar`
+
 ## 2026-12-09 · Ajuste documentación DevSentinel
 
 - **Pedido:** corregir observaciones de trazabilidad documental reportadas por DevSentinel.

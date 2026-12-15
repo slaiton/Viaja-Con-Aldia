@@ -212,7 +212,7 @@ src/app/
 |---|---|---|
 | 0 · Seguridad | Rotar credenciales, BFF en el backend, sacar llaves y build del repo, login con código SMS | En curso. `.gitignore` y desindexado de `www/`, keystore y `google-services.json` listos el 21 oct 2026; faltan rotación, BFF y SMS |
 | 1 · Cimientos | `api.config`, interceptores, `SessionStore`, modelos y mappers, limpieza de dependencias, tema | Pendiente |
-| 2 · Piezas compartidas | `CatalogPicker`, `VehiculoForm`, `TerceroForm`, `DocCapture`, piloto en Mis vehículos | Pendiente |
+| 2 · Piezas compartidas | `CatalogPicker`, `VehiculoForm`, `TerceroForm`, `DocCapture`, piloto en Mis vehículos | En curso. Piloto en Mis vehículos el 9 dic 2026: `CatalogPicker`, `OtpInput` y `PhotoPicker` en `shared/ui`, `features/vehiculos` con facades; `VehiculoForm` vive en la feature. Desde el 15 dic 2026 Mis vehículos usa solo el backend de Aldia, sin 3SL. Faltan `TerceroForm`, `DocCapture` y mover `VehiculoForm` a `domain/` |
 | 3 · Pantallas | Inicio, Perfil, Documentos, Registro por pasos y barra de pestañas | Pendiente |
 | 4 · Actualización | Angular e Ionic vigentes, standalone, signals, pruebas y CI de Android | Pendiente |
 
