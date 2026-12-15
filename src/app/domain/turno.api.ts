@@ -1,6 +1,6 @@
 import { Injectable, Optional } from '@angular/core';
 import { HttpClient, HttpErrorResponse, HttpHeaders, HttpParams } from '@angular/common/http';
-import { firstValueFrom } from 'rxjs';
+import { firstValueFrom, Observable } from 'rxjs';
 import { catchError, retry, timeout } from 'rxjs/operators';
 import { StorageService } from '@core/services/storage.service';
 import { AldiaDatabase } from '@core/offline/database';
@@ -12,6 +12,8 @@ import {
   TurnoCreateResponse,
   TurnoDetalle,
   TurnoResponse,
+  RegionalOrigenRequest,
+  RegionalOrigenResponse,
   ZonaGpsResponse
 } from '@core/models/turno.model';
 import { REGIONALES_ALDIA } from '@domain/turno.mapper';
@@ -255,6 +257,14 @@ export class TurnoApi {
       this.http.get<ZonaGpsResponse>(`${this.baseUrl3SL}/zonas/gps`, { headers, params }).pipe(
         timeout(6000)
       )
+    );
+  }
+
+  getRegionalOrigenAldia(latitud: number, longitud: number): Observable<RegionalOrigenResponse> {
+    const payload: RegionalOrigenRequest = { latitud, longitud };
+    return this.http.post<RegionalOrigenResponse>(
+      `${this.baseUrlAldia}/app/conductor/regional-origen`,
+      payload
     );
   }
 }

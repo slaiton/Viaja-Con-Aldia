@@ -6,6 +6,7 @@ import { RegistroPageRoutingModule } from './registro-routing.module';
 import { RegistroPage } from './registro.page';
 import {AutocompleteLibModule} from 'angular-ng-autocomplete';
 import { DocumentosComponent } from './components/documentos/documentos.component';
+import { LegalConsentDocumentoComponent } from '@shared/ui/legal-consent-documento/legal-consent-documento.component';
 
 @NgModule({
   imports: [
@@ -14,7 +15,8 @@ import { DocumentosComponent } from './components/documentos/documentos.componen
     IonicModule,
     RegistroPageRoutingModule,
     ReactiveFormsModule,
-    AutocompleteLibModule
+    AutocompleteLibModule,
+    LegalConsentDocumentoComponent
   ],
   declarations: [RegistroPage, DocumentosComponent]
 })

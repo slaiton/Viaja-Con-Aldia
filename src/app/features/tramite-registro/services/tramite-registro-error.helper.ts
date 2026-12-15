@@ -24,6 +24,9 @@ export interface TramiteRegistroState {
   tramite: TramiteDetalle | null;
   pasos: PasoRegistro[];
   etapaActual: EtapaRegistro;
+  requiereConsentimientos: boolean;
+  aceptaTerminos: boolean;
+  aceptaHabeasData: boolean;
   placaActiva: string | null;
   cedulaActiva: string | null;
   subpasoOtp: 'SOLICITUD' | 'VERIFICACION' | 'CONDICIONES';
@@ -57,6 +60,9 @@ export const INITIAL_TRAMITE_STATE: TramiteRegistroState = {
   tramite: null,
   pasos: [],
   etapaActual: 'conductor',
+  requiereConsentimientos: false,
+  aceptaTerminos: false,
+  aceptaHabeasData: false,
   placaActiva: null,
   cedulaActiva: null,
   subpasoOtp: 'SOLICITUD',

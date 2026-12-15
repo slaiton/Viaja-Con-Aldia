@@ -16,6 +16,18 @@ Plantilla:
 
 ---
 
+
+## 2026-12-15 · Corregir estado de consentimientos del trámite
+
+- **Pedido:** reparar el flujo de registro que dejó de cargar tras la resolución de conflictos.
+- **Diagnóstico:** `TramiteRegistroFacade` y la plantilla usan `requiereConsentimientos`, `aceptaTerminos` y `aceptaHabeasData`, pero esos campos no estaban declarados ni inicializados en `TramiteRegistroState`; además, al hidratar un `BORRADOR` no se activaba la compuerta local de consentimientos.
+- **Cambios:**
+  - `src/app/features/tramite-registro/services/tramite-registro-error.helper.ts`: se añadieron e inicializaron los tres campos requeridos por el estado.
+  - `src/app/features/tramite-registro/services/tramite-registro.facade.ts`: al hidratar un borrador, activa la compuerta hasta que ambos consentimientos estén aceptados.
+  - No se modificaron archivos de `regional-origen`.
+- **Verificación:** inspección estática de las referencias entre estado, facade y plantilla. No se ejecutaron build, lint ni pruebas.
+- **Pendiente:** ejecutar `npm run build`, `npm run lint` y las pruebas focalizadas cuando el entorno lo permita; validar visualmente el flujo OTP → Términos → borrador.
+- **Commit sugerido:** `fix(registro): restaurar carga del borrador y consentimientos`
 ## 2026-12-15 · Mis vehículos sobre el backend de Aldia, sin 3SL
 
 - **Pedido:** continuar con el retiro de 3SL e implementar la base nueva en producción (`https://api.aldialogistica.com/api`), según la especificación de vehículos que entregó la persona.

@@ -3413,23 +3413,15 @@ export class RegistroPage implements OnInit {
     this.aceptTermData = true;
     this.registroHelper.toggleHabeasData(true);
     this.setOpenTermsData(false);
-    // Firma APP
-    const firma = await this.user.firmaContrato(1, this.conductor.cedula, '', this.token);
     this.getDriverApi3sL(this.conductor.cedula, false);
   }
 
   async acept2() {
     this.aceptTerms = true;
     this.registroHelper.toggleTerminos(true);
-
-    try {
-      const data = await this.user.firmaContrato(2, this.conductor.cedula, this.vehiculo.placa, this.token);
-      this.setOpenTerms(false);
-      if (this.aceptaHabeasData && this.completeData) {
-        this.onSubmit();
-      }
-    } catch (error) {
-      console.log(error);
+    this.setOpenTerms(false);
+    if (this.aceptaHabeasData && this.completeData) {
+      await this.onSubmit();
     }
   }
 

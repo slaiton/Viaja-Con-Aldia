@@ -12,6 +12,7 @@ import { CoreLoggerService } from '@core/services/core-logger.service';
 import { SessionStore } from '@core/session/session.store';
 import { UiFeedbackService } from '@core/ui/ui-feedback.service';
 import { TramiteRegistroApi } from '@domain/tramite-registro.api';
+import { consentimientosRegistroAceptados } from '@shared/utils/consentimientos';
 import {
   EtapaRegistro,
   INITIAL_TRAMITE_STATE,
@@ -54,6 +55,30 @@ export class TramiteRegistroFacade {
     this.otpService.limpiarErrorOtp();
   }
 
+  actualizarAceptaTerminos(aceptaTerminos: boolean): void {
+    this.patchState({
+      aceptaTerminos,
+      requiereConsentimientos:
+        this.snapshot.estadoRegistro === 'BORRADOR' &&
+        !consentimientosRegistroAceptados({
+          terminos: aceptaTerminos,
+          habeasData: this.snapshot.aceptaHabeasData
+        })
+    });
+  }
+
+  actualizarAceptaHabeasData(aceptaHabeasData: boolean): void {
+    this.patchState({
+      aceptaHabeasData,
+      requiereConsentimientos:
+        this.snapshot.estadoRegistro === 'BORRADOR' &&
+        !consentimientosRegistroAceptados({
+          terminos: this.snapshot.aceptaTerminos,
+          habeasData: aceptaHabeasData
+        })
+    });
+  }
+
   volverASolicitudOtp(): void {
     this.otpService.volverASolicitudOtp();
   }
@@ -78,6 +103,10 @@ export class TramiteRegistroFacade {
   }
 
   seleccionarEtapa(etapa: EtapaRegistro): void {
+    if (this.snapshot.requiereConsentimientos) {
+      void this.ui.showToast('Acepta los consentimientos para continuar con el registro.', 'warning');
+      return;
+    }
     if (!puedeAccederAEtapa(etapa, this.snapshot.tramite)) {
       void this.ui.showToast('Completa y guarda los pasos previos antes de continuar.', 'warning');
       return;
@@ -149,12 +178,19 @@ export class TramiteRegistroFacade {
     }
 
     const enCurso = data as EstadoRegistroEnCursoData;
+    const requiereConsentimientos =
+      enCurso.estado === 'BORRADOR' &&
+      !consentimientosRegistroAceptados({
+        terminos: this.snapshot.aceptaTerminos,
+        habeasData: this.snapshot.aceptaHabeasData
+      });
     this.patchState({
       cargando: false,
       estadoRegistro: enCurso.estado,
       tramite: enCurso.tramite,
       pasos: enCurso.pasos || [],
       placaActiva: enCurso.tramite?.placa || placa,
+      requiereConsentimientos,
       errorMensaje: null
     });
     void this.cargarCatalogosIniciales(enCurso.tramite);
@@ -256,6 +292,17 @@ export class TramiteRegistroFacade {
   }
 
   async solicitarEnvioFinal(): Promise<void> {
+    if (!consentimientosRegistroAceptados({
+      terminos: this.snapshot.aceptaTerminos,
+      habeasData: this.snapshot.aceptaHabeasData
+    })) {
+      await this.ui.showToast(
+        'Debes aceptar los Términos y Condiciones y autorizar el tratamiento de datos personales para enviar el registro.',
+        'warning'
+      );
+      return;
+    }
+
     const confirmado = await this.ui.confirm({
       header: 'Enviar registro a revisión',
       message:
