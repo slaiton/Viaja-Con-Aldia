@@ -1997,6 +1997,7 @@ ion-toggle::part(track) {
 /* Modal Hoja de Enturnamiento (Bottom Sheet) */
 .modal-sheet-enturnamiento {
   --border-radius: 20px 20px 0 0;
+  --height: 100%;
 
   .header-enturnamiento {
     --background: #FFFFFF;
@@ -2013,6 +2014,16 @@ ion-toggle::part(track) {
 
   .content-enturnamiento {
     --background: #F8FAFC;
+    --padding-bottom: max(24px, env(safe-area-inset-bottom));
+  }
+
+  .modal-sheet-container {
+    min-height: 100%;
+    box-sizing: border-box;
+  }
+
+  .modal-sheet-body {
+    flex: 1;
   }
 }
 

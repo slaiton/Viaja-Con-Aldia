@@ -1,11 +1,13 @@
 import { TestBed } from '@angular/core/testing';
 import { firstValueFrom } from 'rxjs';
-import { PlatformGeolocationService } from '@core/platform/geolocation-platform.service';
+import { PlatformGeolocationService, Position } from '@core/platform/geolocation-platform.service';
 import { AlertService } from '@core/services/alert.service';
 import { LocalNotificationService } from '@core/services/local-notification.service';
 import { RegistroService } from '@core/services/registro.service';
 import { StorageService } from '@core/services/storage.service';
 import { SessionStore } from '@core/session/session.store';
+import { TurnoActivo } from '@core/models/turno.model';
+import { UserService } from '@core/services/user.service';
 import { TurnoApi } from '@domain/turno.api';
 import { REGIONALES_ALDIA, TurnoMapper } from '@domain/turno.mapper';
 import { VehiculoApi } from '@domain/vehiculo.api';
@@ -19,7 +21,9 @@ describe('TurnoFacade', () => {
   let localNotiSpy: jasmine.SpyObj<LocalNotificationService>;
   let regSpy: jasmine.SpyObj<RegistroService>;
   let geoSpy: jasmine.SpyObj<PlatformGeolocationService>;
+  let userServiceSpy: jasmine.SpyObj<UserService>;
   let vehiculoApiSpy: jasmine.SpyObj<VehiculoApi>;
+  let sessionStoreMock: { snapshot: { placa: string }; hasAldiaSession: jasmine.Spy };
 
   beforeEach(() => {
     turnoApiSpy = jasmine.createSpyObj<TurnoApi>('TurnoApi', [
@@ -30,19 +34,25 @@ describe('TurnoFacade', () => {
     ]);
     turnoApiSpy.getZonas.and.resolveTo({ status: true, data: REGIONALES_ALDIA });
     turnoApiSpy.getZonaGps.and.resolveTo(null);
-    turnoApiSpy.crearTurno.and.resolveTo({ code: 200, data: 'Turno #123 creado' });
+    turnoApiSpy.crearTurno.and.resolveTo({ code: 200, data: 'Vehiculo Enturnado 123' });
 
     storageSpy = jasmine.createSpyObj<StorageService>('StorageService', ['get', 'set', 'remove']);
     storageSpy.get.and.callFake(<T>(key: string): T | null => (key === 'placa' ? ('ABC123' as unknown as T) : null));
 
-    alertSpy = jasmine.createSpyObj<AlertService>('AlertService', ['presentAlert']);
+    alertSpy = jasmine.createSpyObj<AlertService>('AlertService', ['presentAlert', 'presentAlertButtons']);
     localNotiSpy = jasmine.createSpyObj<LocalNotificationService>('LocalNotificationService', ['executeNotification']);
     regSpy = jasmine.createSpyObj<RegistroService>('RegistroService', ['getDataVehiculo']);
+    userServiceSpy = jasmine.createSpyObj<UserService>('UserService', ['getTurnoUser']);
+    userServiceSpy.getTurnoUser.and.resolveTo({ code: '204' });
     geoSpy = jasmine.createSpyObj<PlatformGeolocationService>('PlatformGeolocationService', ['getCurrentPosition']);
     geoSpy.getCurrentPosition.and.rejectWith(new Error('User denied Geolocation'));
 
     vehiculoApiSpy = jasmine.createSpyObj<VehiculoApi>('VehiculoApi', ['getDataVehiculoPorPlaca']);
     vehiculoApiSpy.getDataVehiculoPorPlaca.and.resolveTo({ tipoxxVehiculo: 'RIGIDO' });
+    sessionStoreMock = {
+      snapshot: { placa: 'ABC123' },
+      hasAldiaSession: jasmine.createSpy('hasAldiaSession').and.returnValue(true)
+    };
 
     TestBed.configureTestingModule({
       providers: [
@@ -52,15 +62,10 @@ describe('TurnoFacade', () => {
         { provide: AlertService, useValue: alertSpy },
         { provide: LocalNotificationService, useValue: localNotiSpy },
         { provide: RegistroService, useValue: regSpy },
+        { provide: UserService, useValue: userServiceSpy },
         { provide: PlatformGeolocationService, useValue: geoSpy },
         { provide: VehiculoApi, useValue: vehiculoApiSpy },
-        {
-          provide: SessionStore,
-          useValue: {
-            snapshot: { placa: 'ABC123' },
-            hasAldiaSession: () => true
-          }
-        }
+        { provide: SessionStore, useValue: sessionStoreMock }
       ]
     });
 
@@ -68,16 +73,216 @@ describe('TurnoFacade', () => {
     facade.resetWizard();
   });
 
-  it('debe cargar las 24 regionales aunque falle el GPS y sin abrir el modal de HomePage en /turnos', async () => {
+  function configurarRelecturaDestinos(destinos: [string, string, string]): void {
+    turnoApiSpy.getTurnoActual.and.resolveTo({
+      code: '200',
+      data: {
+        placa: 'ABC123',
+        origen_nombre: 'REGIONAL BOGOTA',
+        destino1: destinos[0],
+        destino2: destinos[1],
+        destino3: destinos[2],
+        vacio: 'NO',
+        tiporemolque: 'PLANCHA'
+      }
+    });
+  }
+
+  it('consulta y mapea el turno activo desde el facade', async () => {
+    userServiceSpy.getTurnoUser.and.resolveTo({
+      code: 200,
+      data: {
+        idturno: 42,
+        placa: 'ABC123',
+        origen_nombre: 'REGIONAL BOGOTA',
+        destino1: 'REGIONAL CALI',
+        destino2: 'REGIONAL MEDELLIN',
+        destino3: 'REGIONAL PASTO',
+        posicionDestino1: 2,
+        posicionDestino2: 5,
+        posicionDestino3: 7,
+        tiemporestante: '12 horas 30 minutos',
+        tiporemolque: 'PLANCHA',
+        vacio: 'NO'
+      }
+    });
+
+    const resultado = await facade.cargarTurnoActivo();
+
+    expect(userServiceSpy.getTurnoUser).toHaveBeenCalledTimes(1);
+    expect(resultado).toEqual({
+      estado: 'activo',
+      resumen: {
+        turno: {
+          id: 42,
+          placa: 'ABC123',
+          origen: 'REGIONAL BOGOTA',
+          destinos: ['REGIONAL CALI', 'REGIONAL MEDELLIN', 'REGIONAL PASTO'],
+          viajaVacio: 'NO',
+          tipoRemolque: 'PLANCHA'
+        },
+        posicionesDestino: [2, 5, 7],
+        tiempoRestante: '12 horas 30 minutos'
+      }
+    });
+  });
+
+  it('debe cargar las regionales y permitir el fallback inmediato sin token 3SL', async () => {
     await facade.iniciarEnturnamiento(undefined, 'turnos');
 
     const modalHome = await firstValueFrom(facade.modalEnturnamientoOpen$);
     const regionales = await firstValueFrom(facade.regionalesCalculadas$);
     const errorGps = await firstValueFrom(facade.errorGps$);
+    const isLoadingGps = await firstValueFrom(facade.isLoadingGps$);
 
     expect(modalHome).toBeFalse();
     expect(regionales.length).toBe(REGIONALES_ALDIA.length);
     expect(errorGps).toContain('Selecciona tu regional');
+    expect(isLoadingGps).toBeFalse();
+    expect(geoSpy.getCurrentPosition).not.toHaveBeenCalled();
+  });
+
+  it('debe resolver el origen con GPS y el endpoint 3SL al abrir con una regional previa', async () => {
+    sessionStoreMock.hasAldiaSession.and.returnValue(false);
+    storageSpy.get.and.callFake(<T>(key: string): T | null => {
+      if (key === 'placa') return 'ABC123' as unknown as T;
+      if (key === 'token') return 'token-3sl-ficticio' as unknown as T;
+      return null;
+    });
+    const position = {
+      coords: {
+        latitude: 4.7,
+        longitude: -74.1,
+        accuracy: 10,
+        altitude: null,
+        altitudeAccuracy: null,
+        heading: null,
+        speed: null
+      },
+      timestamp: Date.now()
+    };
+    geoSpy.getCurrentPosition.and.resolveTo(position);
+    turnoApiSpy.getZonaGps.and.resolveTo({
+      status: true,
+      data: { ciudad_oigen_final: 'REGIONAL BOGOTA' }
+    });
+
+    await facade.iniciarEnturnamiento('REGIONAL CALI', 'home');
+    await new Promise(resolve => setTimeout(resolve, 0));
+
+    expect(geoSpy.getCurrentPosition).toHaveBeenCalled();
+    expect(turnoApiSpy.getZonaGps).toHaveBeenCalledWith(4.7, -74.1);
+    expect(await firstValueFrom(facade.origenGps$)).toBe('REGIONAL BOGOTA');
+  });
+
+  it('debe hidratar el reenturnamiento sin invocar GPS ni servicios de zonas', async () => {
+    const turnoActivo: TurnoActivo = {
+      id: 42,
+      placa: 'ABC123',
+      origen: 'REGIONAL BOGOTA',
+      destinos: ['REGIONAL CALI', 'REGIONAL MEDELLIN', 'REGIONAL PASTO'],
+      viajaVacio: 'NO',
+      tipoRemolque: 'PLANCHA'
+    };
+
+    facade.iniciarReenturnamiento(turnoActivo);
+    const state = await firstValueFrom(facade.stateView$);
+
+    expect(state).toEqual(jasmine.objectContaining({
+      origen: 'REGIONAL BOGOTA',
+      turnoActivo,
+      destinos: turnoActivo.destinos,
+      viajaVacio: 'NO',
+      tipoRemolque: 'PLANCHA',
+      esArticulado: true,
+      modalEnturnamientoOpen: true
+    }));
+    expect(geoSpy.getCurrentPosition).not.toHaveBeenCalled();
+    expect(turnoApiSpy.getZonaGps).not.toHaveBeenCalled();
+    expect(turnoApiSpy.getZonas).not.toHaveBeenCalled();
+  });
+
+  it('debe recuperar el GPS en reenturnamiento y pedir confirmación antes de cambiar el origen activo', async () => {
+    const turnoActivo: TurnoActivo = {
+      id: 42,
+      placa: 'ABC123',
+      origen: 'REGIONAL BOGOTA',
+      destinos: ['REGIONAL CALI', 'REGIONAL MEDELLIN', 'REGIONAL PASTO'],
+      viajaVacio: 'NO',
+      tipoRemolque: 'PLANCHA'
+    };
+    const position: Position = {
+      coords: {
+        latitude: 4.7,
+        longitude: -74.1,
+        accuracy: 10,
+        altitude: null,
+        altitudeAccuracy: null,
+        heading: null,
+        speed: null
+      },
+      timestamp: Date.now()
+    };
+
+    sessionStoreMock.hasAldiaSession.and.returnValue(false);
+    storageSpy.get.and.callFake(<T>(key: string): T | null => {
+      if (key === 'placa') return 'ABC123' as unknown as T;
+      if (key === 'token') return 'token-3sl-ficticio' as unknown as T;
+      return null;
+    });
+    geoSpy.getCurrentPosition.and.resolveTo(position);
+    turnoApiSpy.getZonaGps.and.resolveTo({
+      status: true,
+      data: { ciudad_oigen_final: 'REGIONAL CALI' }
+    });
+
+    facade.iniciarReenturnamiento(turnoActivo);
+    await new Promise(resolve => setTimeout(resolve, 0));
+
+    expect(geoSpy.getCurrentPosition).toHaveBeenCalled();
+    expect(turnoApiSpy.getZonaGps).toHaveBeenCalledWith(4.7, -74.1);
+    expect(await firstValueFrom(facade.origenGps$)).toBe('REGIONAL BOGOTA');
+    expect(alertSpy.presentAlertButtons).toHaveBeenCalled();
+
+    const acciones = alertSpy.presentAlertButtons.calls.mostRecent().args[4];
+    acciones[0].handler();
+    expect(await firstValueFrom(facade.origenGps$)).toBe('REGIONAL CALI');
+  });
+
+  it('debe conservar el origen manual si el usuario lo elige antes de que responda el GPS', async () => {
+    const positionFixture = {
+      coords: {
+        latitude: 4.7,
+        longitude: -74.1,
+        accuracy: 10,
+        altitude: null,
+        altitudeAccuracy: null,
+        heading: null,
+        speed: null
+      },
+      timestamp: Date.now()
+    };
+    storageSpy.get.and.callFake(<T>(key: string): T | null => {
+      if (key === 'placa') return 'ABC123' as unknown as T;
+      if (key === 'token') return 'token-3sl-ficticio' as unknown as T;
+      return null;
+    });
+    sessionStoreMock.hasAldiaSession.and.returnValue(false);
+    let resolvePosition: ((position: Position) => void) | undefined;
+    geoSpy.getCurrentPosition.and.returnValue(
+      new Promise(resolve => {
+        resolvePosition = resolve;
+      })
+    );
+
+    const gpsRequest = facade.detectarUbicacionGps();
+    facade.seleccionarOrigen('REGIONAL CALI');
+    resolvePosition?.(positionFixture);
+    await gpsRequest;
+
+    expect(turnoApiSpy.getZonaGps).not.toHaveBeenCalled();
+    expect(await firstValueFrom(facade.origenGps$)).toBe('REGIONAL CALI');
+    expect(await firstValueFrom(facade.isLoadingGps$)).toBeFalse();
   });
 
   it('debe aislar el selector de destinos de /turnos respecto al de /home', async () => {
@@ -139,6 +344,141 @@ describe('TurnoFacade', () => {
     expect(TurnoMapper.normalizarCiudadOrigen('REGIONAL BOGOTA')).toBe('bogota');
   });
 
+  it('debe enviar los destinos editados y nuevo=true al cambiar manualmente de origen', async () => {
+    const turnoActivo: TurnoActivo = {
+      id: 42,
+      placa: 'ABC123',
+      origen: 'REGIONAL BOGOTA',
+      destinos: ['REGIONAL CALI', 'REGIONAL MEDELLIN', 'REGIONAL PASTO'],
+      viajaVacio: 'NO',
+      tipoRemolque: 'PLANCHA'
+    };
+    facade.iniciarReenturnamiento(turnoActivo);
+    facade.seleccionarOrigen('REGIONAL ARMENIA');
+    facade.removerDestinoPorIndice(2);
+    facade.toggleDestino('REGIONAL BARRANQUILLA');
+
+    const resultado = await facade.confirmarTurno();
+
+    expect(resultado.success).toBeTrue();
+    expect(turnoApiSpy.crearTurno).toHaveBeenCalledWith(
+      jasmine.objectContaining({
+        ciudad_origen: 'armenia',
+        ciudad_destino1: 'REGIONAL CALI',
+        ciudad_destino2: 'REGIONAL MEDELLIN',
+        ciudad_destino3: 'REGIONAL BARRANQUILLA',
+        nuevo: true
+      })
+    );
+  });
+
+  it('debe confirmar sin advertencia cuando la relectura devuelve los destinos enviados normalizados', async () => {
+    const turnoActivo: TurnoActivo = {
+      id: 42,
+      placa: 'ABC123',
+      origen: 'REGIONAL BOGOTA',
+      destinos: ['REGIONAL CALI', 'REGIONAL MEDELLIN', 'REGIONAL PASTO'],
+      viajaVacio: 'NO',
+      tipoRemolque: 'PLANCHA'
+    };
+    turnoApiSpy.crearTurno.and.resolveTo({
+      code: 200,
+      data: 'La placa digitada ya se encuentra enturnada, se reenturna con el ID de turno 42'
+    });
+    configurarRelecturaDestinos(['Regional Bogotá', 'REGIONAL MEDELLIN', 'REGIONAL PASTO']);
+    facade.iniciarReenturnamiento(turnoActivo);
+
+    const resultado = await facade.confirmarTurno();
+
+    expect(resultado.success).toBeTrue();
+    expect(turnoApiSpy.getTurnoActual).toHaveBeenCalledWith('ABC123');
+    expect(alertSpy.presentAlert).toHaveBeenCalledWith(
+      'Turno Confirmado',
+      '',
+      jasmine.stringMatching(/reenturna con el ID de turno 42/),
+      'Aceptar'
+    );
+  });
+
+  it('debe advertir cuando la relectura no coincide con los destinos enviados', async () => {
+    const turnoActivo: TurnoActivo = {
+      id: 42,
+      placa: 'ABC123',
+      origen: 'REGIONAL BOGOTA',
+      destinos: ['REGIONAL CALI', 'REGIONAL MEDELLIN', 'REGIONAL PASTO'],
+      viajaVacio: 'NO',
+      tipoRemolque: 'PLANCHA'
+    };
+    turnoApiSpy.crearTurno.and.resolveTo({
+      code: 200,
+      data: 'La placa digitada ya se encuentra enturnada, se reenturna con el ID de turno 42'
+    });
+    configurarRelecturaDestinos(['REGIONAL CALI', 'REGIONAL MEDELLIN', 'REGIONAL PASTO']);
+    facade.iniciarReenturnamiento(turnoActivo);
+    facade.removerDestinoPorIndice(2);
+    facade.toggleDestino('REGIONAL BARRANQUILLA');
+
+    const resultado = await facade.confirmarTurno();
+
+    expect(resultado.success).toBeTrue();
+    expect(turnoApiSpy.crearTurno).toHaveBeenCalledWith(
+      jasmine.objectContaining({
+        ciudad_destino3: 'REGIONAL BARRANQUILLA',
+        nuevo: false
+      })
+    );
+    expect(alertSpy.presentAlert).toHaveBeenCalledWith(
+      'Reenturnamiento parcial',
+      '',
+      jasmine.stringMatching(/los destinos enviados no quedaron guardados/),
+      'Aceptar'
+    );
+    expect(localNotiSpy.executeNotification).toHaveBeenCalledWith(
+      1,
+      'REENTURNAMIENTO PARCIAL',
+      'Turno reenturnado; revisa el aviso sobre los destinos.',
+      jasmine.stringMatching(/los destinos enviados no quedaron guardados/),
+      ''
+    );
+  });
+
+  it('debe confirmar el reenturnamiento sin afirmar si se guardaron destinos cuando falla la relectura', async () => {
+    const turnoActivo: TurnoActivo = {
+      id: 42,
+      placa: 'ABC123',
+      origen: 'REGIONAL BOGOTA',
+      destinos: ['REGIONAL CALI', 'REGIONAL MEDELLIN', 'REGIONAL PASTO'],
+      viajaVacio: 'NO',
+      tipoRemolque: 'PLANCHA'
+    };
+    turnoApiSpy.crearTurno.and.resolveTo({
+      code: 200,
+      data: 'La placa digitada ya se encuentra enturnada, se reenturna con el ID de turno 42'
+    });
+    turnoApiSpy.getTurnoActual.and.rejectWith(new Error('Error de red'));
+    facade.iniciarReenturnamiento(turnoActivo);
+    facade.removerDestinoPorIndice(2);
+    facade.toggleDestino('REGIONAL BARRANQUILLA');
+
+    const resultado = await facade.confirmarTurno();
+
+    expect(resultado.success).toBeTrue();
+    expect(resultado.message).toContain('No se pudo confirmar si los destinos quedaron guardados');
+    expect(alertSpy.presentAlert).toHaveBeenCalledWith(
+      'Turno Confirmado',
+      '',
+      jasmine.stringMatching(/No se pudo confirmar si los destinos quedaron guardados/),
+      'Aceptar'
+    );
+    expect(localNotiSpy.executeNotification).toHaveBeenCalledWith(
+      1,
+      'ENTURNAMIENTO ALDIA',
+      'Turno generado con éxito',
+      jasmine.stringMatching(/No se pudo confirmar si los destinos quedaron guardados/),
+      ''
+    );
+  });
+
   it('debe reportar éxito informativo cuando TurnoApi encola el turno offline (QUEUED)', async () => {
     turnoApiSpy.crearTurno.and.resolveTo({
       code: 'QUEUED',
@@ -159,5 +499,58 @@ describe('TurnoFacade', () => {
       'Sin conexión. Tu turno quedó guardado.',
       'Aceptar'
     );
+  });
+
+  it('no debe cerrar el modal ni reportar éxito cuando el backend responde code 204 en HTTP 200', async () => {
+    turnoApiSpy.crearTurno.and.resolveTo({
+      code: 204,
+      data: 'Token Inválido'
+    });
+
+    await facade.iniciarEnturnamiento(undefined, 'home');
+    facade.seleccionarOrigen('REGIONAL BOGOTA');
+    facade.toggleDestino('REGIONAL CALI');
+    facade.toggleDestino('REGIONAL MEDELLIN');
+    facade.toggleDestino('REGIONAL BARRANQUILLA');
+
+    const resultado = await facade.confirmarTurno();
+
+    expect(resultado.success).toBeFalse();
+    expect(resultado.message).toBe('Token Inválido');
+    expect(await firstValueFrom(facade.modalEnturnamientoOpen$)).toBeTrue();
+    expect(await firstValueFrom(facade.isSubmitting$)).toBeFalse();
+    expect(alertSpy.presentAlert).toHaveBeenCalledWith(
+      'Enturnamiento no confirmado',
+      '',
+      'Token Inválido',
+      'Entendido'
+    );
+    expect(localNotiSpy.executeNotification).not.toHaveBeenCalled();
+  });
+
+  it('no debe aceptar como éxito el code 200 informativo de vehículo enturnado en otro origen', async () => {
+    turnoApiSpy.crearTurno.and.resolveTo({
+      code: 200,
+      data: 'Vehiculo enturnado en la ciudad: BOGOTA'
+    });
+
+    await facade.iniciarEnturnamiento(undefined, 'home');
+    facade.seleccionarOrigen('REGIONAL CALI');
+    facade.toggleDestino('REGIONAL BOGOTA');
+    facade.toggleDestino('REGIONAL MEDELLIN');
+    facade.toggleDestino('REGIONAL PASTO');
+
+    const resultado = await facade.confirmarTurno();
+
+    expect(resultado.success).toBeFalse();
+    expect(await firstValueFrom(facade.modalEnturnamientoOpen$)).toBeTrue();
+    expect(await firstValueFrom(facade.isSubmitting$)).toBeFalse();
+    expect(alertSpy.presentAlert).toHaveBeenCalledWith(
+      'Enturnamiento no confirmado',
+      '',
+      'Vehiculo enturnado en la ciudad: BOGOTA',
+      'Entendido'
+    );
+    expect(localNotiSpy.executeNotification).not.toHaveBeenCalled();
   });
 });

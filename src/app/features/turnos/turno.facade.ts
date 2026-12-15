@@ -10,19 +10,25 @@ import { AlertService } from '@core/services/alert.service';
 import { LocalNotificationService } from '@core/services/local-notification.service';
 import { RegistroService } from '@core/services/registro.service';
 import { SessionStore } from '@core/session/session.store';
+import { UserService } from '@core/services/user.service';
 import {
   DestinoSlot,
+  ResultadoCargaTurnoInicio,
   RegionalItem,
   RegionalListItem,
   SelectorContext,
+  TurnoActivo,
   TurnoSubmitResult,
   TurnoWizardState
 } from '@core/models/turno.model';
 
 export { REGIONALES_ALDIA };
 
+type EstadoVerificacionDestinos = 'coinciden' | 'no-coinciden' | 'no-confirmada';
+
 const INITIAL_STATE: TurnoWizardState = {
   origen: null,
+  turnoActivo: null,
   isLoadingGps: false,
   errorGps: null,
   destinos: [],
@@ -44,6 +50,7 @@ const INITIAL_STATE: TurnoWizardState = {
 })
 export class TurnoFacade {
   private readonly state$ = new BehaviorSubject<TurnoWizardState>(INITIAL_STATE);
+  private gpsRequestId = 0;
 
   readonly stateView$ = this.state$.asObservable();
   readonly origenGps$ = this.state$.pipe(map(s => s.origen));
@@ -107,6 +114,7 @@ export class TurnoFacade {
     private readonly localNoti: LocalNotificationService,
     private readonly reg: RegistroService,
     private readonly geoPlatform: PlatformGeolocationService,
+    private readonly userService: UserService,
     @Optional() private readonly sessionStore?: SessionStore,
     @Optional() private readonly vehiculoApi?: VehiculoApi
   ) {}
@@ -117,6 +125,11 @@ export class TurnoFacade {
 
   private updateState(partial: Partial<TurnoWizardState>): void {
     this.state$.next({ ...this.snapshot, ...partial });
+  }
+
+  async cargarTurnoActivo(): Promise<ResultadoCargaTurnoInicio> {
+    const respuesta: unknown = await this.userService.getTurnoUser();
+    return TurnoMapper.mapearRespuestaTurnoInicio(respuesta);
   }
 
   private getPlaca(): string {
@@ -130,6 +143,7 @@ export class TurnoFacade {
       modalSelectorDestinosOpen: false,
       modalSelectorOrigenOpen: false,
       selectorContext: context,
+      turnoActivo: null,
       errorGps: null
     });
 
@@ -143,10 +157,57 @@ export class TurnoFacade {
     }
 
     void this.cargarCatalogoRegionales();
+    void this.detectarUbicacionGps();
+  }
 
-    if (!this.snapshot.origen) {
-      await this.detectarUbicacionGps();
-    }
+  iniciarReenturnamiento(turno: TurnoActivo): void {
+    this.updateState({
+      origen: turno.origen,
+      turnoActivo: turno,
+      destinos: [...turno.destinos],
+      viajaVacio: turno.viajaVacio,
+      tipoRemolque: turno.tipoRemolque,
+      esArticulado: !!turno.tipoRemolque,
+      isLoadingGps: false,
+      errorGps: null,
+      isSubmitting: false,
+      filtroBusqueda: '',
+      filtroOrigen: '',
+      modalEnturnamientoOpen: true,
+      modalSelectorDestinosOpen: false,
+      modalSelectorOrigenOpen: false,
+      selectorContext: 'home'
+    });
+
+    this.detectarOrigenParaReenturnamiento(turno);
+  }
+
+  private detectarOrigenParaReenturnamiento(turno: TurnoActivo): void {
+    const deteccion = this.detectarUbicacionGps(false);
+    const requestId = this.gpsRequestId;
+
+    void deteccion.then(origenGps => {
+      if (
+        !origenGps ||
+        requestId !== this.gpsRequestId ||
+        !this.snapshot.modalEnturnamientoOpen ||
+        this.snapshot.turnoActivo !== turno ||
+        TurnoMapper.normalizarCiudadOrigen(origenGps) === TurnoMapper.normalizarCiudadOrigen(turno.origen)
+      ) {
+        return;
+      }
+
+      void this.alert.presentAlertButtons(
+        'Novedad GPS',
+        '',
+        `Tienes un turno activo en ${turno.origen} y tu ubicación actual corresponde a ${origenGps}. ¿Quieres solicitar un nuevo turno en esta regional?`,
+        '',
+        [
+          { text: 'Nuevo turno', handler: () => this.seleccionarOrigen(origenGps) },
+          { text: 'Mantener origen', handler: () => this.seleccionarOrigen(turno.origen) }
+        ]
+      );
+    });
   }
 
   private async cargarTipologiaVehiculo(placa: string): Promise<void> {
@@ -212,6 +273,7 @@ export class TurnoFacade {
     if (!limpio) {
       return;
     }
+    this.gpsRequestId += 1;
     this.updateState({
       origen: limpio,
       isLoadingGps: false,
@@ -269,7 +331,26 @@ export class TurnoFacade {
     this.updateState({ filtroOrigen: query });
   }
 
-  async detectarUbicacionGps(): Promise<string | null> {
+  async detectarUbicacionGps(actualizarOrigen = true): Promise<string | null> {
+    const requestId = ++this.gpsRequestId;
+    const token3sl = String(this.storage.get<string>('token_3sl') || '')
+      .replace(/^["']|["']$/g, '')
+      .trim();
+    const tokenLegado = String(this.storage.get<string>('token') || '')
+      .replace(/^["']|["']$/g, '')
+      .trim();
+    const tieneSesionAldia = this.sessionStore?.hasAldiaSession() || false;
+
+    // PENDIENTE-BE-ZONA: Sustituir la detección de zona 3SL por el endpoint de backend; el login OTP no obtiene token 3SL. Mientras tanto: sin token 3SL se conserva el selector manual.
+    // Registro: docs/ARQUITECTURA_APP_Y_FLUJOS.md, sección "Pendientes y brechas conocidas".
+    if (!token3sl && (tieneSesionAldia || !tokenLegado)) {
+      this.updateState({
+        isLoadingGps: false,
+        errorGps: 'GPS no disponible. Selecciona tu regional de origen.'
+      });
+      return null;
+    }
+
     this.updateState({ isLoadingGps: true, errorGps: null });
 
     try {
@@ -278,17 +359,29 @@ export class TurnoFacade {
         timeout: 8000
       });
 
+      if (requestId !== this.gpsRequestId) {
+        return this.snapshot.origen;
+      }
+
       const zonaGpsResp = await this.turnoApi.getZonaGps(
         position.coords.latitude,
         position.coords.longitude
       );
+
+      if (requestId !== this.gpsRequestId) {
+        return this.snapshot.origen;
+      }
 
       const regional = zonaGpsResp?.status && zonaGpsResp?.data?.ciudad_oigen_final
         ? zonaGpsResp.data.ciudad_oigen_final
         : zonaGpsResp?.data?.nombre || '';
 
       if (regional) {
-        this.updateState({ origen: regional, isLoadingGps: false, errorGps: null });
+        this.updateState({
+          ...(actualizarOrigen ? { origen: regional } : {}),
+          isLoadingGps: false,
+          errorGps: null
+        });
         return regional;
       }
 
@@ -298,6 +391,9 @@ export class TurnoFacade {
       });
       return null;
     } catch {
+      if (requestId !== this.gpsRequestId) {
+        return this.snapshot.origen;
+      }
       this.updateState({
         isLoadingGps: false,
         errorGps: 'GPS no disponible. Selecciona tu regional de origen.'
@@ -320,6 +416,24 @@ export class TurnoFacade {
 
     try {
       const resp = await this.turnoApi.crearTurno(payload);
+
+      const codigoRespuesta = String(resp?.code ?? '');
+      const esColaOffline = codigoRespuesta === 'QUEUED';
+      const confirmadoPorBackend = TurnoMapper.esConfirmacionEnturnamiento(resp);
+      if (!esColaOffline && !confirmadoPorBackend) {
+        const mensaje = String(resp?.data || resp?.message || 'El servidor no confirmó el enturnamiento.');
+        this.updateState({ isSubmitting: false });
+        this.alert.presentAlert('Enturnamiento no confirmado', '', mensaje, 'Entendido');
+        return { success: false, message: mensaje, data: resp };
+      }
+
+      const mismoOrigenActivo = !!state.turnoActivo &&
+        TurnoMapper.normalizarCiudadOrigen(state.origen || '') ===
+        TurnoMapper.normalizarCiudadOrigen(state.turnoActivo.origen);
+      const verificacionDestinos = !esColaOffline && !resp?.offline && mismoOrigenActivo
+        ? await this.verificarDestinosPersistidos(placa, state.destinos)
+        : null;
+
       this.updateState({
         isSubmitting: false,
         modalEnturnamientoOpen: false,
@@ -327,11 +441,28 @@ export class TurnoFacade {
         modalSelectorOrigenOpen: false
       });
 
-      const mensajeExito = resp?.data || '¡Enturnamiento generado exitosamente!';
-      const tituloAlerta = resp?.offline ? 'Turno Guardado Offline' : 'Turno Confirmado';
+      const mensajeBackend = resp?.data || '¡Enturnamiento generado exitosamente!';
+      const avisoDestinos = verificacionDestinos === 'no-coinciden'
+        ? ' El reenturnamiento fue confirmado, pero los destinos enviados no quedaron guardados: la relectura del turno activo no coincide.'
+        : verificacionDestinos === 'no-confirmada'
+          ? ' No se pudo confirmar si los destinos quedaron guardados porque la relectura del turno activo no devolvió datos verificables.'
+          : '';
+      const mensajeExito = `${mensajeBackend}${avisoDestinos}`;
+      const destinosNoGuardados = verificacionDestinos === 'no-coinciden';
+      const tituloAlerta = esColaOffline || resp?.offline
+        ? 'Turno Guardado Offline'
+        : destinosNoGuardados
+          ? 'Reenturnamiento parcial'
+          : 'Turno Confirmado';
       this.alert.presentAlert(tituloAlerta, '', mensajeExito, 'Aceptar');
-      if (!resp?.offline) {
-        this.localNoti.executeNotification(1, 'ENTURNAMIENTO ALDIA', 'Turno generado con éxito', mensajeExito, '');
+      if (!esColaOffline && !resp?.offline) {
+        const tituloNotificacion = destinosNoGuardados ? 'REENTURNAMIENTO PARCIAL' : 'ENTURNAMIENTO ALDIA';
+        const cuerpoNotificacion = destinosNoGuardados
+          ? 'Turno reenturnado; revisa el aviso sobre los destinos.'
+          : verificacionDestinos === 'no-confirmada'
+            ? 'Turno reenturnado; no se pudo confirmar si se guardaron los destinos.'
+            : 'Turno generado con éxito';
+        this.localNoti.executeNotification(1, tituloNotificacion, cuerpoNotificacion, mensajeExito, '');
       }
       return { success: true, message: mensajeExito, data: resp };
     } catch (err: unknown) {
@@ -339,6 +470,27 @@ export class TurnoFacade {
       const errorMsg = this.extraerMensajeError(err);
       this.alert.presentAlert('Novedad en Enturnamiento', 'No fue posible registrar el turno', errorMsg, 'Entendido');
       return { success: false, message: errorMsg, data: err };
+    }
+  }
+
+  // PENDIENTE-BE-DESTINOS: Confirmar en vivo si el backend persiste destinos al reenturnar con el mismo origen (EnturnamientoController.php:882). Mientras tanto: se relee el turno y se comparan los destinos.
+  // Registro: docs/ARQUITECTURA_APP_Y_FLUJOS.md, sección "Pendientes y brechas conocidas".
+  private async verificarDestinosPersistidos(
+    placa: string,
+    destinosEnviados: string[]
+  ): Promise<EstadoVerificacionDestinos> {
+    try {
+      const respuestaTurno = await this.turnoApi.getTurnoActual(placa);
+      const turnoPersistido = TurnoMapper.mapearTurnoActivo(respuestaTurno);
+      if (!turnoPersistido) {
+        return 'no-confirmada';
+      }
+
+      return TurnoMapper.destinosCoinciden(destinosEnviados, turnoPersistido.destinos)
+        ? 'coinciden'
+        : 'no-coinciden';
+    } catch {
+      return 'no-confirmada';
     }
   }
 

@@ -190,7 +190,7 @@
               </div>
               <div class="req-info">
                 <b class="req-title">Preoperacional aprobado</b>
-                <span class="req-sub">{{ preoperacional.fecha ? (preoperacional.fecha + ' ' + (preoperacional.hora || '')) : 'Hoy, 06:12' }}</span>
+                <span class="req-sub">{{ preoperacional?.fecha ? (preoperacional?.fecha + ' ' + (preoperacional?.hora || '')) : 'Hoy, 06:12' }}</span>
               </div>
               <ion-icon name="chevron-forward-outline" class="req-arrow"></ion-icon>
             </div>
@@ -219,19 +219,19 @@
           <h3 class="hero-title font-display">Enturnado</h3>
           <div class="hero-meta-row">
             <ion-icon name="location-outline" class="meta-icon"></ion-icon>
-            <span>Origen: {{ origen || 'Regional Bogotá' }}</span>
+            <span>Origen: {{ turnoInicioResumen?.turno.origen || 'Regional Bogotá' }}</span>
           </div>
-          <div class="hero-meta-row" *ngIf="listTurnos?.data?.tiemporestante || tiempoRestante">
+          <div class="hero-meta-row" *ngIf="turnoInicioResumen?.tiempoRestante">
             <ion-icon name="time-outline" class="meta-icon"></ion-icon>
-            <span>Puedes reenturnarte en {{ listTurnos?.data?.tiemporestante || tiempoRestante }}</span>
+            <span>Puedes reenturnarte en {{ turnoInicioResumen?.tiempoRestante }}</span>
           </div>
           <button
             *ngIf="isOnline$ | async"
             type="button"
             class="btn-hero-translucent"
-            (click)="getTurnoTecero()"
+            (click)="abrirEnturnamiento()"
           >
-            Ver o actualizar turno
+            Reenturnamiento
           </button>
         </div>
 
@@ -244,43 +244,58 @@
 
           <div class="card-destinos-orden">
             <!-- Destino 1 -->
-            <div class="destino-row-item" *ngIf="destino1">
+            <div class="destino-row-item" *ngIf="turnoInicioResumen?.turno.destinos[0]">
               <span class="badge-num-navy">1</span>
               <div class="dest-info min-w-0">
-                <b class="dest-name truncate">{{ destino1 }}</b>
+                <b class="dest-name truncate">{{ turnoInicioResumen?.turno.destinos[0] }}</b>
                 <span class="dest-sub">Posición en cola</span>
               </div>
-              <span class="dest-pos font-display"><small>#</small>{{ posicionTurno1 || '4' }}</span>
+              <span class="dest-pos font-display">
+                <small>#</small>{{ turnoInicioResumen?.posicionesDestino[0] ?? '—' }}
+              </span>
             </div>
 
             <!-- Destino 2 -->
-            <div class="destino-row-item" *ngIf="destino2">
+            <div class="destino-row-item" *ngIf="turnoInicioResumen?.turno.destinos[1]">
               <span class="badge-num-navy">2</span>
               <div class="dest-info min-w-0">
-                <b class="dest-name truncate">{{ destino2 }}</b>
+                <b class="dest-name truncate">{{ turnoInicioResumen?.turno.destinos[1] }}</b>
                 <span class="dest-sub">Posición en cola</span>
               </div>
-              <span class="dest-pos font-display"><small>#</small>{{ posicionTurno2 || '11' }}</span>
+              <span class="dest-pos font-display">
+                <small>#</small>{{ turnoInicioResumen?.posicionesDestino[1] ?? '—' }}
+              </span>
             </div>
 
             <!-- Destino 3 -->
-            <div class="destino-row-item" *ngIf="destino3">
+            <div class="destino-row-item" *ngIf="turnoInicioResumen?.turno.destinos[2]">
               <span class="badge-num-navy">3</span>
               <div class="dest-info min-w-0">
-                <b class="dest-name truncate">{{ destino3 }}</b>
+                <b class="dest-name truncate">{{ turnoInicioResumen?.turno.destinos[2] }}</b>
                 <span class="dest-sub">Posición en cola</span>
               </div>
-              <span class="dest-pos font-display"><small>#</small>{{ posicionTurno3 || '7' }}</span>
+              <span class="dest-pos font-display">
+                <small>#</small>{{ turnoInicioResumen?.posicionesDestino[2] ?? '—' }}
+              </span>
             </div>
 
             <!-- Placeholder si no hay destinos en memoria -->
-            <div class="destino-row-item" *ngIf="!destino1 && !destino2 && !destino3">
+            <div
+              class="destino-row-item"
+              *ngIf="
+                !turnoInicioResumen?.turno.destinos[0] &&
+                !turnoInicioResumen?.turno.destinos[1] &&
+                !turnoInicioResumen?.turno.destinos[2]
+              "
+            >
               <span class="badge-num-navy">1</span>
               <div class="dest-info min-w-0">
                 <b class="dest-name">Regional Principal</b>
                 <span class="dest-sub">Posición en cola</span>
               </div>
-              <span class="dest-pos font-display"><small>#</small>{{ posicionTurno1 || '1' }}</span>
+              <span class="dest-pos font-display">
+                <small>#</small>{{ turnoInicioResumen?.posicionesDestino[0] ?? '—' }}
+              </span>
             </div>
           </div>
         </div>
@@ -292,7 +307,7 @@
           </span>
           <div class="req-info">
             <b class="req-title">Preoperacional aprobado</b>
-            <span class="req-sub">{{ preoperacional.fecha ? (preoperacional.fecha + ' ' + (preoperacional.hora || '')) : 'Hoy, 06:12' }}</span>
+            <span class="req-sub">{{ preoperacional?.fecha ? (preoperacional?.fecha + ' ' + (preoperacional?.hora || '')) : 'Hoy, 06:12' }}</span>
           </div>
           <ion-icon name="chevron-forward-outline" class="req-arrow"></ion-icon>
         </div>
@@ -333,7 +348,8 @@
     handleBehavior="cycle"
   >
     <ng-template>
-      <div class="modal-sheet-container">
+      <ion-content class="content-enturnamiento">
+        <div class="modal-sheet-container">
         <!-- Handle superior ergonómico -->
         <div class="modal-drag-handle"></div>
 
@@ -353,7 +369,7 @@
                 <ion-icon name="navigate-circle" class="icon-gps"></ion-icon>
               </div>
               <div class="origen-texts">
-                <span class="origen-label">Origen confirmado por GPS</span>
+                <span class="origen-label">Regional de origen</span>
                 <div class="origen-value" *ngIf="!(isLoadingGps$ | async)">
                   <strong *ngIf="origenGps$ | async as orig">{{ orig }}</strong>
                   <span class="text-error" *ngIf="!(origenGps$ | async) && (errorGps$ | async) as err">{{ err }}</span>
@@ -365,6 +381,9 @@
                 </div>
               </div>
             </div>
+            <ion-button fill="outline" (click)="abrirSelectorOrigen()">
+              {{ (origenGps$ | async) ? 'Cambiar' : 'Elegir' }}
+            </ion-button>
             <button
               type="button"
               class="btn-refresh-gps"
@@ -451,7 +470,8 @@
             <span>{{ (isSubmitting$ | async) ? 'Enturnando vehículo...' : 'Confirmar turno' }}</span>
           </button>
         </div>
-      </div>
+        </div>
+      </ion-content>
     </ng-template>
   </ion-modal>
 
@@ -461,7 +481,7 @@
   <ion-modal
     [isOpen]="modalSelectorDestinosOpen$ | async"
     (didDismiss)="cerrarSelectorDestinos()"
-    class="modal-selector-destinos"
+    class="modal-selector-destinos modal-turnos-selector"
   >
     <ng-template>
       <!-- Cabecera Corporativa #0094DA -->
@@ -530,11 +550,13 @@
         <div class="lista-regionales-wrap">
           <span class="section-micro-label px-4 pb-1">REGIONALES HABILITADAS DESDE BOGOTÁ</span>
 
-          <div
+          <button
+            type="button"
             class="regional-row-item"
-            *ngFor="let reg of (regionalesCalculadas$ | async)"
+            *ngFor="let reg of (regionalesCalculadas$ | async); trackBy: trackByRegional"
             [class.row-selected]="reg.seleccionada"
             [class.row-disabled]="reg.bloqueada"
+            [disabled]="reg.bloqueada"
             (click)="onToggleDestino(reg)"
           >
             <div class="regional-info">
@@ -558,7 +580,7 @@
               </span>
               <ion-icon name="lock-closed" class="icon-locked" *ngIf="reg.bloqueada"></ion-icon>
             </div>
-          </div>
+          </button>
 
           <div class="empty-search-state" *ngIf="(regionalesCalculadas$ | async)?.length === 0">
             <ion-icon name="search-outline"></ion-icon>
@@ -582,6 +604,69 @@
           </button>
         </div>
       </ion-footer>
+    </ng-template>
+  </ion-modal>
+
+  <!-- ============================================================== -->
+  <!-- MODAL: SELECTOR MANUAL DE REGIONAL DE ORIGEN                   -->
+  <!-- ============================================================== -->
+  <ion-modal
+    [isOpen]="modalSelectorOrigenOpen$ | async"
+    (didDismiss)="cerrarSelectorOrigen()"
+    class="modal-selector-destinos modal-turnos-selector"
+  >
+    <ng-template>
+      <ion-header class="ion-no-border">
+        <ion-toolbar class="header-selector">
+          <ion-buttons slot="start">
+            <ion-button (click)="cerrarSelectorOrigen()" aria-label="Cerrar selector de origen">
+              <ion-icon name="arrow-back-outline"></ion-icon>
+            </ion-button>
+          </ion-buttons>
+          <ion-title class="title-selector">Regional de Origen</ion-title>
+        </ion-toolbar>
+        <div class="search-regionales-wrap">
+          <div class="search-input-box">
+            <ion-icon name="search-outline" class="icon-search"></ion-icon>
+            <input
+              type="text"
+              class="search-input"
+              placeholder="Buscar regional de origen..."
+              [value]="filtroOrigen$ | async"
+              (input)="onFiltroOrigenInput($event)"
+            />
+            <button
+              type="button"
+              class="btn-clear-search"
+              *ngIf="filtroOrigen$ | async"
+              (click)="limpiarFiltroOrigen()"
+              aria-label="Limpiar búsqueda"
+            >
+              <ion-icon name="close-circle"></ion-icon>
+            </button>
+          </div>
+        </div>
+      </ion-header>
+      <ion-content class="content-regionales">
+        <div class="lista-regionales-wrap">
+          <button
+            type="button"
+            class="regional-row-item"
+            *ngFor="let reg of (regionalesOrigenFiltradas$ | async); trackBy: trackByRegional"
+            [class.row-selected]="(origenGps$ | async) === reg.nombre"
+            (click)="seleccionarOrigen(reg.nombre)"
+          >
+            <div class="regional-info">
+              <ion-icon
+                [name]="(origenGps$ | async) === reg.nombre ? 'navigate-circle' : 'location-outline'"
+                class="icon-regional"
+                [class.icon-active]="(origenGps$ | async) === reg.nombre"
+              ></ion-icon>
+              <span class="regional-name">{{ reg.nombre }}</span>
+            </div>
+          </button>
+        </div>
+      </ion-content>
     </ng-template>
   </ion-modal>
 

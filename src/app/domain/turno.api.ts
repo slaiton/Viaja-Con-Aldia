@@ -233,6 +233,8 @@ export class TurnoApi {
   /**
    * Determina la zona geográfica a partir de coordenadas GPS mediante 3SL cuando existe token 3SL.
    */
+  // PENDIENTE-BE-ZONA: Sustituir la consulta de zona 3SL por el endpoint de backend; el login OTP no obtiene token 3SL. Mientras tanto: se consulta 3SL con token y, sin token, se devuelve null para usar el selector manual.
+  // Registro: docs/ARQUITECTURA_APP_Y_FLUJOS.md, sección "Pendientes y brechas conocidas".
   async getZonaGps(lat: number, lon: number, tokenParam?: string): Promise<ZonaGpsResponse | null> {
     const token = this.getToken3SL(tokenParam);
     if (!token) {
