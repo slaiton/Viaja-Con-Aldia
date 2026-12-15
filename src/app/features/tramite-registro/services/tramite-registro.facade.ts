@@ -178,12 +178,19 @@ export class TramiteRegistroFacade {
     }
 
     const enCurso = data as EstadoRegistroEnCursoData;
+    const requiereConsentimientos =
+      enCurso.estado === 'BORRADOR' &&
+      !consentimientosRegistroAceptados({
+        terminos: this.snapshot.aceptaTerminos,
+        habeasData: this.snapshot.aceptaHabeasData
+      });
     this.patchState({
       cargando: false,
       estadoRegistro: enCurso.estado,
       tramite: enCurso.tramite,
       pasos: enCurso.pasos || [],
       placaActiva: enCurso.tramite?.placa || placa,
+      requiereConsentimientos,
       errorMensaje: null
     });
     void this.cargarCatalogosIniciales(enCurso.tramite);
