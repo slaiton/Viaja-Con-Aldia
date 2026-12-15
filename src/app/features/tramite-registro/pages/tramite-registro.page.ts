@@ -16,12 +16,14 @@ import { EntidadOpcionalSlug } from '../components/paso-opcionales/paso-opcional
 import { SolicitudOtpPayload, VerificacionOtpPayload } from '../components/paso-otp/paso-otp.component';
 import { EtapaRegistro, puedeAccederAEtapa } from '../services/tramite-registro-error.helper';
 import { TramiteRegistroFacade, TramiteRegistroState } from '../services/tramite-registro.facade';
+import { TramiteRegistroOtpService } from '../services/tramite-registro-otp.service';
+import { TramiteRegistroStateStore } from '../services/tramite-registro-state.store';
 
 @Component({
   selector: 'app-tramite-registro',
   templateUrl: './tramite-registro.page.html',
   styleUrls: ['./tramite-registro.page.scss'],
-  providers: [TramiteRegistroFacade]
+  providers: [TramiteRegistroFacade, TramiteRegistroOtpService, TramiteRegistroStateStore]
 })
 export class TramiteRegistroPage implements OnInit, OnDestroy {
   @ViewChild(IonContent) content?: IonContent;
@@ -99,6 +101,30 @@ export class TramiteRegistroPage implements OnInit, OnDestroy {
 
   onLimpiarErrorOtp(): void {
     this.facade.limpiarErrorOtp();
+  }
+
+  onReintentarCargaHabeasData(): void {
+    void this.facade.cargarHabeasData();
+  }
+
+  onAceptarHabeasData(cedula: string): void {
+    void this.facade.aceptarHabeasData(cedula);
+  }
+
+  onLimpiarAceptacionHabeasData(): void {
+    this.facade.limpiarAceptacionHabeasData();
+  }
+
+  onReintentarCargaCondicionesGenerales(): void {
+    void this.facade.cargarCondicionesGenerales();
+  }
+
+  onCambiarAceptacionCondicionesGenerales(aceptada: boolean): void {
+    this.facade.establecerAceptacionCondiciones(aceptada);
+  }
+
+  onAceptarCondicionesGenerales(): void {
+    void this.facade.aceptarCondicionesGenerales();
   }
 
   onIrALogin(): void {

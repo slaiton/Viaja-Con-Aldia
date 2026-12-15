@@ -118,5 +118,6 @@ GoogleService-Info.plist
 .claude/settings.local.json
 .claude/worktrees/
 
-# Documento local de arquitectura y flujos
-/docs/ARQUITECTURA_APP_Y_FLUJOS.md
+
+# Repomix
+repomix-output.xml

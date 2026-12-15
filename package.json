@@ -81,7 +81,7 @@
   },
   "description": "An Jhoan Laiton project",
   "engines": {
-    "node": ">=18.19.0",
+    "node": "^20.19.0 || ^22.12.0 || >=24.0.0",
     "npm": "*"
   },
   "browser": {
