@@ -1,0 +1,73 @@
+:host {
+  display: block;
+}
+
+.otp {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.otp-etiqueta {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--ink-main);
+}
+
+.otp-zona {
+  position: relative;
+  display: block;
+}
+
+.otp-casillas {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 8px;
+}
+
+.otp-casilla {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 56px;
+  border: 2px solid var(--border-line);
+  border-radius: 12px;
+  background: var(--ion-item-background);
+  font-size: 24px;
+  font-weight: 700;
+  color: var(--ink-main);
+}
+
+.otp-casilla-llena {
+  border-color: var(--ink-muted);
+}
+
+.otp-casilla-actual {
+  border-color: var(--ion-color-primary);
+  background: var(--aldia-soft);
+}
+
+.otp-con-error .otp-casilla {
+  border-color: var(--state-crit);
+}
+
+// El input real ocupa toda la zona: recibe el toque, el teclado y el autocompletado del SMS.
+.otp-campo {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  border: 0;
+  font-size: 16px;
+}
+
+.otp:focus-within .otp-casilla-actual {
+  box-shadow: 0 0 0 3px var(--aldia-soft);
+}
+
+.otp-texto-error {
+  margin: 8px 0 0;
+  font-size: 13px;
+  color: var(--state-crit);
+}

@@ -42,5 +42,9 @@ Los agentes **no hacen commits**. Documentan aquí y la persona responsable revi
 
 | Fecha | Artefacto | Tipo | Estado | Publicado | Resumen |
 |---|---|---|---|---|---|
+
+| 2026-12-09 | [Endpoints de Mis vehículos](2026-12-09-endpoints-mis-vehiculos.html) | Análisis · Plan | Vigente | [claude.ai](https://claude.ai/artifact/N9j3NgYdViB4jC9Zn7GfkW) (privado) | Qué endpoints de Aldia usa Mis vehículos desde el 15 dic 2026, qué falta para apagar 3SL en el resto de la app y puntos del contrato por confirmar. Conserva la propuesta inicial como referencia |
+
 | 2026-12-04 | [Arquitectura de la aplicación y flujos](../ARQUITECTURA_APP_Y_FLUJOS.md) | Documento maestro | Vigente | — | Arquitectura actual, comparación anterior/actual y brechas de reenturnamiento verificadas en frontend y backend |
+
 | 2026-10-21 | [Plan de refactor Viaja con Aldia](2026-10-21-plan-refactor.html) | Análisis · Plan · Diseño | Vigente | [claude.ai](https://claude.ai/artifact/HxUEDuphEj56A14bWsFpj2) (privado) | Diagnóstico de la app, patrón de arquitectura objetivo, plan en 5 fases y maquetas de 10 pantallas |

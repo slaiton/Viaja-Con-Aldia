@@ -214,6 +214,10 @@ export class HomePage implements OnInit {
 
     this.token = this.storage.get('token');
     this.permissionStatus = this.storage.get('permissionNotify');
+    this.leerPlacaActiva();
+  }
+
+  private leerPlacaActiva(): void {
     this.placa = this.storage.get('placa');
     this.placaLetras = this.placa.substr(0, 3);
     this.placaNum = this.placa.substr(3, 5);
@@ -223,6 +227,15 @@ export class HomePage implements OnInit {
   async ionViewWillEnter(): Promise<void> {
     if (!this.initialCapCheckDone) {
       this.initialCapCheckDone = true;
+      return;
+    }
+    // Al cambiar de vehículo la sesión sigue abierta: sin esto, Inicio seguiría con la placa anterior.
+    const placaActiva = this.storage.get<string>('placa');
+    if (placaActiva && placaActiva !== this.placa) {
+      this.leerPlacaActiva();
+      // Sin releerlo, se registrarían otra vez los avisos push que ya están activos.
+      this.permissionStatus = this.storage.get('permissionNotify');
+      await this.ngOnInit();
       return;
     }
     const token = this.token || this.userService.getToken();

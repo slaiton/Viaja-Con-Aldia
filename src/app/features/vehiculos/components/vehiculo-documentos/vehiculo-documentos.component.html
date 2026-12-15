@@ -1,0 +1,9 @@
+<dl class="documentos">
+  <div *ngFor="let fila of filas; trackBy: trackByNombre" class="documento" [ngClass]="fila.tono">
+    <dt>{{ fila.nombre }}</dt>
+    <dd>
+      <ion-icon [name]="icono[fila.tono]" aria-hidden="true"></ion-icon>
+      {{ fila.texto }}
+    </dd>
+  </div>
+</dl>

@@ -1,0 +1,44 @@
+<div class="condiciones">
+  <p class="texto">Lee y acepta las condiciones generales para enviar tu solicitud. Lo que escribiste ya quedó guardado.</p>
+
+  <div *ngIf="condiciones.cargando" aria-busy="true" aria-label="Cargando las condiciones generales">
+    <ion-skeleton-text [animated]="true" class="linea"></ion-skeleton-text>
+    <ion-skeleton-text [animated]="true" class="linea"></ion-skeleton-text>
+    <ion-skeleton-text [animated]="true" class="linea linea-corta"></ion-skeleton-text>
+  </div>
+
+  <ng-container *ngIf="contenido">
+    <h2 class="titulo">{{ condiciones.documento?.nombre }}</h2>
+    <div class="documento" tabindex="0" role="region" aria-label="Condiciones generales">{{ contenido }}</div>
+    <ion-checkbox labelPlacement="end" justify="start" class="casilla" [formControl]="acepta">
+      Leí y acepto las condiciones generales
+    </ion-checkbox>
+  </ng-container>
+
+  <p *ngIf="sinContenido" class="aviso-error" role="alert">
+    Las condiciones generales no están disponibles en este momento. Inténtalo más tarde.
+  </p>
+  <p *ngIf="condiciones.error" class="aviso-error" role="alert">{{ condiciones.error }}</p>
+
+  <ion-button
+    *ngIf="contenido; else botonReintentar"
+    expand="block"
+    class="boton-principal"
+    [disabled]="!acepta.value || condiciones.aceptando"
+    (click)="aceptar.emit()"
+  >
+    <ion-spinner *ngIf="condiciones.aceptando" slot="start" name="crescent"></ion-spinner>
+    {{ condiciones.aceptando ? 'Enviando…' : 'Aceptar y enviar' }}
+  </ion-button>
+  <ng-template #botonReintentar>
+    <ion-button
+      *ngIf="!condiciones.cargando"
+      expand="block"
+      fill="outline"
+      class="boton-principal"
+      (click)="reintentar.emit()"
+    >
+      Reintentar
+    </ion-button>
+  </ng-template>
+</div>

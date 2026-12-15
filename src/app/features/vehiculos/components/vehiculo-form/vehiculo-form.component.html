@@ -1,0 +1,151 @@
+<form [formGroup]="form" (ngSubmit)="enviar()" class="formulario" novalidate>
+  <section *ngIf="!editando" class="seccion">
+    <p class="texto">
+      Aldia ya tiene los datos de este vehículo, así que puedes enviar la solicitud sin escribirlos de nuevo.
+    </p>
+    <p *ngIf="resumen" class="resumen">{{ resumen }}</p>
+    <ion-button type="button" fill="outline" class="boton-editar" [disabled]="guardando" (click)="editar()">
+      Cambiar los datos
+    </ion-button>
+  </section>
+
+  <ng-container *ngIf="editando">
+    <div *ngIf="vm.errorCatalogos" class="aviso aviso-error" role="alert">
+      <p>No pudimos cargar todas las listas del formulario.</p>
+      <ion-button type="button" fill="outline" size="default" (click)="recargarCatalogos()">Reintentar</ion-button>
+    </div>
+
+    <section class="seccion">
+      <h3 class="seccion-titulo">Datos del vehículo</h3>
+      <ion-input
+        formControlName="modelo"
+        label="Modelo (año)"
+        labelPlacement="stacked"
+        fill="outline"
+        inputmode="numeric"
+        maxlength="4"
+        placeholder="Ej. 2018"
+        errorText="Escribe el año con 4 dígitos, por ejemplo 2018."
+      ></ion-input>
+      <app-catalog-picker
+        formControlName="clase"
+        etiqueta="Clase de vehículo"
+        [opciones]="vm.catalogos.clases"
+        [cargando]="vm.cargando.base"
+        [error]="errorDe(form.controls.clase, 'Elige la clase del vehículo.')"
+      ></app-catalog-picker>
+      <app-catalog-picker
+        formControlName="carroceria"
+        etiqueta="Carrocería"
+        [opciones]="vm.catalogos.carrocerias"
+        [cargando]="vm.cargando.base"
+        [error]="errorDe(form.controls.carroceria, 'Elige la carrocería.')"
+      ></app-catalog-picker>
+      <app-catalog-picker
+        formControlName="marca"
+        etiqueta="Marca"
+        [opciones]="vm.catalogos.marcas"
+        [cargando]="vm.cargando.base"
+        [error]="errorDe(form.controls.marca, 'Elige la marca.')"
+        (seleccion)="alElegirMarca($event)"
+      ></app-catalog-picker>
+      <app-catalog-picker
+        formControlName="linea"
+        etiqueta="Línea"
+        [opciones]="vm.catalogos.lineas"
+        [cargando]="vm.cargando.lineas"
+        [textoSinOpciones]="form.controls.marca.value ? 'No hay líneas para esta marca. Puedes seguir sin ella.' : 'Elige primero la marca.'"
+        [error]="errorDe(form.controls.linea, 'Elige la línea.')"
+      ></app-catalog-picker>
+      <app-catalog-picker
+        formControlName="color"
+        etiqueta="Color"
+        [opciones]="vm.catalogos.colores"
+        [cargando]="vm.cargando.base"
+        [error]="errorDe(form.controls.color, 'Elige el color.')"
+      ></app-catalog-picker>
+    </section>
+  </ng-container>
+
+  <app-photo-picker
+    etiqueta="Foto frontal del vehículo"
+    [ayuda]="ayudaFoto('frontal', oficial ? 'Opcional. Que se vea la placa completa.' : 'Que se vea la placa completa.')"
+    [foto]="vm.fotos.frontal"
+    [procesando]="vm.fotoEnProceso === 'frontal'"
+    [deshabilitado]="!!vm.fotoEnProceso || guardando"
+    [error]="intentoGuardar && faltaFoto ? 'Toma la foto frontal del vehículo.' : null"
+    (tomar)="tomarFoto.emit('frontal')"
+  ></app-photo-picker>
+
+  <ng-container *ngIf="editando">
+    <section class="seccion">
+      <h3 class="seccion-titulo">Remolque</h3>
+      <ion-toggle formControlName="llevaRemolque" justify="space-between" class="interruptor" (ionChange)="alCambiarRemolque()">
+        El vehículo lleva remolque
+      </ion-toggle>
+      <ng-container *ngIf="form.controls.llevaRemolque.value">
+        <ion-input
+          formControlName="placaRemolque"
+          label="Placa del remolque"
+          labelPlacement="stacked"
+          fill="outline"
+          autocapitalize="characters"
+          [maxlength]="largoPlaca"
+          placeholder="Ej. R12345"
+          [errorText]="ayudaPlaca"
+          (ionInput)="alEscribirRemolque()"
+        ></ion-input>
+        <app-photo-picker
+          etiqueta="Foto del remolque"
+          [ayuda]="ayudaFoto('remolque', 'Opcional.')"
+          [foto]="vm.fotos.remolque"
+          [procesando]="vm.fotoEnProceso === 'remolque'"
+          [deshabilitado]="!!vm.fotoEnProceso || guardando"
+          (tomar)="tomarFoto.emit('remolque')"
+        ></app-photo-picker>
+      </ng-container>
+    </section>
+
+    <section class="seccion">
+      <h3 class="seccion-titulo">GPS</h3>
+      <app-catalog-picker
+        formControlName="empresaGps"
+        etiqueta="Empresa de GPS"
+        [opciones]="vm.catalogos.proveedoresGps"
+        [cargando]="vm.cargando.base"
+        [error]="errorDe(form.controls.empresaGps, 'Elige la empresa de GPS.')"
+      ></app-catalog-picker>
+      <ion-input
+        formControlName="usuarioGps"
+        label="Usuario del GPS"
+        labelPlacement="stacked"
+        fill="outline"
+        autocomplete="off"
+        autocapitalize="off"
+        errorText="Escribe el usuario del GPS."
+      ></ion-input>
+      <ion-input
+        formControlName="claveGps"
+        type="password"
+        label="Clave del GPS"
+        labelPlacement="stacked"
+        fill="outline"
+        autocomplete="off"
+        errorText="Escribe la clave del GPS."
+      >
+        <ion-input-password-toggle slot="end"></ion-input-password-toggle>
+      </ion-input>
+    </section>
+  </ng-container>
+
+  <p *ngIf="intentoGuardar && ((editando && form.invalid) || faltaFoto)" class="aviso aviso-error" role="alert">
+    Revisa los campos marcados en rojo.
+  </p>
+  <p *ngIf="error" class="aviso aviso-error" role="alert">{{ error }}</p>
+  <p class="texto texto-suave">Podrás usar el vehículo cuando Aldia apruebe la solicitud.</p>
+
+  <ion-button type="submit" expand="block" class="boton-guardar" [disabled]="guardando || !!vm.fotoEnProceso">
+    <ion-spinner *ngIf="guardando" slot="start" name="crescent"></ion-spinner>
+    {{ guardando ? 'Enviando…' : 'Enviar a revisión' }}
+  </ion-button>
+</form>

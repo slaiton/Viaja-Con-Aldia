@@ -1,0 +1,24 @@
+<div class="foto" [class.foto-con-error]="!!error">
+  <div class="foto-miniatura" [class.foto-miniatura-vacia]="!foto">
+    <img *ngIf="foto; else sinFoto" [src]="foto" [alt]="'Foto: ' + etiqueta" />
+    <ng-template #sinFoto>
+      <ion-icon name="camera-outline" aria-hidden="true"></ion-icon>
+    </ng-template>
+  </div>
+  <div class="foto-texto">
+    <p class="foto-etiqueta">{{ etiqueta }}</p>
+    <p *ngIf="ayuda" class="foto-ayuda">{{ ayuda }}</p>
+    <ion-button
+      size="default"
+      [fill]="foto ? 'outline' : 'solid'"
+      class="foto-boton"
+      [disabled]="deshabilitado || procesando"
+      (click)="tomar.emit()"
+    >
+      <ion-spinner *ngIf="procesando; else icono" slot="start" name="crescent"></ion-spinner>
+      <ng-template #icono><ion-icon slot="start" name="camera-outline" aria-hidden="true"></ion-icon></ng-template>
+      {{ procesando ? 'Procesando…' : foto ? 'Cambiar foto' : 'Tomar foto' }}
+    </ion-button>
+  </div>
+</div>
+<p *ngIf="error" class="foto-texto-error" role="alert">{{ error }}</p>

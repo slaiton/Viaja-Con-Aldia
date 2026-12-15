@@ -41,6 +41,11 @@ export class PlatformCameraService {
     return await Camera.getPhoto(finalOptions);
   }
 
+  /** En el teléfono abre la cámara; en el navegador, el selector de archivos (no siempre hay cámara). */
+  fuentePorDefecto(): CameraSource {
+    return Capacitor.getPlatform() === 'web' ? CameraSource.Photos : CameraSource.Camera;
+  }
+
   /**
    * Verificación de permisos con tipado estricto PermissionStatus.
    * En nativo: devuelve 'denied' si falla.

@@ -5,6 +5,7 @@ import { takeUntil } from 'rxjs/operators';
 import { defaultIfEmpty } from 'rxjs/operators';
 import { AuthService } from '@core/services/auth.service';
 import { CoreLoggerService } from '@core/services/core-logger.service';
+import { SessionStore } from '@core/session/session.store';
 
 import { PlatformNetworkService } from '@core/platform/network-platform.service';
 import { App, URLOpenListenerEvent } from '@capacitor/app';
@@ -53,6 +54,7 @@ export class AppComponent implements OnInit, OnDestroy {
     private docFacade: DocumentosFacade,
     private readonly coreLogger: CoreLoggerService,
     private readonly networkPlatform: PlatformNetworkService,
+    private readonly sessionStore: SessionStore,
   ) {
     this.tieneAlertasDocumentos$ = this.docFacade.tieneAlertasVencimiento$;
     this.totalAlertasDocumentos$ = this.docFacade.totalAlertas$;
@@ -254,9 +256,11 @@ export class AppComponent implements OnInit, OnDestroy {
   }
 
   async openPerfilMenu() {
+    // Se lee al abrir: el conductor puede cambiar de vehículo sin cerrar la sesión.
+    const placa = this.sessionStore.getPlacaActiva();
     const actionSheet = await this.actionSheetCtrl.create({
       header: (this.conductor || 'Mi Perfil').toUpperCase(),
-      subHeader: this.placa ? `Vehículo: ${this.placa}` : undefined,
+      subHeader: placa ? `Vehículo: ${placa}` : undefined,
       buttons: [
         {
           text: 'Mis Documentos',

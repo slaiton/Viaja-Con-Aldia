@@ -1,0 +1,59 @@
+:host {
+  display: block;
+}
+
+.picker-campo {
+  --border-color: var(--border-line);
+  --border-radius: 12px;
+  --border-width: 1px;
+  --border-style: solid;
+  --min-height: 56px;
+  --padding-start: 14px;
+  --inner-padding-end: 10px;
+  --background: var(--ion-item-background);
+}
+
+.picker-campo-error {
+  --border-color: var(--state-crit);
+}
+
+.picker-etiqueta {
+  margin: 0 0 2px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink-muted);
+}
+
+.picker-valor {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--ink-main);
+  white-space: normal;
+}
+
+.picker-valor-vacio {
+  font-weight: 400;
+  color: var(--ink-muted);
+}
+
+.picker-texto-error {
+  margin: 6px 4px 0;
+  font-size: 13px;
+  color: var(--state-crit);
+}
+
+.picker-opcion {
+  --min-height: 52px;
+}
+
+.picker-estado {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 32px 24px;
+  margin: 0;
+  text-align: center;
+  color: var(--ink-muted);
+}

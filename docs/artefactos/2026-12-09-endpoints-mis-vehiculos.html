@@ -1,0 +1,562 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Endpoints de Mis vehículos</title>
+<meta name="claude:search" content="Inventario de las llamadas al backend que hace la pantalla Mis vehículos de la app Viaja con Aldia y requisitos para migrarlas de 3SL al backend propio. Un mapa relaciona cada llamada actual con la operación nueva, y cada operación trae entrada, salida, reglas y errores. Es una especificación de API, un documento de contrato para el equipo de backend.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: un contrato técnico para quien construye el backend, sobrio y escaneable
+   IDEA la hoja de especificación de un taller: cada operación es una ficha con lo que entra, lo que sale y lo que no se permite
+   PICTURE mapa de migración: las 15 llamadas a 3SL (y 1 de documentos) agrupadas en las 9 operaciones del backend nuevo
+   COLOUR paleta de Aldia: noche #0D2A44 de fondo de cabecera, primario #0B72B9, ámbar para ajustar, rojo para riesgos
+   TYPE Atkinson Hyperlegible (la de la app) + JetBrains Mono solo para rutas y JSON
+   LAYOUT banda noche con hallazgo y cifras, mapa a todo el ancho debajo; fichas en una columna con tablas de dos en dos; en teléfono todo apila */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0a1622);--ink:light-dark(#0d2a44,#e6edf3);--muted:light-dark(#4b5d6e,#9fb2c4);--line:light-dark(#d6e0e8,#21384c);--panel:light-dark(#f2f6f9,#0f2131);--night:light-dark(#0d2a44,#061321);--pri:light-dark(#0b72b9,#62b4ee);--pri-bg:light-dark(#e3f0fa,#0d2c45);--warn:light-dark(#7a5300,#f2c14e);--warn-bg:light-dark(#fdf0cc,#33290b);--crit:light-dark(#b3261e,#ff8f86);--crit-bg:light-dark(#fbe4e2,#3a1513);--ok:light-dark(#1a7f37,#5fd07f);--ok-bg:light-dark(#e3f4e8,#10301b)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Atkinson Hyperlegible",system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,56px);padding-inline:max(5vw,16px)}
+.wrap{max-width:1160px;margin:0 auto}
+h1,h2,h3{line-height:1.1;letter-spacing:-.01em;text-wrap:balance;margin:0}
+h1{font-size:clamp(32px,5vw,48px)}
+h2{font-size:clamp(24px,3vw,30px);margin-bottom:10px}
+h3{font-size:19px}
+p{margin:0 0 12px;max-width:72ch}
+code,pre,.ruta{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:14px}
+code{overflow-wrap:anywhere}
+a{color:var(--pri)}
+.top{background:var(--night);color:#fff}
+.top a{color:#9fd3f7}
+.lead{font-size:19px;max-width:66ch;margin:14px 0 22px;color:#dbe7f1}
+.cifras{display:grid;grid-template-columns:repeat(auto-fit,minmax(10.5em,1fr));gap:12px;margin:0;padding:0;list-style:none}
+.cifras li{border-top:2px solid #3f6a8f;padding-top:8px}
+.cifras b{display:block;font-size:clamp(30px,4vw,40px);line-height:1}
+.cifras span{color:#c3d6e6;font-size:15px}
+.mapa{display:grid;gap:0;border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.fila{display:grid;grid-template-columns:minmax(0,1.25fr) 40px minmax(0,1fr);align-items:center;gap:8px;padding:12px 16px;border-top:1px solid var(--line)}
+.fila:first-child{border-top:0}
+.fila.cab{background:var(--panel);font-weight:700;color:var(--muted);font-size:14px;padding-block:8px}
+.hoy{display:flex;flex-wrap:wrap;gap:6px}
+.chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:8px;padding:3px 8px;font-size:13px;background:var(--bg);white-space:nowrap}
+.chip .m{font-weight:700;color:var(--pri)}
+.chip.sin{border-color:var(--crit);background:var(--crit-bg)}
+.chip.sin::after{content:"sin token";color:var(--crit);font-family:"Atkinson Hyperlegible",sans-serif;font-weight:700}
+.chip.svc{border-color:var(--crit);background:var(--crit-bg)}
+.chip.svc::after{content:"credenciales de servicio";color:var(--crit);font-family:"Atkinson Hyperlegible",sans-serif;font-weight:700}
+.flecha{color:var(--muted);text-align:center;font-size:22px}
+.op a{font-weight:700;font-size:17px;text-decoration:none;color:var(--ink)}
+.op a:hover{text-decoration:underline}
+.estado{display:inline-block;margin-left:8px;border-radius:999px;padding:2px 10px;font-size:13px;font-weight:700;white-space:nowrap}
+.nuevo{background:var(--pri-bg);color:var(--pri)}
+.ajuste{background:var(--warn-bg);color:var(--warn)}
+.listo{background:var(--ok-bg);color:var(--ok)}
+.nota{color:var(--muted);font-size:14px;margin-top:10px}
+.indice{display:flex;gap:6px 18px;overflow-x:auto;padding:12px max(5vw,16px);border-block:1px solid var(--line);background:var(--bg);font-size:15px}
+.indice a{flex:none;text-decoration:none;font-weight:700}
+@media(min-width:900px){.indice{position:sticky;top:0;z-index:2}}
+.comunes{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:12px 28px;margin:16px 0 0;padding:0;list-style:none}
+.comunes li{border-left:3px solid var(--pri);padding:2px 0 2px 12px}
+.comunes b{display:block}
+.ficha{border:1px solid var(--line);border-radius:16px;padding:clamp(16px,3vw,28px);margin-top:22px;background:var(--bg)}
+.ficha header{display:flex;flex-wrap:wrap;align-items:baseline;gap:8px 12px;margin-bottom:10px}
+.meta{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:4px 14px;margin:8px 0 16px;font-size:15px}
+.meta dt{color:var(--muted)}
+.meta dd{margin:0}
+.dos{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:18px 28px}
+.bloque h4{font-size:15px;margin:14px 0 6px;color:var(--muted)}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{text-align:left;vertical-align:top;padding:7px 8px;border-bottom:1px solid var(--line)}
+th{font-size:13px;color:var(--muted);font-weight:700;background:var(--panel)}
+td code{font-size:13px}
+ul.reglas{margin:0;padding-left:20px}
+ul.reglas li{margin-bottom:6px}
+.riesgo{background:var(--crit-bg);border-radius:10px;padding:10px 12px;margin-top:12px;font-size:15px}
+.riesgo b{color:var(--crit)}
+pre{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px;margin:0;overflow-x:auto;font-size:13px;line-height:1.5}
+.ejemplo{position:relative;margin-top:10px}
+.copiar{position:absolute;top:8px;right:8px;min-height:32px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font:13px "Atkinson Hyperlegible",sans-serif;cursor:pointer;padding:0 10px}
+.copiar:focus-visible{outline:3px solid var(--pri);outline-offset:2px}
+.scroll{overflow-x:auto}
+footer{color:var(--muted);font-size:14px}
+@media(max-width:600px){.fila{grid-template-columns:minmax(0,1fr);gap:6px}.fila .op{order:-1}.flecha{display:none}.fila.cab{display:none}table{font-size:13px}th,td{padding:6px 4px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--line)}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:3px 0;text-align:right}.stack td::before{content:attr(data-l);color:var(--muted);font-weight:700;text-align:left;flex:none;max-width:45%}}
+</style>
+</head>
+<body>
+
+<header class="band top">
+  <div class="wrap">
+    <h1>Endpoints de Mis vehículos</h1>
+    <p class="lead">Mis vehículos ya no llama a 3SL: desde el 15 de diciembre de 2026 usa solo el backend de Aldia (<code>https://api.aldialogistica.com/api</code>), según la especificación de vehículos para la app. Para apagar 3SL en toda la app faltan endpoints para 6 necesidades de otras pantallas.</p>
+    <ul class="cifras">
+      <li><b>0</b><span>llamadas a 3SL en Mis vehículos (antes 15)</span></li>
+      <li><b>6</b><span>endpoints de vehículos de Aldia en uso</span></li>
+      <li><b>6</b><span>necesidades que aún dependen de 3SL</span></li>
+      <li><b>3</b><span>puntos del contrato por confirmar</span></li>
+    </ul>
+  </div>
+</header>
+
+<section class="band" id="estado" aria-labelledby="t-estado">
+  <div class="wrap">
+    <h2 id="t-estado">Qué usa hoy Mis vehículos</h2>
+    <p>Probado con respuestas simuladas según la especificación. Contra producción solo se confirmó, sin sesión, que las rutas de consulta existen y responden <code>401 SESION_INVALIDA</code>.</p>
+    <div class="scroll"><table class="stack">
+      <thead><tr><th>Operación</th><th>Endpoint de Aldia</th><th>Qué hace la app</th></tr></thead>
+      <tbody>
+        <tr><td>Listar</td><td><code>GET /app/conductor/vehiculos</code></td><td>Guarda una copia de 24 h para ver la lista sin conexión</td></tr>
+        <tr><td>Ficha por placa</td><td><code>GET /app/vehiculos/{placa}</code></td><td>Solo al confirmar la placa; un 404 permite agregarla</td></tr>
+        <tr><td>Validar o reenviar código</td><td><code>POST /app/conductor/vehiculos/validar</code></td><td>El backend decide si hace falta el código</td></tr>
+        <tr><td>Confirmar código</td><td><code>POST /app/conductor/vehiculos/validar/codigo</code></td><td>Abre la solicitud; ya no cambia el vehículo en uso</td></tr>
+        <tr><td>Quitar</td><td><code>DELETE /app/conductor/vehiculos/{placa}</code></td><td>Avisa si también se cancela la solicitud</td></tr>
+        <tr><td>Usar</td><td><code>POST /app/conductor/vehiculo-actual</code></td><td>Cambia la placa de la sesión sin cerrarla</td></tr>
+        <tr><td>Enviar la solicitud</td><td><code>/app/tramites/{id}</code>: ítems, archivos y enviar</td><td>Guarda siempre el ítem <code>vehiculo</code>, aunque vaya vacío</td></tr>
+        <tr><td>Catálogos</td><td><code>GET /app/catalogos/{nombre}</code></td><td>Los mismos del registro de conductores</td></tr>
+      </tbody>
+    </table></div>
+    <h3 style="margin-top:26px">Por confirmar</h3>
+    <ul class="reglas">
+      <li><b>Tarjeta de propiedad.</b> La app anterior subía <code>tarjePro1</code> y <code>tarjePro2</code>. La especificación no dice con qué tipo enviarlas, así que hoy no se piden.</li>
+      <li><b>Tipos de foto.</b> Se usan los propuestos: <code>vista_frontal</code> en <code>vehiculo</code> y <code>foto_trailer</code> en <code>trailer</code>.</li>
+      <li><b>Turno activo.</b> El 10 de diciembre se decidió que bloquea el cambio de vehículo, pero la especificación no trae un código de error para ese caso. Si llega uno, la app muestra su mensaje.</li>
+    </ul>
+  </div>
+</section>
+
+<section class="band" id="falta" aria-labelledby="t-falta" style="background:var(--panel)">
+  <div class="wrap">
+    <h2 id="t-falta">Qué falta para apagar 3SL</h2>
+    <p>Estas llamadas siguen vivas. Cada una necesita un endpoint de Aldia o la decisión de retirarla.</p>
+    <div class="scroll"><table class="stack">
+      <thead><tr><th>La app necesita</th><th>Llamada a 3SL</th><th>Qué pasa con el login nuevo</th><th>Dónde</th></tr></thead>
+      <tbody>
+        <tr><td><b>Saber qué documentos están vencidos</b></td><td><code>GET /document/validate</code></td><td>No se consulta: Inicio siempre muestra «Al día»</td><td>Inicio, Documentos</td></tr>
+        <tr><td><b>Guardar la fecha de vencimiento</b> al subir un documento</td><td><code>POST /vehiculo</code>, <code>POST /tercero</code></td><td>Si 3SL la rechaza, el error se oculta y la fecha se pierde</td><td>Documentos</td></tr>
+        <tr><td><b>Registrar el teléfono</b> para notificaciones push</td><td><code>POST /load/token</code></td><td>Envía a 3SL el token de la sesión de Aldia</td><td>Inicio</td></tr>
+        <tr><td><b>Regionales y zona por GPS</b></td><td><code>GET /zonas</code>, <code>GET /zonas/gps</code></td><td>Turnos usa una lista fija y no detecta la zona</td><td>Turnos, Inicio</td></tr>
+        <tr><td><b>Capacitaciones pendientes</b></td><td><code>GET /capacitaciones</code> y la página web de 3SL</td><td>No se consultan: la app actúa como si no hubiera ninguna</td><td>Inicio, enlaces que abren la app</td></tr>
+        <tr><td><b>Datos del vehículo actual</b>, como si es articulado</td><td><code>GET /vehiculo?placa=</code></td><td>Podría salir de <code>GET /app/conductor/yo</code>, que ya trae clase y remolque</td><td>Turnos, Documentos</td></tr>
+      </tbody>
+    </table></div>
+    <h3 style="margin-top:26px">Código de 3SL que ya nadie llama</h3>
+    <p>Se puede borrar sin un endpoint nuevo: el registro antiguo (<code>features/registro</code>, unas 5.800 líneas que ninguna ruta carga) con sus métodos en <code>registro.service</code>, el login anterior (<code>/auth/driver</code>, <code>/auth/token</code>), <code>/firma</code>, <code>/ip</code> e <code>/ingresos</code> por placa o cédula.</p>
+  </div>
+</section>
+
+<section class="band" aria-labelledby="t-mapa">
+  <div class="wrap">
+    <h2 id="t-mapa">Propuesta inicial: qué reemplaza a qué</h2>
+    <p>De aquí en adelante se conserva el análisis del 9 y 10 de diciembre como referencia. Donde difiera, manda la especificación de vehículos del 15 de diciembre.</p>
+    <div class="mapa" role="table" aria-label="Mapa de migración">
+      <div class="fila cab" role="row"><span role="columnheader">Hoy (3SL y API de documentos)</span><span></span><span role="columnheader">Operación en el backend nuevo</span></div>
+      <div class="fila" role="row"><div class="hoy"><span class="chip ruta"><span class="m">GET</span>/mis-vehiculos</span></div><span class="flecha" aria-hidden="true">→</span><div class="op"><a href="#listar">Listar mis vehículos</a><span class="estado nuevo">Nuevo</span></div></div>
+      <div class="fila" role="row"><div class="hoy"><span class="chip ruta sin"><span class="m">GET</span>/vehiculo?placa=</span></div><span class="flecha" aria-hidden="true">→</span><div class="op"><a href="#consultar">Consultar vehículo por placa</a><span class="estado nuevo">Nuevo</span></div></div>
+      <div class="fila" role="row"><div class="hoy"><span class="chip ruta"><span class="m">POST</span>/vehiculo/validation</span><span class="chip ruta"><span class="m">GET</span>/vehiculo/code</span></div><span class="flecha" aria-hidden="true">→</span><div class="op"><a href="#solicitar">Solicitar código al propietario</a><span class="estado nuevo">Nuevo</span></div></div>
+      <div class="fila" role="row"><div class="hoy"><span class="chip ruta"><span class="m">PUT</span>/vehiculo/validation</span></div><span class="flecha" aria-hidden="true">→</span><div class="op"><a href="#confirmar">Confirmar código</a><span class="estado nuevo">Nuevo</span></div></div>
+      <div class="fila" role="row"><div class="hoy"><span class="chip ruta"><span class="m">POST</span>/mis-vehiculos</span><span class="chip ruta"><span class="m">POST</span>/vehiculo/change</span></div><span class="flecha" aria-hidden="true">→</span><div class="op"><a href="#cambiar">Cambiar vehículo activo</a><span class="estado nuevo">Nuevo</span></div></div>
+      <div class="fila" role="row"><div class="hoy"><span class="chip ruta"><span class="m">DELETE</span>/mis-vehiculos/1</span></div><span class="flecha" aria-hidden="true">→</span><div class="op"><a href="#quitar">Quitar vehículo de mi lista</a><span class="estado nuevo">Nuevo</span></div></div>
+      <div class="fila" role="row"><div class="hoy"><span class="chip ruta sin"><span class="m">POST</span>/vehiculo</span><span class="chip ruta"><span class="m">POST</span>/mis-vehiculos</span></div><span class="flecha" aria-hidden="true">→</span><div class="op"><a href="#registrar">Registrar vehículo nuevo</a><span class="estado nuevo">Nuevo</span></div></div>
+      <div class="fila" role="row"><div class="hoy"><span class="chip ruta svc"><span class="m">POST</span>aldia /api/documento</span></div><span class="flecha" aria-hidden="true">→</span><div class="op"><a href="#fotos">Subir fotos del vehículo</a><span class="estado nuevo">Nuevo</span></div></div>
+      <div class="fila" role="row"><div class="hoy"><span class="chip ruta"><span class="m">GET</span>/clasevehiculo</span><span class="chip ruta"><span class="m">GET</span>/marcavehiculo</span><span class="chip ruta"><span class="m">GET</span>/carroceriavehiculo</span><span class="chip ruta"><span class="m">GET</span>/claselinea</span><span class="chip ruta"><span class="m">GET</span>/color</span><span class="chip ruta"><span class="m">GET</span>/satelital</span></div><span class="flecha" aria-hidden="true">→</span><div class="op"><a href="#catalogos">Catálogos del formulario</a><span class="estado ajuste">Ya existe · ajustar</span></div></div>
+    </div>
+    <p class="nota">Todas las rutas de 3SL cuelgan de <code>https://api.3slogistica.com/api</code>. Cerrar sesión después del cambio ya usa el backend nuevo (<code>DELETE /app/conductor/sesion</code>) y no está en la lista.</p>
+  </div>
+</section>
+
+<nav class="indice" aria-label="Secciones">
+  <a href="#estado">En uso</a><a href="#falta">Qué falta</a><a href="#comunes">Reglas comunes</a><a href="#listar">Listar</a><a href="#consultar">Consultar</a><a href="#solicitar">Solicitar código</a><a href="#confirmar">Confirmar</a><a href="#cambiar">Cambiar</a><a href="#quitar">Quitar</a><a href="#registrar">Registrar</a><a href="#fotos">Fotos</a><a href="#catalogos">Catálogos</a><a href="#decisiones">Decisiones</a>
+</nav>
+
+<section class="band" id="comunes" aria-labelledby="t-comunes">
+  <div class="wrap">
+    <h2 id="t-comunes">Reglas que aplican a todas las operaciones</h2>
+    <p>Siguen lo que ya hace el backend nuevo en <code>/app/conductor</code>, <code>/app/tramites</code> y <code>/app/catalogos</code>, para que la app no necesite un segundo estilo de cliente.</p>
+    <ul class="comunes">
+      <li><b>Sesión del conductor</b>Bearer con el <code>access_token</code> de la sesión Aldia. La cédula y la placa activa salen del token: la app no las envía. Si las rutas no empiezan por uno de los prefijos de <code>AuthInterceptor</code> (<code>/app/conductor</code>, <code>/app/registro</code>, <code>/app/tramites</code>, <code>/app/catalogos</code>, <code>/app/consentimientos</code>), hay que agregar el prefijo nuevo ahí.</li>
+      <li><b>Formato de respuesta</b>Éxito: <code>{ "success": true, "data": … }</code>. Error: <code>{ "success": false, "error": "codigo_en_snake_case", "message": "…" }</code>, como en el login. Campos en snake_case.</li>
+      <li><b>Sin datos personales en la URL</b>Placa, cédula y celular van en el cuerpo, nunca en la ruta ni en el query string (regla de <code>AGENTS.md</code>, sección 3). Por eso las operaciones sobre un vehículo de la lista usan un <code>id</code> opaco.</li>
+      <li><b>Códigos HTTP que la app distingue</b>401 cierra la sesión. 404 significa "no existe" y es distinto de un 5xx o un timeout, que la app muestra como "sin conexión". 409 y 422 traen un <code>error</code> que la app traduce a un mensaje.</li>
+      <li><b>Reintentos</b>La app solo reintentará GET. Las operaciones que cambian datos deben ser idempotentes o rechazar el duplicado con 409; hoy la app reintenta <code>POST /vehiculo/change</code> y eso se quita en la migración.</li>
+      <li><b>Tiempos</b>Hoy la app corta a los 5 s la consulta por placa, a los 8 s la del código pendiente y a los 10 s la lista y el cambio. Las respuestas deben caber en esos tiempos con señal móvil intermitente.</li>
+      <li><b>Datos personales (Ley 1581)</b>Ni cédula, ni placa, ni celular, ni claves de GPS en los logs. El celular de un propietario solo sale enmascarado.</li>
+      <li><b>3SL es legacy</b>Todas las operaciones van en <code>https://api.aldialogistica.com/api</code> (<code>API_CONFIG.baseUrlAldia</code>). Los nombres de 3SL (<code>codigoTercerox</code>, <code>numeroPlacaxxx</code>, <code>nombreClaseVeh</code>) no pasan al contrato nuevo. Con el login nuevo, la clave <code>token</code> guarda el token de Aldia y 3SL lo rechaza con 401, así que la lista, los catálogos, el código y el cambio ya no funcionan contra 3SL (comprobado el 10 dic 2026).</li>
+    </ul>
+  </div>
+</section>
+
+<section class="band" style="padding-top:0">
+  <div class="wrap">
+
+  <article class="ficha" id="listar">
+    <header><h3>Listar mis vehículos</h3><span class="estado nuevo">Nuevo</span></header>
+    <dl class="meta">
+      <dt>Ruta</dt><dd>Por definir · <code>GET</code></dd>
+      <dt>Reemplaza</dt><dd><code>GET /api/mis-vehiculos?cedula={cédula}&amp;placa=</code> con Bearer de 3SL</dd>
+      <dt>La app lo llama</dt><dd>Al abrir la pantalla y al deslizar para refrescar. Guarda la última respuesta 5 minutos para mostrarla sin conexión.</dd>
+    </dl>
+    <div class="dos">
+      <div class="bloque">
+        <h4>Entrada</h4>
+        <p>Nada: la cédula sale del token.</p>
+        <h4>Salida: un elemento por vehículo</h4>
+        <div class="scroll"><table class="stack">
+          <thead><tr><th>Campo</th><th>Tipo</th><th>Uso en la app</th></tr></thead>
+          <tbody>
+            <tr><td><code>id</code></td><td>string</td><td>Quitar el vehículo sin poner la placa en la URL</td></tr>
+            <tr><td><code>placa</code></td><td>string</td><td>Placa en la tarjeta</td></tr>
+            <tr><td><code>clase_vehiculo</code></td><td>string</td><td>Línea de detalle</td></tr>
+            <tr><td><code>marca</code></td><td>string</td><td>Título de la tarjeta</td></tr>
+            <tr><td><code>modelo</code></td><td>string</td><td>Año, junto a la marca</td></tr>
+            <tr><td><code>es_activo</code></td><td>boolean</td><td>Chip "En uso"; sin botón de usar ni menú</td></tr>
+            <tr><td><code>requiere_autorizacion</code></td><td>boolean</td><td>Si "Usar" abre la verificación SMS</td></tr>
+            <tr><td><code>clase_linea</code>, <code>color</code></td><td>string</td><td>Deseables: la maqueta los muestra</td></tr>
+          </tbody>
+        </table></div>
+      </div>
+      <div class="bloque">
+        <h4>Reglas</h4>
+        <ul class="reglas">
+          <li>Sin vehículos: <code>200</code> con <code>data: []</code>, no 404. La app muestra "Aún no tienes vehículos".</li>
+          <li><code>es_activo</code> lo calcula el servidor con la placa de la sesión. Hoy lo compara la app.</li>
+          <li><code>requiere_autorizacion</code> lo decide el servidor: es <code>true</code> cuando el documento del propietario no es el del conductor. Hoy lo calcula la app con <code>codigoTercerox</code>, el número de documento de la persona en 3SL, que se retira.</li>
+          <li>Ya no devuelve el celular ni la cédula del propietario. Hoy llegan <code>celularPropietario</code> y <code>codigoTercerox</code>.</li>
+        </ul>
+        <h4>Hoy la app lee de 3SL</h4>
+        <p><code>numeroPlacaxxx</code>, <code>codigoTercerox</code>, <code>nombreClaseVeh</code>, <code>nombreVehmarca</code>, <code>numeroModeloxx</code>, <code>celularPropietario</code>. También llega <code>hojaVidaApp</code>, que ya no se usa.</p>
+      </div>
+    </div>
+    <div class="ejemplo"><button class="copiar" type="button">Copiar</button><pre>{ "success": true, "data": [
+  { "id": "veh_101", "placa": "ABC123", "clase_vehiculo": "TRACTOCAMION", "marca": "KENWORTH",
+    "clase_linea": "T800", "modelo": "2018", "color": "BLANCO", "es_activo": true, "requiere_autorizacion": false },
+  { "id": "veh_102", "placa": "XYZ987", "clase_vehiculo": "CAMION", "marca": "CHEVROLET",
+    "modelo": "2015", "es_activo": false, "requiere_autorizacion": true }
+] }</pre></div>
+  </article>
+
+  <article class="ficha" id="consultar">
+    <header><h3>Consultar vehículo por placa</h3><span class="estado nuevo">Nuevo</span></header>
+    <dl class="meta">
+      <dt>Ruta</dt><dd>Por definir · <code>POST</code> con la placa en el cuerpo, para no ponerla en el query string</dd>
+      <dt>Reemplaza</dt><dd><code>GET /api/vehiculo?placa={placa}</code>, hoy <b>sin autenticación</b></dd>
+      <dt>La app lo llama</dt><dd>En "Agregar vehículo", al buscar una placa. Si existe muestra la vista previa con "Usar este vehículo"; si no, abre el formulario de registro.</dd>
+    </dl>
+    <div class="dos">
+      <div class="bloque">
+        <h4>Entrada</h4>
+        <div class="scroll"><table class="stack">
+          <thead><tr><th>Campo</th><th>Tipo</th><th>Regla</th></tr></thead>
+          <tbody><tr><td><code>placa</code></td><td>string</td><td>6 caracteres A–Z y 0–9, en mayúsculas y sin espacios (la app la normaliza)</td></tr></tbody>
+        </table></div>
+        <h4>Salida si existe</h4>
+        <div class="scroll"><table class="stack">
+          <thead><tr><th>Campo</th><th>Tipo</th><th>Uso en la app</th></tr></thead>
+          <tbody>
+            <tr><td><code>placa</code></td><td>string</td><td>Placa de la vista previa</td></tr>
+            <tr><td><code>clase_vehiculo</code></td><td>string</td><td>Texto bajo la placa</td></tr>
+            <tr><td><code>en_mi_lista</code></td><td>boolean</td><td>Avisar que ya está en la lista</td></tr>
+            <tr><td><code>requiere_autorizacion</code></td><td>boolean</td><td>Si "Usar" abre la verificación SMS</td></tr>
+          </tbody>
+        </table></div>
+      </div>
+      <div class="bloque">
+        <h4>Errores</h4>
+        <div class="scroll"><table class="stack">
+          <thead><tr><th>HTTP</th><th>error</th><th>Qué hace la app</th></tr></thead>
+          <tbody>
+            <tr><td>404</td><td><code>vehiculo_no_existe</code></td><td>Abre el formulario de registro. Hoy 3SL responde 400 con <code>{ "status": false, "data": [] }</code></td></tr>
+            <tr><td>422</td><td><code>placa_invalida</code></td><td>Marca el campo</td></tr>
+            <tr><td>429</td><td><code>demasiadas_consultas</code></td><td>"Inténtalo en unos minutos"</td></tr>
+            <tr><td>5xx o timeout</td><td>—</td><td>"No pudimos consultar la placa"; nunca ofrece registrar</td></tr>
+          </tbody>
+        </table></div>
+        <div class="riesgo"><b>Riesgo actual.</b> 3SL responde sin token y la pantalla anterior leía de esta respuesta el celular del propietario y datos del GPS. La nueva respuesta no debe traer celular, cédula, usuario ni clave del GPS, ni fechas de documentos. Conviene limitar las consultas por sesión para que no sirva para recorrer placas.</div>
+      </div>
+    </div>
+  </article>
+
+  <article class="ficha" id="solicitar">
+    <header><h3>Solicitar código al propietario</h3><span class="estado nuevo">Nuevo</span></header>
+    <dl class="meta">
+      <dt>Ruta</dt><dd>Por definir · <code>POST</code></dd>
+      <dt>Reemplaza</dt><dd><code>POST /api/vehiculo/validation</code> con <code>{cedula, placa, telefono}</code> y <code>GET /api/vehiculo/code?cedula=&amp;placa=</code> (¿hay un código pendiente?)</dd>
+      <dt>La app lo llama</dt><dd>En la hoja de verificación, con "Enviar código al propietario" y "Reenviar código". Se usa cuando la placa es de otra persona.</dd>
+    </dl>
+    <div class="dos">
+      <div class="bloque">
+        <h4>Entrada</h4>
+        <p><code>placa</code>. Sin teléfono: el servidor usa el celular registrado del propietario. Hoy la app envía el teléfono que leyó de la consulta por placa.</p>
+        <h4>Salida</h4>
+        <div class="scroll"><table class="stack">
+          <thead><tr><th>Campo</th><th>Tipo</th><th>Uso en la app</th></tr></thead>
+          <tbody>
+            <tr><td><code>celular_enmascarado</code></td><td>string</td><td>"Celular del propietario: 300 ****** 9"</td></tr>
+            <tr><td><code>expira_en_segundos</code></td><td>number</td><td>Vigencia del código</td></tr>
+            <tr><td><code>reenviar_en_segundos</code></td><td>number</td><td>Cuándo habilitar "Reenviar código"</td></tr>
+          </tbody>
+        </table></div>
+        <p class="nota">Mismos campos que ya devuelve <code>POST /app/conductor/login</code>.</p>
+      </div>
+      <div class="bloque">
+        <h4>Reglas</h4>
+        <ul class="reglas">
+          <li>Código numérico de 6 dígitos: la app tiene 6 casillas que solo aceptan números. El plan maestro propone guardarlo 5 minutos.</li>
+          <li>La respuesta nunca trae el código. Hoy la app da el SMS por enviado si 3SL responde <code>status_sms: 202</code> o un campo <code>code</code>, lo que sugiere que 3SL devuelve el código al cliente.</li>
+          <li>El "código pendiente" que hoy se consulta aparte lo informa <a href="#cambiar">Cambiar vehículo activo</a> en su respuesta 403. Hoy, si esa consulta falla, la app asume que no hay código y sigue.</li>
+        </ul>
+        <h4>Errores</h4>
+        <div class="scroll"><table class="stack">
+          <thead><tr><th>HTTP</th><th>error</th><th>Qué hace la app</th></tr></thead>
+          <tbody>
+            <tr><td>422</td><td><code>sin_celular_propietario</code></td><td>"No encontramos el celular del propietario"</td></tr>
+            <tr><td>429</td><td><code>reenvio_muy_pronto</code></td><td>Espera <code>reenviar_en_segundos</code></td></tr>
+            <tr><td>409</td><td><code>no_requiere_autorizacion</code></td><td>Pasa directo al cambio</td></tr>
+          </tbody>
+        </table></div>
+      </div>
+    </div>
+  </article>
+
+  <article class="ficha" id="confirmar">
+    <header><h3>Confirmar código</h3><span class="estado nuevo">Nuevo</span></header>
+    <dl class="meta">
+      <dt>Ruta</dt><dd>Por definir · <code>POST</code></dd>
+      <dt>Reemplaza</dt><dd><code>PUT /api/vehiculo/validation</code> con <code>{cedula, placa, codigo}</code>. Si responde <code>status: true</code>, la app llama aparte a <code>POST /api/vehiculo/change</code>.</dd>
+      <dt>La app lo llama</dt><dd>Al completar las 6 casillas o con "Confirmar código".</dd>
+    </dl>
+    <div class="dos">
+      <div class="bloque">
+        <h4>Entrada</h4>
+        <p><code>placa</code> y <code>codigo</code> (6 dígitos).</p>
+        <h4>Salida</h4>
+        <p>Confirmar el código hace el cambio de vehículo y responde igual que <a href="#cambiar">Cambiar vehículo activo</a>. La app no hace otra llamada, y el código se consume: no queda una autorización guardada para después.</p>
+      </div>
+      <div class="bloque">
+        <h4>Errores</h4>
+        <div class="scroll"><table class="stack">
+          <thead><tr><th>HTTP</th><th>error</th><th>Qué hace la app</th></tr></thead>
+          <tbody>
+            <tr><td>422</td><td><code>codigo_incorrecto</code> + <code>intentos_restantes</code></td><td>"El código no es correcto"</td></tr>
+            <tr><td>422</td><td><code>codigo_expirado</code></td><td>Ofrece reenviar</td></tr>
+            <tr><td>429</td><td><code>demasiados_intentos</code></td><td>Bloquea y pide esperar</td></tr>
+            <tr><td>409</td><td><code>turno_activo</code></td><td>Explica que debe terminar el turno; el código no se consume</td></tr>
+            <tr><td>5xx o timeout</td><td>—</td><td>"No pudimos verificar el código", distinto de incorrecto</td></tr>
+          </tbody>
+        </table></div>
+      </div>
+    </div>
+  </article>
+
+  <article class="ficha" id="cambiar">
+    <header><h3>Cambiar vehículo activo</h3><span class="estado nuevo">Nuevo</span></header>
+    <dl class="meta">
+      <dt>Ruta</dt><dd>Por definir · <code>POST</code></dd>
+      <dt>Reemplaza</dt><dd><code>POST /api/mis-vehiculos</code> con <code>{numeroPlacaxxx, codigoTercerox}</code> (vincular) y luego <code>POST /api/vehiculo/change</code> con <code>{placa, cedula}</code> (activar)</dd>
+      <dt>La app lo llama</dt><dd>"Usar este vehículo" en la lista y en la búsqueda, y justo después de registrar un vehículo nuevo.</dd>
+    </dl>
+    <div class="dos">
+      <div class="bloque">
+        <h4>Entrada</h4>
+        <p><code>id</code> si viene de la lista, o <code>placa</code> si viene de la búsqueda.</p>
+        <h4>Reglas</h4>
+        <ul class="reglas">
+          <li><b>El servidor exige la autorización.</b> Si el conductor no es el propietario, responde 403 y no cambia nada: ese cambio solo se hace al <a href="#confirmar">confirmar el código</a>. Hoy esa decisión la toma la app, y con llamar directo a <code>/vehiculo/change</code> se la salta.</li>
+          <li><b>Un turno activo bloquea el cambio:</b> <code>409 turno_activo</code>, también al confirmar el código.</li>
+          <li>Vincula el vehículo si no estaba en la lista, en la misma operación. Si algo falla, no queda vinculado sin activar.</li>
+          <li>Idempotente: pedir el vehículo que ya está activo responde 200 sin cambios.</li>
+        </ul>
+      </div>
+      <div class="bloque">
+        <h4>Salida recomendada</h4>
+        <p>Una sesión nueva atada a la placa nueva, con los mismos campos que <code>POST /app/conductor/login/verificar</code>: <code>access_token</code>, <code>refresh_token</code>, <code>expira_at</code>, <code>refresh_expira_at</code>, <code>sesion_id</code>. Así el conductor no tiene que volver a iniciar sesión. Si se decide mantener el cierre de sesión, basta con <code>{ "sesion_cerrada": true }</code>.</p>
+        <h4>Errores</h4>
+        <div class="scroll"><table class="stack">
+          <thead><tr><th>HTTP</th><th>error</th><th>Qué hace la app</th></tr></thead>
+          <tbody>
+            <tr><td>403</td><td><code>requiere_autorizacion</code></td><td>Abre la verificación con <code>celular_enmascarado</code>, <code>codigo_enviado</code> y <code>reenviar_en_segundos</code> del cuerpo</td></tr>
+            <tr><td>404</td><td><code>vehiculo_no_existe</code></td><td>"No encontramos ese vehículo"</td></tr>
+            <tr><td>409</td><td><code>turno_activo</code></td><td>Explica que debe terminar el turno antes de cambiar de vehículo</td></tr>
+          </tbody>
+        </table></div>
+      </div>
+    </div>
+    <div class="ejemplo"><button class="copiar" type="button">Copiar</button><pre>HTTP 403
+{ "success": false, "error": "requiere_autorizacion",
+  "message": "El propietario debe autorizar el uso del vehículo.",
+  "data": { "celular_enmascarado": "300 ****** 9", "codigo_enviado": false, "reenviar_en_segundos": 0 } }</pre></div>
+  </article>
+
+  <article class="ficha" id="quitar">
+    <header><h3>Quitar vehículo de mi lista</h3><span class="estado nuevo">Nuevo</span></header>
+    <dl class="meta">
+      <dt>Ruta</dt><dd>Por definir · <code>DELETE</code> con el <code>id</code> de la lista</dd>
+      <dt>Reemplaza</dt><dd><code>DELETE /api/mis-vehiculos/1</code> con cuerpo <code>{numeroPlacaxxx, codigoTercerox}</code>. El <code>1</code> es fijo y no significa nada.</dd>
+      <dt>La app lo llama</dt><dd>Menú "…" de un vehículo que no está en uso → Eliminar → confirmar.</dd>
+    </dl>
+    <ul class="reglas">
+      <li>Solo desvincula al conductor: no borra el vehículo, sus documentos ni sus fotos.</li>
+      <li>No se puede quitar el vehículo activo: <code>409 vehiculo_activo</code>. La app no lo ofrece, pero el servidor debe impedirlo.</li>
+      <li>Idempotente: si ya no estaba, responde <code>204</code>. Éxito sin cuerpo: <code>204</code>.</li>
+    </ul>
+  </article>
+
+  <article class="ficha" id="registrar">
+    <header><h3>Registrar vehículo nuevo</h3><span class="estado nuevo">Nuevo</span></header>
+    <dl class="meta">
+      <dt>Ruta</dt><dd>Por definir · <code>POST</code></dd>
+      <dt>Reemplaza</dt><dd><code>POST /api/vehiculo</code>, hoy <b>sin autenticación</b>, y luego <code>POST /api/mis-vehiculos</code> para vincularlo</dd>
+      <dt>La app lo llama</dt><dd>Al guardar el formulario de una placa que no existe. Después sube las fotos y llama a Cambiar vehículo activo.</dd>
+    </dl>
+    <div class="dos">
+      <div class="bloque">
+        <h4>Entrada</h4>
+        <div class="scroll"><table class="stack">
+          <thead><tr><th>Campo nuevo</th><th>Hoy en 3SL</th><th>Regla</th></tr></thead>
+          <tbody>
+            <tr><td><code>placa</code></td><td><code>placa</code></td><td>6 caracteres A–Z y 0–9</td></tr>
+            <tr><td><code>modelo</code></td><td><code>modelo</code></td><td>Año de 4 dígitos</td></tr>
+            <tr><td><code>clase_vehiculo</code></td><td><code>claseVehiculo</code></td><td>Del catálogo</td></tr>
+            <tr><td><code>carroceria</code></td><td><code>carroceria</code></td><td>Debe pertenecer a la clase</td></tr>
+            <tr><td><code>marca</code></td><td><code>marca</code></td><td>Del catálogo</td></tr>
+            <tr><td><code>clase_linea</code></td><td><code>linea</code></td><td>Debe pertenecer a la marca</td></tr>
+            <tr><td><code>color</code></td><td><code>color</code></td><td>Del catálogo</td></tr>
+            <tr><td><code>placa_trailer</code></td><td><code>remolque</code></td><td>Obligatoria solo si la clase es articulada</td></tr>
+            <tr><td><code>proveedor_gps</code></td><td><code>empresaSatelital</code></td><td>Obligatorio</td></tr>
+            <tr><td><code>usuario_gps</code></td><td><code>usuarioSatelital</code></td><td>Obligatorio</td></tr>
+            <tr><td><code>clave_gps</code></td><td><code>claveSatelital</code></td><td>Obligatoria; se guarda cifrada</td></tr>
+            <tr><td><code>cedula_propietario</code></td><td><code>codigoPropietario</code></td><td>Opcional. Si no viene, el propietario es el conductor</td></tr>
+          </tbody>
+        </table></div>
+        <p class="nota">Los nombres nuevos son los de <code>DatosVehiculoTramite</code>, que el backend ya recibe en el registro de conductores. Hoy los catálogos viajan por nombre, igual que en ese registro.</p>
+      </div>
+      <div class="bloque">
+        <h4>Reglas</h4>
+        <ul class="reglas">
+          <li>Registra y vincula al conductor en una sola operación.</li>
+          <li>La clave del GPS nunca se devuelve en ninguna respuesta.</li>
+          <li>Si no se indica propietario, el propietario es el conductor de la sesión. Hoy la app no pide propietario y envía la cédula del conductor en <code>codigoPropietario</code>; con el contrato nuevo no la envía.</li>
+          <li>Hoy la app no envía fechas de SOAT y técnico-mecánica ni cuenta del GPS; no son obligatorias.</li>
+        </ul>
+        <h4>Salida</h4>
+        <p><code>201</code> con <code>id</code> y <code>placa</code>.</p>
+        <h4>Errores</h4>
+        <div class="scroll"><table class="stack">
+          <thead><tr><th>HTTP</th><th>error</th><th>Qué hace la app</th></tr></thead>
+          <tbody>
+            <tr><td>409</td><td><code>vehiculo_ya_existe</code></td><td>Vuelve a la búsqueda para usarlo</td></tr>
+            <tr><td>422</td><td><code>datos_invalidos</code> + campo</td><td>Marca el campo</td></tr>
+          </tbody>
+        </table></div>
+      </div>
+    </div>
+  </article>
+
+  <article class="ficha" id="fotos">
+    <header><h3>Subir fotos del vehículo</h3><span class="estado nuevo">Nuevo</span></header>
+    <dl class="meta">
+      <dt>Ruta</dt><dd>Por definir · <code>POST</code></dd>
+      <dt>Reemplaza</dt><dd><code>POST https://api.aldialogistica.com/api/documento</code> con <code>{files: [{codigo, tipo, tipoRegistro, data64}]}</code>, autenticado con <b>credenciales de servicio enviadas desde la app</b> (deuda de la Fase 0)</dd>
+      <dt>La app lo llama</dt><dd>Después de registrar. Si falla, la app ofrece "Reintentar" solo las fotos o "Seguir sin fotos".</dd>
+    </dl>
+    <div class="dos">
+      <div class="bloque">
+        <h4>Entrada: <code>id</code> del vehículo y una lista de archivos</h4>
+        <div class="scroll"><table class="stack">
+          <thead><tr><th>tipo</th><th>Qué es</th><th>Se guarda con</th></tr></thead>
+          <tbody>
+            <tr><td><code>fotovehi1</code></td><td>Foto frontal del vehículo (obligatoria)</td><td>Placa del vehículo</td></tr>
+            <tr><td><code>fotoremol</code></td><td>Foto del remolque (opcional)</td><td>Placa del remolque</td></tr>
+            <tr><td><code>tarjePro1</code></td><td>Tarjeta de propiedad del remolque, frente (opcional)</td><td>Placa del remolque</td></tr>
+            <tr><td><code>tarjePro2</code></td><td>Tarjeta de propiedad del remolque, reverso (opcional)</td><td>Placa del remolque</td></tr>
+          </tbody>
+        </table></div>
+        <p class="nota">Cada archivo: <code>{ "tipo": "fotovehi1", "data64": "data:image/webp;base64,…" }</code>, el mismo formato de <code>/app/tramites/{id}/archivos</code>. La app las comprime a 1024 px como máximo, en WebP con calidad 0,8.</p>
+      </div>
+      <div class="bloque">
+        <h4>Reglas</h4>
+        <ul class="reglas">
+          <li>Bearer de la sesión; el servidor verifica que el vehículo esté en la lista del conductor.</li>
+          <li>Validar el tipo real del archivo (WebP o JPEG) y fijar un tamaño máximo por archivo.</li>
+          <li>Subir otra foto del mismo tipo reemplaza la anterior, así reintentar no duplica.</li>
+          <li>Responder el resultado por archivo, para que la app sepa cuál reintentar.</li>
+          <li>Las fotos del remolque solo se aceptan si la clase es articulada y hay <code>placa_trailer</code>.</li>
+        </ul>
+      </div>
+    </div>
+  </article>
+
+  <article class="ficha" id="catalogos">
+    <header><h3>Catálogos del formulario</h3><span class="estado ajuste">Ya existe · ajustar</span></header>
+    <dl class="meta">
+      <dt>Ruta</dt><dd><code>GET /app/catalogos/{nombre}</code>, ya en uso en el registro de conductores (<code>CatalogosAppApi</code>)</dd>
+      <dt>Reemplaza</dt><dd>6 GET a 3SL con Bearer: <code>/clasevehiculo?estado=1</code>, <code>/marcavehiculo</code>, <code>/carroceriavehiculo?clase={id}</code>, <code>/claselinea?codigoMarca={id}</code>, <code>/color?estado=1</code>, <code>/satelital?estado=1</code></dd>
+      <dt>La app lo llama</dt><dd>Al abrir el formulario (clase, marca, color, GPS) y al elegir clase o marca (carrocería, línea). Guarda cada lista en memoria durante la sesión.</dd>
+    </dl>
+    <div class="scroll"><table class="stack">
+      <thead><tr><th>Catálogo nuevo</th><th>Hoy en 3SL</th><th>Estado</th><th>Qué falta</th></tr></thead>
+      <tbody>
+        <tr><td><code>clasevehiculo</code></td><td><code>/clasevehiculo</code></td><td><span class="estado ajuste">Ajustar</span></td><td>Agregar <code>articulado: boolean</code>. Hoy sale de <code>tipoxxVehiculo === "ARTICULADO"</code> y decide si se pide el remolque.</td></tr>
+        <tr><td><code>carroceria</code></td><td><code>/carroceriavehiculo?clase=</code></td><td><span class="estado ajuste">Ajustar</span></td><td>Aceptar <code>?clase={id}</code>. Hoy no filtra y el formulario mostraría carrocerías de otras clases.</td></tr>
+        <tr><td><code>claselinea</code></td><td><code>/claselinea?codigoMarca=</code></td><td><span class="estado listo">Listo</span></td><td>Ya acepta <code>?marca={id}</code>.</td></tr>
+        <tr><td><code>marcavehiculo</code></td><td><code>/marcavehiculo</code></td><td><span class="estado listo">Listo</span></td><td>—</td></tr>
+        <tr><td><code>color</code></td><td><code>/color?estado=1</code></td><td><span class="estado listo">Listo</span></td><td>Confirmar que solo trae activos.</td></tr>
+        <tr><td><code>proveedorgps</code></td><td><code>/satelital?estado=1</code></td><td><span class="estado listo">Listo</span></td><td>Confirmar que solo trae activos.</td></tr>
+      </tbody>
+    </table></div>
+    <p class="nota">Formato actual: <code>{ "success": true, "data": [{ "id": 7, "nombre": "TRACTOCAMION" }] }</code>. Hoy la llamada de líneas a 3SL manda <code>codigoLinea</code> sin <code>=</code>; con el catálogo nuevo ese error desaparece.</p>
+  </article>
+
+  </div>
+</section>
+
+<section class="band" id="decisiones" aria-labelledby="t-dec" style="background:var(--panel)">
+  <div class="wrap">
+    <h2 id="t-dec">Decisiones del contrato</h2>
+    <p>Respondidas el 10 de diciembre de 2026. Las rutas las defines tú; el informe de avance del desacople proponía <code>/app/vehiculos</code> y <code>/app/vehiculos/cambiar</code> como referencia.</p>
+    <div class="scroll"><table class="stack">
+      <thead><tr><th>Pregunta</th><th>Decisión</th><th>Dónde se refleja</th></tr></thead>
+      <tbody>
+        <tr><td>¿Qué es <code>codigoTercerox</code>?</td><td>El número de documento de la persona. Es del backend legacy y se retira.</td><td><a href="#listar">Listar</a>: el servidor calcula <code>requiere_autorizacion</code></td></tr>
+        <tr><td>Al registrar, ¿quién queda como propietario?</td><td>Si no se indica un propietario, el propietario es el conductor.</td><td><a href="#registrar">Registrar</a>: <code>cedula_propietario</code> opcional</td></tr>
+        <tr><td>¿Confirmar el código hace el cambio?</td><td>Sí.</td><td><a href="#confirmar">Confirmar código</a> responde como Cambiar; la autorización se consume ahí</td></tr>
+        <tr><td>¿Un turno activo bloquea el cambio de vehículo?</td><td>Sí.</td><td><a href="#cambiar">Cambiar</a> y <a href="#confirmar">Confirmar</a>: <code>409 turno_activo</code></td></tr>
+        <tr><td>¿A qué backend va la migración?</td><td><code>https://api.aldialogistica.com/api</code>. Todo lo de 3SL es legacy.</td><td><a href="#comunes">Reglas comunes</a></td></tr>
+      </tbody>
+    </table></div>
+    <p class="nota">La especificación del 15 de diciembre cerró las dos que quedaban: el cambio de vehículo no cierra la sesión ni emite tokens nuevos, y los catálogos viajan por nombre. También cambió una: confirmar el código abre la solicitud y ya no hace el cambio.</p>
+  </div>
+</section>
+
+<footer class="band" style="padding-top:0">
+  <div class="wrap">
+    <p>Inventario del 9 de diciembre de 2026, actualizado el 10 con las decisiones del contrato y el 15 con lo implementado en la app. Hecho a partir del código de la app (<code>domain/mis-vehiculos.api.ts</code>, <code>domain/vehiculo.api.ts</code>, <code>core/services/registro.service.ts</code> y <code>user.service.ts</code>). Los ejemplos usan placas y teléfonos inventados.</p>
+  </div>
+</footer>
+
+<script>
+{
+  for (const b of document.querySelectorAll('.copiar')) {
+    b.addEventListener('click', async () => {
+      const texto = b.nextElementSibling ? b.nextElementSibling.textContent : '';
+      try { await navigator.clipboard.writeText(texto); b.textContent = 'Copiado'; }
+      catch (e) { b.textContent = 'No se pudo copiar'; }
+      setTimeout(() => { b.textContent = 'Copiar'; }, 1800);
+    });
+  }
+  const etiquetar = () => {
+    for (const c of document.querySelectorAll('.stack td:not([data-l])')) {
+      let i = 0, p = c;
+      while ((p = p.previousElementSibling)) i += p.colSpan;
+      const cab = c.closest('table').rows[0].cells[i];
+      c.dataset.l = cab ? cab.textContent : '';
+    }
+  };
+  etiquetar();
+}
+</script>
+</body>
+</html>

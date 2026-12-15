@@ -2,7 +2,6 @@ import { NgModule } from '@angular/core';
 import { NoPreloading, RouterModule, Routes } from '@angular/router';
 import { LoginGuard } from './guard/login.guard';
 import { DashboardComponent } from './features/dashboard/dashboard.component';
-import { VehiculoComponent } from './features/vehiculo/vehiculo.component';
 
 const routes: Routes = [
   {
@@ -45,7 +44,7 @@ const routes: Routes = [
   },
   {
     path: 'vehiculos',
-    component: VehiculoComponent,
+    loadChildren: () => import('./features/vehiculos/vehiculos.module').then( m => m.VehiculosModule),
     canActivate: [LoginGuard]
   }
 ];

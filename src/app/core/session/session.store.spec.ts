@@ -193,4 +193,62 @@ describe('SessionStore (sesión REGISTRO en memoria y aislamiento)', () => {
       tramiteId: null
     });
   });
+
+  describe('getCedulaConductor y getPlacaActiva', () => {
+    it('sin sesión Aldia leen las claves heredadas de 3SL, sin comillas y la placa en mayúsculas', () => {
+      localStorage.setItem('conductor', `"${FICTITIOUS_LEGACY_CONDUCTOR}"`);
+      localStorage.setItem('placa', '"zzz999"');
+
+      expect(store.getCedulaConductor()).toBe(FICTITIOUS_LEGACY_CONDUCTOR);
+      expect(store.getPlacaActiva()).toBe(FICTITIOUS_LEGACY_PLACA);
+    });
+
+    it('con sesión Aldia usan la cédula y la placa de la sesión', () => {
+      localStorage.setItem('conductor', FICTITIOUS_LEGACY_CONDUCTOR);
+      localStorage.setItem('placa', FICTITIOUS_LEGACY_PLACA);
+
+      store.setAldiaRegistroSession(buildRegistroResult(), FICTITIOUS_CEDULA, FICTITIOUS_PLACA_RAW);
+
+      expect(store.getCedulaConductor()).toBe(FICTITIOUS_CEDULA);
+      expect(store.getPlacaActiva()).toBe(FICTITIOUS_PLACA);
+    });
+
+    it('devuelven cadena vacía si no hay datos', () => {
+      expect(store.getCedulaConductor()).toBe('');
+      expect(store.getPlacaActiva()).toBe('');
+    });
+  });
+
+  describe('actualizarPlacaActiva', () => {
+    const datosActiva = (): VerificarCodigoData => ({
+      access_token: FICTITIOUS_ACCESS_TOKEN,
+      token_type: 'Bearer',
+      expira_at: futureIso(60),
+      refresh_token: FICTITIOUS_REFRESH_TOKEN,
+      refresh_expira_at: futureIso(360),
+      sesion_id: 88,
+      conductor: { nombre: FICTITIOUS_CONDUCTOR_NAME, placa: FICTITIOUS_PLACA }
+    });
+
+    it('cambia solo la placa y la sesión sigue abierta', () => {
+      store.setAldiaSession(datosActiva(), FICTITIOUS_CEDULA, FICTITIOUS_PLACA_RAW);
+
+      store.actualizarPlacaActiva('zzz-999');
+
+      expect(store.getPlacaActiva()).toBe('ZZZ999');
+      expect(localStorage.getItem('placa')).toBe('ZZZ999');
+      expect(store.accessToken).toBe(FICTITIOUS_ACCESS_TOKEN);
+      expect(store.isActiveConductorSession()).toBeTrue();
+      expect(new SessionStore(storageService).getPlacaActiva()).toBe('ZZZ999');
+    });
+
+    it('no hace nada en una sesión de registro', () => {
+      store.setAldiaRegistroSession(buildRegistroResult(), FICTITIOUS_CEDULA, FICTITIOUS_PLACA_RAW);
+
+      store.actualizarPlacaActiva('ZZZ999');
+
+      expect(store.getPlacaActiva()).toBe(FICTITIOUS_PLACA);
+      expect(localStorage.getItem('placa')).toBeNull();
+    });
+  });
 });

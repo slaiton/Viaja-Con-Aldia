@@ -11,13 +11,11 @@ import { AuthService } from '@core/services/auth.service';
 import { AuthInterceptor } from '@core/interceptors/auth.interceptor';
 import { DashboardComponent } from './features/dashboard/dashboard.component';
 import { TipoDocumentoDirective } from './directives/tipo-documento.directive';
-import { VehiculoComponent } from './features/vehiculo/vehiculo.component';
-import { AutocompleteLibModule } from 'angular-ng-autocomplete';
 import { EmptyScreenComponent } from './features/empty-screen/empty-screen.component';
 import { SharedModule } from './shared/shared.module';
 
 @NgModule({
-  declarations: [AppComponent, DashboardComponent, TipoDocumentoDirective, VehiculoComponent, EmptyScreenComponent],
+  declarations: [AppComponent, DashboardComponent, TipoDocumentoDirective, EmptyScreenComponent],
   imports: [
     BrowserModule,
     IonicModule.forRoot(),
@@ -25,7 +23,6 @@ import { SharedModule } from './shared/shared.module';
     ReactiveFormsModule,
     HttpClientModule,
     RouterModule,
-    AutocompleteLibModule,
     SharedModule
   ],
   providers: [
