@@ -64,7 +64,8 @@ export class FormularioVehiculoFacade implements OnDestroy {
 
   /**
    * Carga los catálogos base y las líneas de la marca que ya esté puesta, que llega por nombre.
-   * Si alguno llega vacío se toma como fallo y se vuelve a pedir al reintentar.
+   * Si uno indispensable llega vacío se toma como fallo y se vuelve a pedir al reintentar. Color y empresa
+   * de GPS pueden no estar publicados en Aldia: sin ellos el formulario igual se puede enviar.
    */
   async cargarCatalogos(marcaActual: string | null = null): Promise<void> {
     if (this.estado.cargando.base) {
@@ -88,7 +89,7 @@ export class FormularioVehiculoFacade implements OnDestroy {
       this.actualizar({
         catalogos: { ...this.estado.catalogos, ...base },
         cargando: { ...this.estado.cargando, base: false },
-        errorCatalogos: Object.values(base).some((opciones) => opciones.length === 0),
+        errorCatalogos: [base.clases, base.marcas, base.carrocerias].some((opciones) => opciones.length === 0),
       });
       const nombre = marcaActual?.toUpperCase();
       const marca = base.marcas.find((opcion) => opcion.nombre.toUpperCase() === nombre);

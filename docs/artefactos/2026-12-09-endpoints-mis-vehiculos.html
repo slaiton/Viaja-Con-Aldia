@@ -97,7 +97,7 @@ footer{color:var(--muted);font-size:14px}
       <li><b>0</b><span>llamadas a 3SL en Mis vehículos (antes 15)</span></li>
       <li><b>6</b><span>endpoints de vehículos de Aldia en uso</span></li>
       <li><b>6</b><span>necesidades que aún dependen de 3SL</span></li>
-      <li><b>3</b><span>puntos del contrato por confirmar</span></li>
+      <li><b>5</b><span>puntos por confirmar con el backend</span></li>
     </ul>
   </div>
 </header>
@@ -111,16 +111,31 @@ footer{color:var(--muted);font-size:14px}
       <tbody>
         <tr><td>Listar</td><td><code>GET /app/conductor/vehiculos</code></td><td>Guarda una copia de 24 h para ver la lista sin conexión</td></tr>
         <tr><td>Ficha por placa</td><td><code>GET /app/vehiculos/{placa}</code></td><td>Solo al confirmar la placa; un 404 permite agregarla</td></tr>
-        <tr><td>Validar o reenviar código</td><td><code>POST /app/conductor/vehiculos/validar</code></td><td>El backend decide si hace falta el código</td></tr>
-        <tr><td>Confirmar código</td><td><code>POST /app/conductor/vehiculos/validar/codigo</code></td><td>Abre la solicitud; ya no cambia el vehículo en uso</td></tr>
+        <tr><td>Validar o reenviar código</td><td><code>POST /app/conductor/vehiculos/validar</code></td><td>Con <code>agregado: true</code> ya quedó en la lista y pregunta si lo quiere usar. Con <code>requiere_codigo: true</code> pide el código. Si no, abre la solicitud</td></tr>
+        <tr><td>Confirmar código</td><td><code>POST /app/conductor/vehiculos/validar/codigo</code></td><td>Agrega el vehículo sin solicitud. Si el conductor venía de «Usar», completa el cambio</td></tr>
         <tr><td>Quitar</td><td><code>DELETE /app/conductor/vehiculos/{placa}</code></td><td>Avisa si también se cancela la solicitud</td></tr>
-        <tr><td>Usar</td><td><code>POST /app/conductor/vehiculo-actual</code></td><td>Cambia la placa de la sesión sin cerrarla</td></tr>
-        <tr><td>Enviar la solicitud</td><td><code>/app/tramites/{id}</code>: ítems, archivos y enviar</td><td>Guarda siempre el ítem <code>vehiculo</code>, aunque vaya vacío</td></tr>
+        <tr><td>Usar</td><td><code>POST /app/conductor/vehiculo-actual</code></td><td>Cambia la placa de la sesión sin cerrarla. Con <code>403 CODIGO_PROPIETARIO_REQUERIDO</code> pide el código y repite la llamada</td></tr>
+        <tr><td>Enviar la solicitud</td><td><code>/app/tramites/{id}</code>: ítems, archivos y enviar</td><td>Solo para placas que no existen en Aldia. Muestra las condiciones únicamente si responde <code>422 CONDICIONES_NO_ACEPTADAS</code></td></tr>
         <tr><td>Catálogos</td><td><code>GET /app/catalogos/{nombre}</code></td><td>Los mismos del registro de conductores</td></tr>
       </tbody>
     </table></div>
+    <h3 style="margin-top:26px">Cuándo pide código o solicitud</h3>
+    <p>Flujo definido el 15 de diciembre. «Hoy» es el mismo día calendario: vence a medianoche. Ni agregar un vehículo que ya existe ni usarlo piden aceptar términos.</p>
+    <div class="scroll"><table class="stack">
+      <thead><tr><th>Vehículo</th><th>Agregar</th><th>Usar</th></tr></thead>
+      <tbody>
+        <tr><td>No existe en Aldia</td><td>Solicitud con revisión</td><td>Cuando Aldia la apruebe</td></tr>
+        <tr><td>Existe, sin conductor</td><td>Directo</td><td>Directo</td></tr>
+        <tr><td>El conductor es el propietario</td><td>Directo</td><td>Directo</td></tr>
+        <tr><td>Tiene otro conductor, sin código validado hoy</td><td>Código al propietario</td><td>Código al propietario</td></tr>
+        <tr><td>Tiene otro conductor, con código validado hoy</td><td>Directo</td><td>Directo</td></tr>
+      </tbody>
+    </table></div>
+    <p style="margin-top:14px">Si otra persona tenía el vehículo activo en la app, el backend le cierra la sesión. Esa persona llega al login con el aviso «Tu sesión terminó. Si tu vehículo fue asignado a otro conductor, comunícate con Aldia».</p>
     <h3 style="margin-top:26px">Por confirmar</h3>
     <ul class="reglas">
+      <li><b>Despliegue del flujo nuevo.</b> En la copia local del backend, estos cambios y su script SQL están sin commitear. Con la versión anterior de <code>validar</code>, la app sigue funcionando, pero abre una solicitud para todos los vehículos.</li>
+      <li><b>Condiciones en la solicitud.</b> El backend todavía las exige para enviar cualquier trámite. Para quitarlas también ahí debe retirar esa validación; la app no necesita cambios.</li>
       <li><b>Tarjeta de propiedad.</b> La app anterior subía <code>tarjePro1</code> y <code>tarjePro2</code>. La especificación no dice con qué tipo enviarlas, así que hoy no se piden.</li>
       <li><b>Tipos de foto.</b> Se usan los propuestos: <code>vista_frontal</code> en <code>vehiculo</code> y <code>foto_trailer</code> en <code>trailer</code>.</li>
       <li><b>Turno activo.</b> El 10 de diciembre se decidió que bloquea el cambio de vehículo, pero la especificación no trae un código de error para ese caso. Si llega uno, la app muestra su mensaje.</li>
@@ -527,7 +542,7 @@ footer{color:var(--muted);font-size:14px}
         <tr><td>¿A qué backend va la migración?</td><td><code>https://api.aldialogistica.com/api</code>. Todo lo de 3SL es legacy.</td><td><a href="#comunes">Reglas comunes</a></td></tr>
       </tbody>
     </table></div>
-    <p class="nota">La especificación del 15 de diciembre cerró las dos que quedaban: el cambio de vehículo no cierra la sesión ni emite tokens nuevos, y los catálogos viajan por nombre. También cambió una: confirmar el código abre la solicitud y ya no hace el cambio.</p>
+    <p class="nota">La especificación del 15 de diciembre cerró las dos que quedaban: el cambio de vehículo no cierra la sesión ni emite tokens nuevos, y los catálogos viajan por nombre. También cambió una: confirmar el código agrega el vehículo a la lista, y el cambio se hace aparte con <code>vehiculo-actual</code>.</p>
   </div>
 </section>
 

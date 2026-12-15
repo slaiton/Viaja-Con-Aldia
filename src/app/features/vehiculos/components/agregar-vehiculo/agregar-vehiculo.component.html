@@ -60,28 +60,12 @@
         <p *ngIf="descripcion" class="vista-previa-detalle">{{ descripcion }}</p>
       </div>
 
-      <ng-container *ngIf="vm.corrigiendo; else nuevo">
-        <div class="motivo">
-          <h2>Por qué la rechazaron</h2>
-          <p>{{ vm.motivoRechazo || 'Aldia no dejó un motivo. Comunícate con ellos antes de corregirla.' }}</p>
-        </div>
-        <p class="texto">
-          Abriremos una solicitud nueva con los datos que ya habías escrito. Las fotos hay que tomarlas otra vez.
-        </p>
-      </ng-container>
-      <ng-template #nuevo>
-        <app-vehiculo-documentos
-          *ngIf="vm.ficha as ficha; else sinFicha"
-          [documentos]="ficha.documentos"
-        ></app-vehiculo-documentos>
-        <ng-template #sinFicha>
-          <p class="texto">Esta placa no está registrada en Aldia, pero puedes agregarla con sus datos y una foto.</p>
-        </ng-template>
-      </ng-template>
-      <p class="texto texto-suave">
-        Aldia revisa la solicitud antes de que puedas usar el vehículo. Si otra persona debe autorizarlo, le enviaremos
-        un código por WhatsApp al propietario.
-      </p>
+      <div *ngIf="vm.corrigiendo" class="motivo">
+        <h2>Por qué la rechazaron</h2>
+        <p>{{ vm.motivoRechazo || 'Aldia no dejó un motivo. Comunícate con ellos antes de corregirla.' }}</p>
+      </div>
+      <app-vehiculo-documentos *ngIf="vm.ficha as ficha" [documentos]="ficha.documentos"></app-vehiculo-documentos>
+      <p class="texto">{{ explicacion }}</p>
 
       <p *ngIf="vm.error" class="aviso-error" role="alert">{{ vm.error }}</p>
       <ng-container *ngIf="{ segundos: (espera$ | async) ?? 0 } as espera">
@@ -97,7 +81,7 @@
         </ion-button>
       </ng-container>
       <ion-button
-        *ngIf="!vm.corrigiendo"
+        *ngIf="puedeVolver"
         expand="block"
         fill="clear"
         class="boton-principal"
@@ -112,16 +96,37 @@
       *ngSwitchCase="'codigo'"
       [placa]="vm.placa"
       [codigo]="vm.codigo"
+      [paraUsar]="vm.intencion === 'usar'"
       (confirmar)="confirmarCodigo.emit($event)"
       (reenviar)="validar.emit()"
     ></app-verificacion-codigo>
+
+    <section *ngSwitchCase="'agregado'" class="paso resultado" role="status">
+      <ion-icon name="checkmark-circle" class="icono-ok" aria-hidden="true"></ion-icon>
+      <app-plate-badge [placa]="vm.placa" size="lg"></app-plate-badge>
+      <ng-container *ngIf="vm.intencion === 'agregar'; else autorizado">
+        <h2>Ya está en tu lista</h2>
+        <p class="texto">¿Quieres usar este vehículo ahora?</p>
+        <p class="texto texto-suave">Si otro conductor lo está usando, dejará de tenerlo.</p>
+      </ng-container>
+      <ng-template #autorizado>
+        <h2>Ya puedes usar este vehículo</h2>
+        <p *ngIf="vm.ocupado" class="texto">Estamos haciendo el cambio.</p>
+      </ng-template>
+      <p *ngIf="vm.error" class="aviso-error" role="alert">{{ vm.error }}</p>
+      <ion-button expand="block" class="boton-principal" [disabled]="vm.ocupado" (click)="usar.emit()">
+        <ion-spinner *ngIf="vm.ocupado" slot="start" name="crescent"></ion-spinner>
+        {{ vm.ocupado ? 'Cambiando de vehículo…' : 'Usar ahora' }}
+      </ion-button>
+      <ion-button expand="block" fill="clear" class="boton-principal" [disabled]="vm.ocupado" (click)="cerrar.emit()">
+        Ahora no
+      </ion-button>
+    </section>
 
     <section *ngSwitchCase="'formulario'" class="paso">
       <app-plate-badge [placa]="vm.placa" size="md"></app-plate-badge>
       <app-vehiculo-form
         [vm]="formulario"
-        [oficial]="vm.oficial"
-        [abrirDatos]="vm.corrigiendo"
         [inicial]="vm.datosIniciales"
         [fotosCargadas]="vm.fotosCargadas"
         [guardando]="vm.enviando"
@@ -140,7 +145,7 @@
       (reintentar)="pedirCondiciones.emit()"
     ></app-condiciones-generales>
 
-    <section *ngSwitchCase="'revision'" class="paso revision" role="status">
+    <section *ngSwitchCase="'revision'" class="paso resultado" role="status">
       <ion-icon name="time-outline" aria-hidden="true"></ion-icon>
       <app-plate-badge [placa]="vm.placa" size="lg"></app-plate-badge>
       <h2>Aldia está revisando tu solicitud</h2>

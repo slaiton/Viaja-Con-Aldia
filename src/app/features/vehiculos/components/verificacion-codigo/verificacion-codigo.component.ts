@@ -24,6 +24,8 @@ export const LONGITUD_CODIGO = 6;
 export class VerificacionCodigoComponent implements OnChanges {
   @Input({ required: true }) placa = '';
   @Input({ required: true }) codigo!: CodigoVm;
+  /** Al confirmar el código también se hace el cambio de vehículo. */
+  @Input() paraUsar = false;
   @Output() confirmar = new EventEmitter<string>();
   @Output() reenviar = new EventEmitter<void>();
 

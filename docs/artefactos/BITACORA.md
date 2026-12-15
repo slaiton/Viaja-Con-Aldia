@@ -17,6 +17,28 @@ Plantilla:
 ---
 
 
+## 2026-12-15 · Mis vehículos: agregar y usar directo, código solo si hay otro conductor
+
+- **Pedido:** aplicar el flujo nuevo para agregar y cambiar de vehículo, y no pedir aceptación de términos al terminar el cambio. Se usó la tabla de la persona y, como el texto pegado se cortaba en "Reglas que definí yo", la especificación de la copia local de `Aldia-Backend` (solo lectura).
+- **Cambios en Mis vehículos:**
+  - `domain/vehiculo.dto.ts`, `vehiculo.mapper.ts`, `vehiculo-error.mapper.ts` y `core/models/vehiculo.model.ts`: la validación termina en `agregado`, `codigo` o `tramite`; nuevo código de error `CODIGO_PROPIETARIO_REQUERIDO`. Se eliminó `datosDeFicha`.
+  - `features/vehiculos/agregar-vehiculo.facade.ts`: agregar directo pregunta "¿Quieres usar este vehículo ahora?". "Usar" con 403 pide el código y, al confirmarlo, completa el cambio sin volver a preguntar. El estado pasó a `services/agregar-vehiculo.store.ts` y la solicitud a `solicitud-vehiculo.facade.ts`.
+  - Solicitud solo para placas que no existen en Aldia. Se quitó del formulario el modo "Aldia ya tiene los datos". Color y empresa de GPS se exigen solo si su catálogo tiene opciones; antes, un catálogo sin publicar impedía enviar.
+  - Términos: ya no se piden al agregar ni al usar. La pantalla queda solo como respuesta a `422 CONDICIONES_NO_ACEPTADAS` al enviar la solicitud de una placa nueva, porque `AppTramiteService::enviar` todavía los exige.
+- **Cambios en la sesión:** `core/session/cierre-sesion.ts` (nuevo), `auth.interceptor.ts` y `features/login/pages/login.page.*`: cuando el servidor cierra la sesión, el login explica el motivo al conductor. Un cierre normal no muestra el aviso.
+- **Documentación:** `2026-12-09-endpoints-mis-vehiculos.html` con la tabla del flujo y los puntos por confirmar.
+- **Verificación:**
+  - `npm run build` sin errores. Suite completa: 258 pasan y 21 fallan. Pasan todas las de vehículos, sesión e interceptor. De las que fallan, 18 son las mismas ajenas de antes y 3 son nuevas, de `turnos` y `tramite-registro` (ver Pendiente).
+  - Navegador, 375 × 812 px, con sesión y respuestas inventadas: los cinco casos de la tabla, código malo y bueno, "Usar ahora", "Ahora no", "Usar" con 403 hasta llegar a Inicio, placa que ya está en uso, solicitud sin color ni empresa de GPS y aviso del login. No apareció la pantalla de términos en ningún caso.
+  - **No se probó** con una cuenta real, contra el backend nuevo ni en un teléfono. Lint no se corrió: sigue roto desde antes (ESLint 10 con `.eslintrc.json`).
+- **Pendiente:**
+  - Confirmar que el backend nuevo y su script SQL (`2026_12_14_app_conductor_cambio_vehiculo.sql`) estén en producción: en la copia local aparecen sin commitear. Con la versión anterior, `validar` sigue abriendo solicitud para todos los vehículos.
+  - Decidir si el backend retira la exigencia de condiciones al enviar la solicitud de una placa nueva.
+  - Tres pruebas de `turnos` y `tramite-registro` empezaron a fallar con los commits de hoy en esos módulos: dos de `TurnoFacade` sobre la relectura de destinos al reenturnar y una de `TramiteRegistroFacade` ("no debe pedir consentimientos para un trámite ENVIADO"). No se tocaron.
+  - `AGENTS.md` (secciones 1, 4 y 14) pide leer y actualizar `docs/ARQUITECTURA_APP_Y_FLUJOS.md`, pero ese archivo no existe en el repositorio ni en su historial.
+  - Siguen abiertos los puntos de la entrada "Mis vehículos sobre el backend de Aldia, sin 3SL".
+- **Commit sugerido:** `feat(vehiculos): agregar y usar vehículos sin trámite, con código del propietario solo si hay otro conductor`
+
 ## 2026-12-15 · Corregir estado de consentimientos del trámite
 
 - **Pedido:** reparar el flujo de registro que dejó de cargar tras la resolución de conflictos.

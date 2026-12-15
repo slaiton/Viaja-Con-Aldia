@@ -125,6 +125,14 @@ describe('VehiculosFacade', () => {
       expect(session.actualizarPlacaActiva).toHaveBeenCalledOnceWith('BBB222');
     });
 
+    it('si falta el código del propietario lo avisa sin tocar la sesión ni recargar', async () => {
+      api.usar.and.returnValue(fallo(403, CodigoErrorVehiculo.CodigoPropietarioRequerido));
+      expect((await facade.usar('BBB222'))?.codigo).toBe(CodigoErrorVehiculo.CodigoPropietarioRequerido);
+      expect(session.actualizarPlacaActiva).not.toHaveBeenCalled();
+      expect(api.listar).toHaveBeenCalledTimes(1);
+      expect((await vm()).placaOcupada).toBeNull();
+    });
+
     it('VEHICULO_OCUPADO devuelve el mensaje y no toca la sesión', async () => {
       api.usar.and.returnValue(fallo(409, 'VEHICULO_OCUPADO'));
       expect((await facade.usar('BBB222'))?.mensaje).toBe('Texto de VEHICULO_OCUPADO');

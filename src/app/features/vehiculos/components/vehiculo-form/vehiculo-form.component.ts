@@ -19,10 +19,7 @@ const FOTO_YA_CARGADA = 'Ya la cargaste. Tómala de nuevo solo si quieres cambia
 /** Los catálogos viajan por nombre, así que basta el nombre para mostrar un valor ya conocido. */
 const comoOpcion = (nombre: string | undefined): OpcionCatalogo | null => (nombre ? { id: '', nombre } : null);
 
-/**
- * Datos de la solicitud de un vehículo. Si Aldia ya tiene el vehículo, se puede enviar sin escribir nada
- * y los campos solo aparecen al elegir "Cambiar los datos". No inyecta servicios.
- */
+/** Datos y fotos de un vehículo que no existe en Aldia. No inyecta servicios. */
 @Component({
   selector: 'app-vehiculo-form',
   templateUrl: './vehiculo-form.component.html',
@@ -31,10 +28,6 @@ const comoOpcion = (nombre: string | undefined): OpcionCatalogo | null => (nombr
 })
 export class VehiculoFormComponent implements OnInit, OnChanges {
   @Input({ required: true }) vm!: FormularioVehiculoVm;
-  /** Aldia ya tiene los datos del vehículo. */
-  @Input() oficial = false;
-  /** Muestra los campos de una vez, aunque Aldia ya tenga los datos. Se usa al corregir. */
-  @Input() abrirDatos = false;
   @Input() inicial: Partial<DatosSolicitudVehiculo> = {};
   @Input() fotosCargadas: readonly FotoVehiculoClave[] = [];
   @Input() guardando = false;
@@ -45,12 +38,11 @@ export class VehiculoFormComponent implements OnInit, OnChanges {
   @Output() tomarFoto = new EventEmitter<FotoVehiculoClave>();
   /** Lleva el nombre de la marca actual, para traer también sus líneas. */
   @Output() pedirCatalogos = new EventEmitter<string | null>();
-  /** null si los datos que ya tiene Aldia no cambian. */
-  @Output() guardar = new EventEmitter<DatosSolicitudVehiculo | null>();
+  @Output() guardar = new EventEmitter<DatosSolicitudVehiculo>();
 
   readonly ayudaPlaca = AYUDA_PLACA;
   readonly largoPlaca = LARGO_CAMPO_PLACA;
-  editando = true;
+  readonly sinLista = 'La lista no está disponible. Puedes seguir sin este dato.';
   intentoGuardar = false;
 
   readonly form = new FormGroup({
@@ -71,10 +63,7 @@ export class VehiculoFormComponent implements OnInit, OnChanges {
   });
 
   ngOnInit(): void {
-    this.editando = !this.oficial || this.abrirDatos;
-    if (!this.oficial) {
-      this.exigirDatos();
-    }
+    this.exigirDatos();
     this.form.patchValue({
       modelo: this.inicial.modelo ?? '',
       clase: comoOpcion(this.inicial.clase),
@@ -92,27 +81,17 @@ export class VehiculoFormComponent implements OnInit, OnChanges {
 
   ngOnChanges(changes: SimpleChanges): void {
     if (changes['vm']) {
-      this.form.controls.linea.updateValueAndValidity();
+      const { linea, color, empresaGps } = this.form.controls;
+      for (const control of [linea, color, empresaGps]) control.updateValueAndValidity();
     }
   }
 
   get faltaFoto(): boolean {
-    return !this.oficial && !this.vm.fotos.frontal && !this.fotosCargadas.includes('frontal');
-  }
-
-  /** Lo que ya sabe Aldia, en una línea. */
-  get resumen(): string {
-    const { marca, linea, modelo, clase } = this.inicial;
-    return [clase, marca, linea, modelo].filter(Boolean).join(' · ');
+    return !this.vm.fotos.frontal && !this.fotosCargadas.includes('frontal');
   }
 
   ayudaFoto(clave: FotoVehiculoClave, ayuda: string): string {
     return this.fotosCargadas.includes(clave) && !this.vm.fotos[clave] ? FOTO_YA_CARGADA : ayuda;
-  }
-
-  editar(): void {
-    this.editando = true;
-    this.recargarCatalogos();
   }
 
   recargarCatalogos(): void {
@@ -145,10 +124,10 @@ export class VehiculoFormComponent implements OnInit, OnChanges {
   enviar(): void {
     this.intentoGuardar = true;
     this.form.markAllAsTouched();
-    if (this.guardando || this.faltaFoto || (this.editando && this.form.invalid)) {
+    if (this.guardando || this.faltaFoto || this.form.invalid) {
       return;
     }
-    this.guardar.emit(this.editando ? this.datos() : null);
+    this.guardar.emit(this.datos());
   }
 
   private datos(): DatosSolicitudVehiculo {
@@ -170,11 +149,16 @@ export class VehiculoFormComponent implements OnInit, OnChanges {
   /** Aldia no conoce el vehículo: se piden los mismos datos que exigía la pantalla anterior. */
   private exigirDatos(): void {
     const { modelo, clase, carroceria, marca, linea, color, empresaGps, usuarioGps, claveGps } = this.form.controls;
-    for (const control of [modelo, clase, carroceria, marca, color, empresaGps, usuarioGps, claveGps]) {
+    for (const control of [modelo, clase, carroceria, marca, usuarioGps, claveGps]) {
       control.addValidators(Validators.required);
     }
-    // Hay marcas sin líneas en el catálogo: exigir una dejaría al conductor sin salida.
+    // Hay marcas sin líneas, y color y GPS pueden no estar publicados en Aldia: exigir lo que no se puede
+    // elegir dejaría al conductor sin salida.
     linea.addValidators((control) => (this.vm.catalogos.lineas.length ? Validators.required(control) : null));
+    color.addValidators((control) => (this.vm.catalogos.colores.length ? Validators.required(control) : null));
+    empresaGps.addValidators((control) =>
+      this.vm.catalogos.proveedoresGps.length ? Validators.required(control) : null,
+    );
   }
 
   /** Sin remolque el campo está oculto: lo que haya quedado escrito no puede bloquear el envío. */

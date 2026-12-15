@@ -41,23 +41,22 @@ export class EnvioSolicitudService {
   }
 
   /**
-   * Guarda los datos y sube las fotos. El ítem `vehiculo` se guarda siempre, aunque vaya vacío: si el
-   * trámite no lo tiene, Aldia lo aprueba pero el vehículo se queda pendiente en la lista, y el
-   * servidor no avisa. Además, las fotos necesitan que el ítem exista.
+   * Guarda los datos y sube las fotos. El ítem `vehiculo` va siempre primero: sin él, Aldia aprueba el
+   * trámite pero el vehículo se queda pendiente en la lista. Las fotos también necesitan que exista.
    */
-  async guardar(tramiteId: number, datos: DatosSolicitudVehiculo | null, fotos: FotosVehiculo): Promise<void> {
+  async guardar(tramiteId: number, datos: DatosSolicitudVehiculo, fotos: FotosVehiculo): Promise<void> {
     const { items } = await respuesta(
       this.tramites.guardarItemTramite(tramiteId, 'vehiculo', toItemVehiculo(datos)),
     );
-    if (datos?.placaRemolque) {
+    if (datos.placaRemolque) {
       await respuesta(this.tramites.guardarItemTramite(tramiteId, 'trailer', toItemTrailer(datos.placaRemolque)));
-    } else if (datos && items.some((item) => item.entidad === 'TRAILER')) {
+    } else if (items.some((item) => item.entidad === 'TRAILER')) {
       // Lo había puesto antes y ahora dice que no lleva remolque.
       await respuesta(this.tramites.eliminarItemTramite(tramiteId, 'trailer'));
       this.subidas = { frontal: this.subidas.frontal };
     }
     await this.subirFoto(tramiteId, 'frontal', fotos.frontal);
-    if (datos?.placaRemolque) {
+    if (datos.placaRemolque) {
       await this.subirFoto(tramiteId, 'remolque', fotos.remolque);
     }
   }

@@ -58,9 +58,12 @@ describe('EnvioSolicitudService', () => {
     servicio = TestBed.inject(EnvioSolicitudService);
   });
 
-  it('guarda el ítem del vehículo aunque no haya datos: sin él quedaría pendiente para siempre', async () => {
-    await servicio.guardar(501, null, {});
-    expect(tramites.guardarItemTramite).toHaveBeenCalledOnceWith(501, 'vehiculo', {});
+  it('guarda el ítem del vehículo: sin él quedaría pendiente para siempre', async () => {
+    await servicio.guardar(501, datos(null), {});
+    expect(tramites.guardarItemTramite).toHaveBeenCalledOnceWith(501, 'vehiculo', {
+      modelo: '2018',
+      clase_vehiculo: 'TRACTOCAMION',
+    });
     expect(tramites.subirArchivoTramite).not.toHaveBeenCalled();
   });
 

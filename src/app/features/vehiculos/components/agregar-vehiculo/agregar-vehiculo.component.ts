@@ -4,6 +4,7 @@ import {
   EventEmitter,
   Input,
   OnChanges,
+  OnInit,
   Output,
   SimpleChanges,
 } from '@angular/core';
@@ -22,6 +23,7 @@ const TITULO: Record<PasoAgregar, string> = {
   cargando: 'Solicitud del vehículo',
   confirmar: 'Agregar vehículo',
   codigo: 'Código del propietario',
+  agregado: 'Vehículo agregado',
   formulario: 'Solicitud del vehículo',
   condiciones: 'Condiciones generales',
   revision: 'Solicitud del vehículo',
@@ -34,7 +36,7 @@ const TITULO: Record<PasoAgregar, string> = {
   styleUrls: ['./agregar-vehiculo.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class AgregarVehiculoComponent implements OnChanges {
+export class AgregarVehiculoComponent implements OnInit, OnChanges {
   @Input({ required: true }) vm!: AgregarVehiculoVm;
   @Input({ required: true }) formulario!: FormularioVehiculoVm;
 
@@ -43,11 +45,12 @@ export class AgregarVehiculoComponent implements OnChanges {
   @Output() buscar = new EventEmitter<string>();
   @Output() validar = new EventEmitter<void>();
   @Output() confirmarCodigo = new EventEmitter<string>();
+  @Output() usar = new EventEmitter<void>();
   @Output() reintentarApertura = new EventEmitter<void>();
   @Output() marcaElegida = new EventEmitter<OpcionCatalogo>();
   @Output() tomarFoto = new EventEmitter<FotoVehiculoClave>();
   @Output() pedirCatalogos = new EventEmitter<string | null>();
-  @Output() enviarSolicitud = new EventEmitter<DatosSolicitudVehiculo | null>();
+  @Output() enviarSolicitud = new EventEmitter<DatosSolicitudVehiculo>();
   @Output() pedirCondiciones = new EventEmitter<void>();
   @Output() aceptarCondiciones = new EventEmitter<void>();
 
@@ -60,6 +63,10 @@ export class AgregarVehiculoComponent implements OnChanges {
   readonly busqueda = new FormGroup({ placa: this.placa });
   espera$: Observable<number> = of(0);
 
+  ngOnInit(): void {
+    this.placa.setValue(this.vm.placa);
+  }
+
   ngOnChanges(changes: SimpleChanges): void {
     const anterior = changes['vm']?.previousValue as AgregarVehiculoVm | undefined;
     if (anterior?.esperarHasta !== this.vm.esperarHasta) {
@@ -68,12 +75,16 @@ export class AgregarVehiculoComponent implements OnChanges {
   }
 
   get titulo(): string {
-    return this.vm.corrigiendo && this.vm.paso === 'confirmar' ? 'Corregir solicitud' : TITULO[this.vm.paso];
+    const { paso, intencion, corrigiendo } = this.vm;
+    if (intencion === 'usar' && paso !== 'codigo') return 'Usar vehículo';
+    return corrigiendo && paso === 'confirmar' ? 'Corregir solicitud' : TITULO[paso];
   }
 
+  /** Solo se vuelve a la búsqueda si el conductor empezó por ahí. */
   get puedeVolver(): boolean {
-    const { paso, corrigiendo } = this.vm;
-    return paso === 'condiciones' || (!corrigiendo && (paso === 'codigo' || paso === 'confirmar'));
+    const { paso, intencion, corrigiendo } = this.vm;
+    const vinoDeBuscar = intencion === 'agregar' && !corrigiendo;
+    return paso === 'condiciones' || (vinoDeBuscar && (paso === 'codigo' || paso === 'confirmar'));
   }
 
   get ocupado(): boolean {
@@ -88,6 +99,20 @@ export class AgregarVehiculoComponent implements OnChanges {
   get descripcion(): string | null {
     const ficha = this.vm.ficha;
     return ficha ? [ficha.marca, ficha.linea, ficha.modelo].filter(Boolean).join(' · ') || null : null;
+  }
+
+  /** Qué va a pasar al continuar, según el vehículo. */
+  get explicacion(): string {
+    const { intencion, oficial, corrigiendo } = this.vm;
+    if (intencion === 'usar') {
+      return 'Otro conductor tiene este vehículo. Para usarlo necesitas el código que el propietario recibe por WhatsApp.';
+    }
+    if (oficial) {
+      return 'Este vehículo ya está registrado en Aldia. Si lo tiene otro conductor, le enviaremos un código por WhatsApp al propietario.';
+    }
+    return corrigiendo
+      ? 'Abriremos una solicitud nueva con los datos que ya habías escrito. Las fotos hay que tomarlas otra vez.'
+      : 'Esta placa no está registrada en Aldia. Puedes agregarla con sus datos y una foto, y la usarás cuando Aldia apruebe la solicitud.';
   }
 
   get fechaEnvio(): string | null {
@@ -111,6 +136,7 @@ export class AgregarVehiculoComponent implements OnChanges {
   textoContinuar(segundos: number): string {
     if (this.vm.ocupado) return 'Un momento…';
     if (segundos > 0) return `Espera ${segundos} s`;
-    return this.vm.corrigiendo ? 'Corregir la solicitud' : 'Continuar';
+    if (this.vm.intencion === 'usar') return 'Enviar el código';
+    return this.vm.corrigiendo && !this.vm.oficial ? 'Corregir la solicitud' : 'Continuar';
   }
 }

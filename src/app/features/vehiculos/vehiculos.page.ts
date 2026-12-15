@@ -1,7 +1,7 @@
 import { Component, OnInit } from '@angular/core';
 import { Router } from '@angular/router';
 import { ActionSheetButton, NavController, RefresherCustomEvent } from '@ionic/angular';
-import { Observable, combineLatest } from 'rxjs';
+import { Observable, Subject, combineLatest, firstValueFrom } from 'rxjs';
 import { OpcionCatalogo } from '@core/models/opcion-catalogo.model';
 import { DatosSolicitudVehiculo, FotoVehiculoClave, VehiculoListItem } from '@core/models/vehiculo.model';
 import { UiFeedbackService } from '@core/ui/ui-feedback.service';
@@ -10,7 +10,9 @@ import { AgregarVehiculoFacade } from './agregar-vehiculo.facade';
 import { AgregarVehiculoVm, PasoAgregar, SalidaAgregar, hayPeticionEnCurso } from './agregar-vehiculo.vm';
 import { AccionVehiculo } from './components/vehiculo-card/vehiculo-card.component';
 import { FormularioVehiculoFacade, FormularioVehiculoVm } from './formulario-vehiculo.facade';
+import { AgregarVehiculoStore } from './services/agregar-vehiculo.store';
 import { EnvioSolicitudService } from './services/envio-solicitud.service';
+import { SolicitudVehiculoFacade } from './solicitud-vehiculo.facade';
 import { VehiculosFacade, VehiculosVm } from './vehiculos.facade';
 
 interface Vista {
@@ -23,12 +25,19 @@ const ROL_QUITAR = 'destructive';
 const RUTA_INICIO = '/home';
 const RUTA_REGISTRO = '/registro';
 
-/** Mis vehículos: lista, cambio del vehículo en uso y solicitudes para agregar otros. */
+/** Mis vehículos: lista, cambio del vehículo en uso y hoja para agregar otros. */
 @Component({
   selector: 'app-vehiculos',
   templateUrl: './vehiculos.page.html',
   styleUrls: ['./vehiculos.page.scss'],
-  providers: [VehiculosFacade, AgregarVehiculoFacade, FormularioVehiculoFacade, EnvioSolicitudService],
+  providers: [
+    VehiculosFacade,
+    AgregarVehiculoStore,
+    AgregarVehiculoFacade,
+    SolicitudVehiculoFacade,
+    FormularioVehiculoFacade,
+    EnvioSolicitudService,
+  ],
 })
 export class VehiculosPage implements OnInit {
   readonly vista$: Observable<Vista>;
@@ -42,10 +51,12 @@ export class VehiculosPage implements OnInit {
   agregarAbierto = false;
   /** Vehículo cuyo menú "…" está abierto. */
   opcionesDe: VehiculoListItem | null = null;
+  private readonly hojaCerrada$ = new Subject<void>();
 
   constructor(
     private readonly vehiculos: VehiculosFacade,
     private readonly agregar: AgregarVehiculoFacade,
+    private readonly solicitud: SolicitudVehiculoFacade,
     private readonly formulario: FormularioVehiculoFacade,
     private readonly ui: UiFeedbackService,
     private readonly router: Router,
@@ -117,16 +128,17 @@ export class VehiculosPage implements OnInit {
     this.agregarAbierto = true;
   }
 
-  /** La hoja pudo crear, cambiar o enviar una solicitud, así que la lista se vuelve a pedir. */
+  /** La hoja pudo agregar un vehículo o cambiar una solicitud, así que la lista se vuelve a pedir. */
   alCerrarAgregar(): void {
     this.agregarAbierto = false;
     this.agregar.reiniciar();
+    this.hojaCerrada$.next();
     void this.cargar();
   }
 
   volver(paso: PasoAgregar): void {
     if (paso === 'condiciones') {
-      this.agregar.volverAlFormulario();
+      this.solicitud.volverAlFormulario();
     } else {
       this.agregar.reiniciar();
     }
@@ -144,20 +156,24 @@ export class VehiculosPage implements OnInit {
     await this.atenderSalida(await this.agregar.confirmarCodigo(codigo));
   }
 
-  async reintentarApertura(): Promise<void> {
-    await this.atenderSalida(await this.agregar.reintentarApertura());
+  async usarAgregado(): Promise<void> {
+    await this.atenderSalida(await this.agregar.usar());
   }
 
-  async enviarSolicitud(datos: DatosSolicitudVehiculo | null): Promise<void> {
-    await this.atenderSalida(await this.agregar.enviarSolicitud(datos));
+  async reintentarApertura(): Promise<void> {
+    await this.atenderSalida(await this.solicitud.reintentarApertura());
+  }
+
+  async enviarSolicitud(datos: DatosSolicitudVehiculo): Promise<void> {
+    await this.atenderSalida(await this.solicitud.enviar(datos));
   }
 
   async aceptarCondiciones(): Promise<void> {
-    await this.atenderSalida(await this.agregar.aceptarCondiciones());
+    await this.atenderSalida(await this.solicitud.aceptarCondiciones());
   }
 
   pedirCondiciones(): void {
-    void this.agregar.cargarCondiciones();
+    void this.solicitud.cargarCondiciones();
   }
 
   elegirMarca(marca: OpcionCatalogo): void {
@@ -176,11 +192,19 @@ export class VehiculosPage implements OnInit {
 
   // ─── Apoyo ───────────────────────────────────────────────────────────────
 
-  /** El flujo terminó sin solicitud: cierra la hoja, que recarga la lista, y explica por qué. */
+  /** El flujo terminó: cierra la hoja, que recarga la lista, y hace lo que sigue. */
   private async atenderSalida(salida: SalidaAgregar | null): Promise<void> {
     if (!salida) return;
-    this.agregarAbierto = false;
+    // La hoja vive en esta página: hay que esperar a que se cierre antes de ir a otra.
+    await this.cerrarHoja();
     switch (salida.motivo) {
+      case 'en-uso':
+        await this.irAInicio(salida.placa);
+        break;
+      case 'ya-en-uso':
+        this.vehiculos.resaltar(salida.placa);
+        await this.ui.showToast(`Ya estás usando el vehículo ${salida.placa}.`, 'primary');
+        break;
       case 'ya-agregado':
         this.vehiculos.resaltar(salida.placa);
         await this.ui.showToast(`El vehículo ${salida.placa} ya está en tu lista.`, 'primary');
@@ -197,16 +221,32 @@ export class VehiculosPage implements OnInit {
     }
   }
 
+  private async cerrarHoja(): Promise<void> {
+    if (!this.agregarAbierto) return;
+    const cerrada = firstValueFrom(this.hojaCerrada$);
+    this.agregarAbierto = false;
+    await cerrada;
+  }
+
+  private async usar(placa: string): Promise<void> {
+    const error = await this.vehiculos.usar(placa);
+    if (!error) {
+      await this.irAInicio(placa);
+      return;
+    }
+    if (error.codigo === CodigoErrorVehiculo.CodigoPropietarioRequerido) {
+      this.agregarAbierto = true;
+      await this.atenderSalida(await this.agregar.autorizarUso(placa));
+      return;
+    }
+    await this.mostrarError(error);
+  }
+
   /**
    * La sesión sigue abierta, pero las demás pantallas abiertas conservan la placa anterior: volver a
    * Inicio como raíz las descarta, e Inicio se recarga al notar que la placa cambió.
    */
-  private async usar(placa: string): Promise<void> {
-    const error = await this.vehiculos.usar(placa);
-    if (error) {
-      await this.mostrarError(error);
-      return;
-    }
+  private async irAInicio(placa: string): Promise<void> {
     void this.ui.showToast(`Ahora trabajas con el vehículo ${placa}.`, 'success');
     await this.nav.navigateRoot(RUTA_INICIO);
   }
@@ -216,7 +256,7 @@ export class VehiculosPage implements OnInit {
     const consecuencia = enTramite ? 'También se cancelará su solicitud. ' : '';
     const confirmado = await this.ui.confirm({
       header: `¿Quitar el vehículo ${placa}?`,
-      message: `${consecuencia}Para volver a tenerlo tendrás que agregarlo otra vez y esperar la revisión de Aldia.`,
+      message: `${consecuencia}Para volver a tenerlo tendrás que agregarlo otra vez.`,
       confirmText: 'Quitar',
       destructive: true,
     });

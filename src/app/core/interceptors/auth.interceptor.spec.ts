@@ -149,7 +149,10 @@ describe('AuthInterceptor', () => {
 
       expect(authConductorSpy.renovarToken).toHaveBeenCalledTimes(1);
       expect(sessionStoreSpy.clearSession).toHaveBeenCalledTimes(1);
-      expect(routerSpy.navigate).toHaveBeenCalledOnceWith(['/login'], { replaceUrl: true });
+      expect(routerSpy.navigate).toHaveBeenCalledOnceWith(['/login'], {
+        replaceUrl: true,
+        state: { sesionTerminada: true }
+      });
     });
   });
 });

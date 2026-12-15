@@ -1,6 +1,9 @@
 <div class="verificacion">
   <app-plate-badge [placa]="placa" size="md"></app-plate-badge>
   <p class="verificacion-texto">{{ explicacion }}</p>
+  <p *ngIf="paraUsar" class="verificacion-aviso">
+    Al confirmarlo empiezas a usar este vehículo y el otro conductor dejará de tenerlo.
+  </p>
   <p *ngIf="codigo.aviso" class="verificacion-aviso" role="status">{{ codigo.aviso }}</p>
 
   <app-otp-input

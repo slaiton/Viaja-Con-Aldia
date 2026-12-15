@@ -71,7 +71,7 @@ export type SituacionVehiculo = 'en-uso' | 'disponible' | 'sin-terminar' | 'en-r
 export interface VehiculoListItem {
   placa: string;
   situacion: SituacionVehiculo;
-  /** true si Aldia ya tiene los datos del vehículo: su solicitud no obliga a escribirlos de nuevo. */
+  /** true si el vehículo existe en Aldia: para agregarlo no hace falta una solicitud. */
   oficial: boolean;
   clase: string | null;
   marca: string | null;
@@ -95,11 +95,15 @@ export interface FichaVehiculo {
   documentos: DocumentosVehiculo;
 }
 
-/** Respuesta de validar una placa: abre el trámite o pide el código que recibió el propietario. */
+/**
+ * Respuesta de validar una placa. `agregado`: ya está en la lista y se puede usar. `tramite`: no existe en
+ * Aldia y hay que registrarlo. `codigo`: lo tiene otro conductor y el propietario recibió un código.
+ */
 export type ResultadoValidacion =
-  | { requiereCodigo: false; placa: string; tramite: TramiteDetalle }
+  | { tipo: 'agregado'; placa: string }
+  | { tipo: 'tramite'; placa: string; tramite: TramiteDetalle }
   | {
-      requiereCodigo: true;
+      tipo: 'codigo';
       placa: string;
       /** Celular enmascarado del propietario, tal como lo entrega el backend. */
       enviadoA: string;

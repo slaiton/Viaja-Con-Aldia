@@ -1,4 +1,4 @@
-import { NO_ERRORS_SCHEMA } from '@angular/core';
+import { NO_ERRORS_SCHEMA, SimpleChange } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { DatosSolicitudVehiculo } from '@core/models/vehiculo.model';
 import { FormularioVehiculoVm } from '../../formulario-vehiculo.facade';
@@ -28,7 +28,7 @@ const completos: DatosSolicitudVehiculo = {
 
 describe('VehiculoFormComponent', () => {
   let componente: VehiculoFormComponent;
-  let guardados: (DatosSolicitudVehiculo | null)[];
+  let guardados: DatosSolicitudVehiculo[];
 
   const iniciar = (entradas: Partial<VehiculoFormComponent>): void => {
     Object.assign(componente, { vm: vm(), ...entradas });
@@ -43,23 +43,11 @@ describe('VehiculoFormComponent', () => {
     componente = TestBed.createComponent(VehiculoFormComponent).componentInstance;
   });
 
-  it('si Aldia ya tiene los datos se envía sin escribir nada', () => {
-    iniciar({ oficial: true });
-    componente.enviar();
-    expect(guardados).toEqual([null]);
-  });
-
-  it('al corregir un vehículo conocido manda los datos que se habían escrito', () => {
-    iniciar({ oficial: true, abrirDatos: true, inicial: { color: 'BLANCO' } });
-    componente.enviar();
-    expect(guardados[0]?.color).toBe('BLANCO');
-  });
-
-  it('un vehículo nuevo exige los datos y la foto frontal', () => {
+  it('exige los datos y la foto frontal', () => {
     iniciar({});
     componente.enviar();
     expect(guardados).toEqual([]);
-    expect(componente.form.controls.empresaGps.hasError('required')).toBeTrue();
+    expect(componente.form.controls.clase.hasError('required')).toBeTrue();
     expect(componente.faltaFoto).toBeTrue();
   });
 
@@ -75,6 +63,18 @@ describe('VehiculoFormComponent', () => {
     componente.form.controls.linea.updateValueAndValidity();
     componente.enviar();
     expect(guardados).toEqual([]);
+  });
+
+  it('exige color y empresa de GPS solo si Aldia tiene sus listas', () => {
+    iniciar({ inicial: { ...completos, color: '', empresaGps: '' }, fotosCargadas: ['frontal'] });
+    componente.enviar();
+    expect(guardados.length).toBe(1);
+
+    componente.vm = vm({ catalogos: { ...vm().catalogos, colores: [{ id: '1', nombre: 'BLANCO' }] } });
+    componente.ngOnChanges({ vm: new SimpleChange(null, componente.vm, false) });
+    componente.enviar();
+    expect(guardados.length).toBe(1);
+    expect(componente.form.controls.color.hasError('required')).toBeTrue();
   });
 
   it('pide la placa del remolque solo si lleva remolque', () => {

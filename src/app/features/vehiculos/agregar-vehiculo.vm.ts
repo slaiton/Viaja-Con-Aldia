@@ -7,18 +7,23 @@ import { DocumentoConsentimiento } from '@domain/consentimiento.model';
 import { CodigoErrorVehiculo, ErrorVehiculo } from '@domain/vehiculo-error.mapper';
 
 /**
- * Pasos de "Agregar vehículo":
- * buscar → confirmar → (código del propietario) → formulario → (condiciones) → revisión.
- * Continuar y Ver entran por `cargando`; Corregir entra por `confirmar`.
+ * Pasos de la hoja:
+ * - Vehículo que existe en Aldia: buscar → confirmar → (código del propietario) → agregado.
+ * - Vehículo que no existe: buscar → confirmar → formulario → revisión.
+ * Continuar y Ver entran por `cargando`; Corregir y Usar con código entran por `confirmar`.
  */
 export type PasoAgregar =
   | 'buscar'
   | 'cargando'
   | 'confirmar'
   | 'codigo'
+  | 'agregado'
   | 'formulario'
   | 'condiciones'
   | 'revision';
+
+/** Qué quería el conductor: al validar, `agregar` pregunta si lo usa y `usar` completa el cambio. */
+export type IntencionVehiculo = 'agregar' | 'usar';
 
 export interface CodigoVm {
   /** Celular enmascarado del propietario; null si no se supo a cuál salió. */
@@ -46,8 +51,9 @@ export interface CondicionesVm {
 
 export interface AgregarVehiculoVm {
   paso: PasoAgregar;
+  intencion: IntencionVehiculo;
   placa: string;
-  /** Hay una petición en curso (consultar, validar o abrir): los botones se deshabilitan. */
+  /** Hay una petición en curso (consultar, validar, abrir o usar): los botones se deshabilitan. */
   ocupado: boolean;
   error: string | null;
   /** Ficha de Aldia; null si la placa no está registrada o si se llegó desde la lista. */
@@ -60,7 +66,7 @@ export interface AgregarVehiculoVm {
   /** Momento desde el que se puede volver a validar, si hay una espera por otro código. */
   esperarHasta: number | null;
   codigo: CodigoVm;
-  /** true si Aldia ya tiene los datos del vehículo: el formulario no los exige. */
+  /** true si el vehículo existe en Aldia: se agrega sin solicitud. */
   oficial: boolean;
   datosIniciales: Partial<DatosSolicitudVehiculo>;
   fotosCargadas: FotoVehiculoClave[];
@@ -91,6 +97,7 @@ export const CONDICIONES_INICIALES: CondicionesVm = {
 
 export const AGREGAR_INICIAL: AgregarVehiculoVm = {
   paso: 'buscar',
+  intencion: 'agregar',
   placa: '',
   ocupado: false,
   error: null,
@@ -108,8 +115,10 @@ export const AGREGAR_INICIAL: AgregarVehiculoVm = {
   enviadoAt: null,
 };
 
-/** Por qué termina el flujo sin una solicitud: la página cierra la hoja y reacciona. */
+/** Por qué termina el flujo: la página cierra la hoja y reacciona. */
 export type SalidaAgregar =
+  | { motivo: 'en-uso'; placa: string }
+  | { motivo: 'ya-en-uso'; placa: string }
   | { motivo: 'ya-agregado'; placa: string }
   | { motivo: 'limite-intentos'; mensaje: string }
   | { motivo: 'cambio-estado' }

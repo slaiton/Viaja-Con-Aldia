@@ -84,7 +84,7 @@
   width: 60%;
 }
 
-.revision {
+.resultado {
   align-items: center;
   padding-top: 24px;
   text-align: center;
@@ -94,6 +94,10 @@
     color: var(--ion-color-primary);
   }
 
+  .icono-ok {
+    color: var(--state-ok);
+  }
+
   h2 {
     margin: 0;
     font-size: 20px;
@@ -101,7 +105,8 @@
     color: var(--ink-main);
   }
 
-  .boton-principal {
+  .boton-principal,
+  .aviso-error {
     width: 100%;
   }
 }

@@ -55,12 +55,19 @@ describe('FormularioVehiculoFacade', () => {
   });
 
   it('un catálogo vacío se avisa como fallo y al reintentar se limpia la caché', async () => {
-    catalogos.colores.and.returnValue(of([]));
+    catalogos.clases.and.returnValue(of([]));
     await facade.cargarCatalogos();
     expect((await vm()).errorCatalogos).toBeTrue();
-    catalogos.colores.and.returnValue(opciones('BLANCO'));
+    catalogos.clases.and.returnValue(opciones('TRACTOCAMION'));
     await facade.cargarCatalogos();
     expect(catalogos.limpiarCache).toHaveBeenCalledTimes(1);
+    expect((await vm()).errorCatalogos).toBeFalse();
+  });
+
+  it('color y GPS sin publicar en Aldia no son un fallo', async () => {
+    catalogos.colores.and.returnValue(of([]));
+    catalogos.proveedoresGps.and.returnValue(of([]));
+    await facade.cargarCatalogos();
     expect((await vm()).errorCatalogos).toBeFalse();
   });
 

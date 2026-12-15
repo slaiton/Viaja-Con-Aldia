@@ -119,7 +119,7 @@ describe('vehiculo.mapper', () => {
           reenviar_en_segundos: 60,
         }),
       ).toEqual({
-        requiereCodigo: true,
+        tipo: 'codigo',
         placa: 'ABC123',
         enviadoA: '+57 300 *** 4567',
         expiraEnSegundos: 600,
@@ -127,10 +127,31 @@ describe('vehiculo.mapper', () => {
       });
     });
 
-    it('sin código: entrega el trámite', () => {
+    it('agregado: el vehículo ya quedó en la lista, sin trámite', () => {
+      expect(
+        toResultadoValidacion({
+          requiere_codigo: false,
+          placa: 'ABC123',
+          agregado: true,
+          estado: 'APROBADO',
+          tramite_id: null,
+          tramite: null,
+        }),
+      ).toEqual({ tipo: 'agregado', placa: 'ABC123' });
+    });
+
+    it('una respuesta sin código, sin trámite y sin agregar es un error, no una solicitud vacía', () => {
+      expect(() =>
+        toResultadoValidacion({ requiere_codigo: false, placa: 'ABC123', agregado: false, tramite: null }),
+      ).toThrowError();
+    });
+
+    it('no existe en Aldia: entrega el trámite', () => {
       const resultado = toResultadoValidacion({
         requiere_codigo: false,
         placa: 'ABC123',
+        agregado: false,
+        estado: 'PENDIENTE',
         tramite_id: 501,
         tramite: {
           id: 501,
@@ -145,7 +166,7 @@ describe('vehiculo.mapper', () => {
           eventos: [],
         },
       });
-      expect(resultado).toEqual({ requiereCodigo: false, placa: 'ABC123', tramite: tramite() });
+      expect(resultado).toEqual({ tipo: 'tramite', placa: 'ABC123', tramite: tramite() });
     });
   });
 
@@ -174,10 +195,6 @@ describe('vehiculo.mapper', () => {
         usuario_gps: 'usuario',
         clave_gps: ' clave con espacios ',
       });
-    });
-
-    it('sin datos manda un ítem vacío', () => {
-      expect(toItemVehiculo(null)).toEqual({});
     });
 
     it('normaliza la placa del remolque', () => {

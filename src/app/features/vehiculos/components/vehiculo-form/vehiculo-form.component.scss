@@ -28,21 +28,6 @@
   color: var(--ink-muted);
 }
 
-.resumen {
-  margin: 0;
-  font-size: 16px;
-  font-weight: 700;
-  color: var(--ink-main);
-}
-
-.boton-editar {
-  --border-radius: 12px;
-  min-height: 48px;
-  margin: 0;
-  align-self: flex-start;
-  font-weight: 700;
-}
-
 /* global.scss fija ion-toggle en 50 px, con el botón rojo y sin espacio para el texto. */
 .interruptor {
   --track-background: var(--border-line);

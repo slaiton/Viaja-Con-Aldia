@@ -2,37 +2,21 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { Observable, firstValueFrom, of, throwError } from 'rxjs';
 import { TramiteDetalle } from '@core/models/tramite-registro.model';
-import {
-  DatosSolicitudVehiculo,
-  FichaVehiculo,
-  ResultadoValidacion,
-  VehiculoListItem,
-} from '@core/models/vehiculo.model';
+import { FichaVehiculo, ResultadoValidacion, VehiculoListItem } from '@core/models/vehiculo.model';
 import { MisVehiculosApi } from '@domain/mis-vehiculos.api';
-import { CodigoErrorVehiculo as Codigo } from '@domain/vehiculo-error.mapper';
+import { CodigoErrorVehiculo as Codigo, ErrorVehiculo } from '@domain/vehiculo-error.mapper';
 import { AgregarVehiculoFacade } from './agregar-vehiculo.facade';
 import { AgregarVehiculoVm, MensajeCodigo } from './agregar-vehiculo.vm';
-import { FormularioVehiculoFacade } from './formulario-vehiculo.facade';
-import { EnvioSolicitudService } from './services/envio-solicitud.service';
+import { AgregarVehiculoStore } from './services/agregar-vehiculo.store';
 import { UltimoCodigoStore } from './services/ultimo-codigo.store';
+import { SolicitudVehiculoFacade } from './solicitud-vehiculo.facade';
+import { VehiculosFacade } from './vehiculos.facade';
 
 /** Datos inventados. */
 const PLACA = 'ABC123';
 const CELULAR = '+57 300 *** 4567';
 
-const tramite = (cambios: Partial<TramiteDetalle> = {}): TramiteDetalle => ({
-  id: 501,
-  tipo: 'NUEVO_VEHICULO',
-  estado: 'BORRADOR',
-  placa: PLACA,
-  enviadoAt: null,
-  revisadoAt: null,
-  motivoRechazo: null,
-  items: [],
-  archivos: [],
-  eventos: [],
-  ...cambios,
-});
+const tramite = { id: 501, placa: PLACA } as TramiteDetalle;
 
 const ficha: FichaVehiculo = {
   placa: PLACA,
@@ -63,31 +47,18 @@ const enLista = (cambios: Partial<VehiculoListItem> = {}): VehiculoListItem => (
   ...cambios,
 });
 
-const datos: DatosSolicitudVehiculo = {
-  modelo: '2018',
-  clase: 'TRACTOCAMION',
-  marca: 'KENWORTH',
-  linea: 'T800',
-  carroceria: 'ESTACAS',
-  color: 'BLANCO',
-  empresaGps: 'GPS PRUEBA',
-  usuarioGps: 'usuario',
-  claveGps: 'clave',
-  placaRemolque: null,
-};
-
 const conCodigo: ResultadoValidacion = {
-  requiereCodigo: true,
+  tipo: 'codigo',
   placa: PLACA,
   enviadoA: CELULAR,
   expiraEnSegundos: 600,
   reenviarEnSegundos: 60,
 };
-const sinCodigo = (detalle = tramite()): ResultadoValidacion => ({
-  requiereCodigo: false,
-  placa: PLACA,
-  tramite: detalle,
-});
+const agregado: ResultadoValidacion = { tipo: 'agregado', placa: PLACA };
+const conTramite: ResultadoValidacion = { tipo: 'tramite', placa: PLACA, tramite };
+
+const errorUso = (codigo: string): ErrorVehiculo =>
+  ({ codigo, mensaje: `Texto de ${codigo}` }) as ErrorVehiculo;
 
 const errorHttp = (status: number, error?: string, extra: object = {}): HttpErrorResponse =>
   new HttpErrorResponse({
@@ -100,36 +71,31 @@ const fallo = (status: number, error?: string, extra?: object): Observable<never
 describe('AgregarVehiculoFacade', () => {
   let facade: AgregarVehiculoFacade;
   let api: jasmine.SpyObj<MisVehiculosApi>;
-  let envio: jasmine.SpyObj<EnvioSolicitudService>;
-  let formulario: jasmine.SpyObj<FormularioVehiculoFacade>;
+  let solicitud: jasmine.SpyObj<SolicitudVehiculoFacade>;
+  let vehiculos: jasmine.SpyObj<VehiculosFacade>;
 
   const vm = (): Promise<AgregarVehiculoVm> => firstValueFrom(facade.vm$);
 
   beforeEach(() => {
     api = jasmine.createSpyObj<MisVehiculosApi>('MisVehiculosApi', ['consultarFicha', 'validar', 'validarCodigo']);
-    envio = jasmine.createSpyObj<EnvioSolicitudService>('EnvioSolicitudService', [
+    solicitud = jasmine.createSpyObj<SolicitudVehiculoFacade>('SolicitudVehiculoFacade', [
       'reiniciar',
-      'leer',
-      'guardar',
-      'enviar',
-      'condiciones',
-      'aceptarCondiciones',
+      'abrir',
+      'mostrar',
+      'datosAnteriores',
     ]);
-    formulario = jasmine.createSpyObj<FormularioVehiculoFacade>(
-      'FormularioVehiculoFacade',
-      ['reiniciar', 'cargarCatalogos'],
-      { fotos: { frontal: 'data:image/webp;base64,AAAA' } },
-    );
-    formulario.cargarCatalogos.and.resolveTo();
-    envio.guardar.and.resolveTo();
-    envio.aceptarCondiciones.and.resolveTo();
+    solicitud.abrir.and.resolveTo(null);
+    solicitud.mostrar.and.returnValue(null);
+    vehiculos = jasmine.createSpyObj<VehiculosFacade>('VehiculosFacade', ['usar']);
+    vehiculos.usar.and.resolveTo(null);
     api.consultarFicha.and.returnValue(of(ficha));
     TestBed.configureTestingModule({
       providers: [
         AgregarVehiculoFacade,
+        AgregarVehiculoStore,
         { provide: MisVehiculosApi, useValue: api },
-        { provide: EnvioSolicitudService, useValue: envio },
-        { provide: FormularioVehiculoFacade, useValue: formulario },
+        { provide: SolicitudVehiculoFacade, useValue: solicitud },
+        { provide: VehiculosFacade, useValue: vehiculos },
       ],
     });
     facade = TestBed.inject(AgregarVehiculoFacade);
@@ -138,21 +104,18 @@ describe('AgregarVehiculoFacade', () => {
   describe('buscar', () => {
     it('con ficha pasa a confirmar con los datos de Aldia', async () => {
       await facade.buscar('abc-123');
-      const { paso, oficial, datosIniciales } = await vm();
+      const estado = await vm();
       expect(api.consultarFicha).toHaveBeenCalledOnceWith(PLACA);
-      expect([paso, oficial]).toEqual(['confirmar', true]);
-      expect(datosIniciales.marca).toBe('KENWORTH');
+      expect([estado.paso, estado.oficial, estado.ficha?.marca]).toEqual(['confirmar', true, 'KENWORTH']);
     });
 
     it('que no exista no es un error y no conserva la ficha de otra placa', async () => {
       await facade.buscar(PLACA);
       api.consultarFicha.and.returnValue(fallo(404, Codigo.VehiculoNoEncontrado));
       await facade.buscar('XYZ789');
-      const estado = await vm();
-      expect(estado).toEqual(
+      expect(await vm()).toEqual(
         jasmine.objectContaining({ paso: 'confirmar', ficha: null, oficial: false, error: null }),
       );
-      expect(estado.datosIniciales).toEqual({});
     });
 
     it('con otro error se queda en la búsqueda', async () => {
@@ -167,18 +130,18 @@ describe('AgregarVehiculoFacade', () => {
   describe('validar', () => {
     beforeEach(() => facade.buscar(PLACA));
 
-    it('sin código abre el formulario', async () => {
-      api.validar.and.returnValue(of(sinCodigo()));
+    it('si quedó agregado pregunta si lo quiere usar, sin abrir una solicitud ni usarlo', async () => {
+      api.validar.and.returnValue(of(agregado));
       expect(await facade.validar()).toBeNull();
-      expect((await vm()).paso).toBe('formulario');
-      // Aldia ya tiene los datos: los catálogos se piden solo si el conductor quiere cambiarlos.
-      expect(formulario.cargarCatalogos).not.toHaveBeenCalled();
+      expect(await vm()).toEqual(jasmine.objectContaining({ paso: 'agregado', intencion: 'agregar', ocupado: false }));
+      expect(solicitud.mostrar).not.toHaveBeenCalled();
+      expect(vehiculos.usar).not.toHaveBeenCalled();
     });
 
-    it('si el trámite retomado ya se envió, muestra que está en revisión', async () => {
-      api.validar.and.returnValue(of(sinCodigo(tramite({ estado: 'ENVIADO', enviadoAt: '2026-12-10 08:00:00' }))));
+    it('si no existe en Aldia abre la solicitud', async () => {
+      api.validar.and.returnValue(of(conTramite));
       await facade.validar();
-      expect(await vm()).toEqual(jasmine.objectContaining({ paso: 'revision', enviadoAt: '2026-12-10 08:00:00' }));
+      expect(solicitud.mostrar).toHaveBeenCalledOnceWith(tramite);
     });
 
     it('con código pasa a pedirlo y muestra el celular enmascarado', async () => {
@@ -192,6 +155,11 @@ describe('AgregarVehiculoFacade', () => {
     it('VEHICULO_YA_AGREGADO cierra el flujo con la placa para resaltarla', async () => {
       api.validar.and.returnValue(fallo(409, Codigo.VehiculoYaAgregado));
       expect(await facade.validar()).toEqual({ motivo: 'ya-agregado', placa: PLACA });
+    });
+
+    it('YA_ES_ACTUAL cierra el flujo: ya lo está usando', async () => {
+      api.validar.and.returnValue(fallo(409, Codigo.YaEsActual));
+      expect(await facade.validar()).toEqual({ motivo: 'ya-en-uso', placa: PLACA });
     });
 
     for (const codigo of [Codigo.PropietarioSinCelular, Codigo.LlaveDuplicada, Codigo.LimiteEmision]) {
@@ -269,11 +237,12 @@ describe('AgregarVehiculoFacade', () => {
       api.validar.calls.reset();
     });
 
-    it('correcto abre el formulario', async () => {
-      api.validarCodigo.and.returnValue(of(sinCodigo()));
+    it('correcto lo agrega sin solicitud', async () => {
+      api.validarCodigo.and.returnValue(of(agregado));
       await facade.confirmarCodigo('012345');
       expect(api.validarCodigo).toHaveBeenCalledOnceWith(PLACA, '012345');
-      expect((await vm()).paso).toBe('formulario');
+      expect((await vm()).paso).toBe('agregado');
+      expect(vehiculos.usar).not.toHaveBeenCalled();
     });
 
     it('incorrecto muestra los intentos que quedan y sigue vigente', async () => {
@@ -303,12 +272,12 @@ describe('AgregarVehiculoFacade', () => {
       expect([paso, codigo.reenvioBloqueado, codigo.vigente]).toEqual(['codigo', true, true]);
     });
 
-    it('si se pierde la respuesta, recupera el trámite validando la misma placa', async () => {
+    it('si se pierde la respuesta, validar la misma placa aclara que ya quedó agregado', async () => {
       api.validarCodigo.and.returnValue(fallo(0));
-      api.validar.and.returnValue(of(sinCodigo()));
+      api.validar.and.returnValue(of(agregado));
       await facade.confirmarCodigo('123456');
       expect(api.validar).toHaveBeenCalledOnceWith(PLACA);
-      expect((await vm()).paso).toBe('formulario');
+      expect((await vm()).paso).toBe('agregado');
     });
 
     it('si se pierde la respuesta y sale un código nuevo, lo avisa', async () => {
@@ -327,120 +296,109 @@ describe('AgregarVehiculoFacade', () => {
     });
   });
 
-  describe('desde la lista', () => {
-    it('Continuar recupera lo escrito sin volver a validar', async () => {
-      envio.leer.and.resolveTo(
-        tramite({
-          items: [{ entidad: 'VEHICULO', accion: 'CREAR', llave: PLACA, datos: { marca: 'KENWORTH' } }],
-          archivos: [
-            { id: 1, entidad: 'VEHICULO', tipo: 'vista_frontal', mime: 'image/webp', tamano: 1, subidoAt: '' },
-          ],
-        }),
-      );
-      await facade.abrir(enLista());
-      const { paso, datosIniciales, fotosCargadas } = await vm();
-      expect([paso, datosIniciales.marca]).toEqual(['formulario', 'KENWORTH']);
-      expect(fotosCargadas).toEqual(['frontal']);
-      expect(formulario.cargarCatalogos).toHaveBeenCalledOnceWith('KENWORTH');
-      expect(api.validar).not.toHaveBeenCalled();
-    });
-
-    it('si no puede abrirlo ofrece reintentar', async () => {
-      envio.leer.and.rejectWith(errorHttp(500));
-      await facade.abrir(enLista());
-      const fallido = await vm();
-      expect([fallido.paso, fallido.ocupado]).toEqual(['cargando', false]);
-      expect(fallido.error).toBeTruthy();
-
-      envio.leer.and.resolveTo(tramite());
-      await facade.reintentarApertura();
-      expect((await vm()).paso).toBe('formulario');
-    });
-
-    it('si ya la aprobaron o rechazaron cierra para actualizar la lista', async () => {
-      envio.leer.and.resolveTo(tramite({ estado: 'RECHAZADO' }));
-      expect(await facade.abrir(enLista())).toEqual({ motivo: 'cambio-estado' });
-    });
-
-    it('Corregir muestra el motivo, precarga lo anterior y no valida hasta que el conductor siga', async () => {
-      envio.leer.and.resolveTo(
-        tramite({
-          estado: 'RECHAZADO',
-          items: [{ entidad: 'VEHICULO', accion: 'CREAR', llave: PLACA, datos: { color: 'BLANCO' } }],
-        }),
-      );
-      await facade.prepararCorreccion(
-        enLista({ situacion: 'rechazado', oficial: true, motivoRechazo: 'Foto borrosa' }),
-      );
-      expect(await vm()).toEqual(
-        jasmine.objectContaining({ paso: 'confirmar', motivoRechazo: 'Foto borrosa', corrigiendo: true }),
-      );
-      expect(api.validar).not.toHaveBeenCalled();
-
-      api.validar.and.returnValue(of(sinCodigo(tramite({ id: 777 }))));
+  describe('usar el que acaba de agregar', () => {
+    beforeEach(async () => {
+      await facade.buscar(PLACA);
+      api.validar.and.returnValue(of(agregado));
       await facade.validar();
-      const { paso, datosIniciales } = await vm();
-      expect([paso, datosIniciales.color]).toEqual(['formulario', 'BLANCO']);
-      expect(formulario.cargarCatalogos).toHaveBeenCalled();
+    });
+
+    it('termina el flujo con el vehículo en uso', async () => {
+      expect(await facade.usar()).toEqual({ motivo: 'en-uso', placa: PLACA });
+      expect(vehiculos.usar).toHaveBeenCalledOnceWith(PLACA);
+      expect((await vm()).ocupado).toBeFalse();
+    });
+
+    it('si falla muestra el mensaje y deja reintentar', async () => {
+      vehiculos.usar.and.resolveTo(errorUso('VEHICULO_OCUPADO'));
+      expect(await facade.usar()).toBeNull();
+      expect(await vm()).toEqual(
+        jasmine.objectContaining({ paso: 'agregado', error: 'Texto de VEHICULO_OCUPADO', ocupado: false }),
+      );
+    });
+
+    it('si otro conductor lo tomó mientras tanto explica que falta el código, sin enviarlo todavía', async () => {
+      api.validar.calls.reset();
+      vehiculos.usar.and.resolveTo(errorUso(Codigo.CodigoPropietarioRequerido));
+      expect(await facade.usar()).toBeNull();
+      expect(await vm()).toEqual(jasmine.objectContaining({ paso: 'confirmar', intencion: 'usar' }));
+      expect(api.validar).not.toHaveBeenCalled();
     });
   });
 
-  describe('enviarSolicitud', () => {
-    beforeEach(async () => {
-      await facade.buscar(PLACA);
-      api.validar.and.returnValue(of(sinCodigo()));
-      await facade.validar();
+  describe('autorizarUso', () => {
+    it('pide el código y, al confirmarlo, completa el cambio sin volver a preguntar', async () => {
+      api.validar.and.returnValue(of(conCodigo));
+      expect(await facade.autorizarUso(PLACA)).toBeNull();
+      expect(await vm()).toEqual(jasmine.objectContaining({ paso: 'codigo', intencion: 'usar' }));
+      expect(vehiculos.usar).not.toHaveBeenCalled();
+
+      api.validarCodigo.and.returnValue(of(agregado));
+      expect(await facade.confirmarCodigo('123456')).toEqual({ motivo: 'en-uso', placa: PLACA });
+      expect(vehiculos.usar).toHaveBeenCalledOnceWith(PLACA);
     });
 
-    it('guarda, envía y muestra la revisión', async () => {
-      envio.enviar.and.resolveTo(tramite({ estado: 'ENVIADO', enviadoAt: '2026-12-15 10:00:00' }));
-      await facade.enviarSolicitud(datos);
-      expect(envio.guardar).toHaveBeenCalledOnceWith(501, datos, { frontal: 'data:image/webp;base64,AAAA' });
-      const { paso, enviando } = await vm();
-      expect([paso, enviando]).toEqual(['revision', false]);
+    it('si ya no hacía falta el código completa el cambio de una vez', async () => {
+      api.validar.and.returnValue(of(agregado));
+      expect(await facade.autorizarUso(PLACA)).toEqual({ motivo: 'en-uso', placa: PLACA });
     });
 
-    it('sin cambios de datos también guarda el ítem del vehículo', async () => {
-      envio.enviar.and.resolveTo(tramite({ estado: 'ENVIADO' }));
-      await facade.enviarSolicitud(null);
-      expect(envio.guardar).toHaveBeenCalledOnceWith(501, null, jasmine.anything());
+    it('con el código aceptado y el cambio fallido no vuelve a pedir el código', async () => {
+      api.validar.and.returnValue(of(agregado));
+      vehiculos.usar.and.resolveTo(errorUso(Codigo.SinRespuesta));
+      expect(await facade.autorizarUso(PLACA)).toBeNull();
+      expect((await vm()).paso).toBe('agregado');
+      vehiculos.usar.and.resolveTo(null);
+      expect((await facade.usar())?.motivo).toBe('en-uso');
+      expect(api.validar).toHaveBeenCalledTimes(1);
     });
 
-    it('si faltan las condiciones las muestra, y al aceptarlas envía sin guardar otra vez', async () => {
-      envio.condiciones.and.resolveTo({ titulo: 'Condiciones' } as never);
-      envio.enviar.and.rejectWith(errorHttp(422, Codigo.CondicionesNoAceptadas));
-      await facade.enviarSolicitud(datos);
-      expect((await vm()).paso).toBe('condiciones');
-
-      envio.enviar.and.resolveTo(tramite({ estado: 'ENVIADO' }));
-      await facade.aceptarCondiciones();
-      expect(envio.aceptarCondiciones).toHaveBeenCalledTimes(1);
-      expect(envio.guardar).toHaveBeenCalledTimes(1);
-      expect((await vm()).paso).toBe('revision');
-    });
-
-    it('CONDICIONES_NO_CONFIGURADAS deja el formulario con el mensaje', async () => {
-      envio.enviar.and.rejectWith(errorHttp(422, 'CONDICIONES_NO_CONFIGURADAS'));
-      await facade.enviarSolicitud(datos);
+    it('si no se puede enviar el código lo explica', async () => {
+      api.validar.and.returnValue(fallo(422, Codigo.PropietarioSinCelular));
+      await facade.autorizarUso(PLACA);
       expect(await vm()).toEqual(
-        jasmine.objectContaining({ paso: 'formulario', error: 'Texto de CONDICIONES_NO_CONFIGURADAS' }),
+        jasmine.objectContaining({
+          paso: 'confirmar',
+          intencion: 'usar',
+          error: 'Texto de PROPIETARIO_SIN_CELULAR',
+          puedeContinuar: false,
+        }),
       );
     });
+  });
 
-    it('sin respuesta revisa si el envío alcanzó a llegar', async () => {
-      envio.enviar.and.rejectWith(errorHttp(0));
-      envio.leer.and.resolveTo(tramite({ estado: 'ENVIADO' }));
-      await facade.enviarSolicitud(datos);
-      expect((await vm()).paso).toBe('revision');
+  describe('desde la lista', () => {
+    it('Continuar abre la solicitud de un vehículo que no existe en Aldia', async () => {
+      await facade.abrir(enLista());
+      expect(solicitud.abrir).toHaveBeenCalledOnceWith(501);
+      expect((await vm()).paso).toBe('cargando');
+      expect(api.validar).not.toHaveBeenCalled();
     });
 
-    it('sin respuesta y con el trámite en borrador deja reintentar sin perder lo escrito', async () => {
-      envio.guardar.and.rejectWith(errorHttp(0));
-      envio.leer.and.resolveTo(tramite());
-      await facade.enviarSolicitud(datos);
-      const { paso, error, enviando, datosIniciales } = await vm();
-      expect([paso, enviando, datosIniciales.color]).toEqual(['formulario', false, 'BLANCO']);
-      expect(error).toBeTruthy();
+    it('un borrador de un vehículo que ya existe en Aldia se agrega sin solicitud', async () => {
+      await facade.abrir(enLista({ oficial: true }));
+      expect(solicitud.abrir).not.toHaveBeenCalled();
+      expect(await vm()).toEqual(jasmine.objectContaining({ paso: 'confirmar', oficial: true }));
+    });
+
+    it('Ver abre la solicitud en revisión aunque el vehículo ya exista', async () => {
+      await facade.abrir(enLista({ oficial: true, situacion: 'en-revision' }));
+      expect(solicitud.abrir).toHaveBeenCalledOnceWith(501);
+    });
+
+    it('Corregir muestra el motivo, precarga lo anterior y no valida hasta que el conductor siga', async () => {
+      solicitud.datosAnteriores.and.resolveTo({ color: 'BLANCO' });
+      await facade.prepararCorreccion(enLista({ situacion: 'rechazado', motivoRechazo: 'Foto borrosa' }));
+      const { paso, motivoRechazo, corrigiendo, ocupado, datosIniciales } = await vm();
+      expect([paso, motivoRechazo, corrigiendo, ocupado]).toEqual(['confirmar', 'Foto borrosa', true, false]);
+      expect(datosIniciales).toEqual({ color: 'BLANCO' });
+      expect(api.validar).not.toHaveBeenCalled();
+    });
+
+    it('Corregir uno que ya existe en Aldia no lee la solicitud anterior', async () => {
+      await facade.prepararCorreccion(enLista({ situacion: 'rechazado', oficial: true }));
+      expect(solicitud.datosAnteriores).not.toHaveBeenCalled();
+      expect((await vm()).ocupado).toBeFalse();
     });
   });
 });

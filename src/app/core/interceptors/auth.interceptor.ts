@@ -11,6 +11,7 @@ import { Router } from '@angular/router';
 import { BehaviorSubject, Observable, throwError } from 'rxjs';
 import { catchError, filter, switchMap, take } from 'rxjs/operators';
 import { API_CONFIG, ApiConfig } from '@core/config/api.config';
+import { CIERRE_DEL_SERVIDOR } from '@core/session/cierre-sesion';
 import { SessionStore } from '@core/session/session.store';
 import { AuthConductorApi } from '@domain/auth-conductor.api';
 import { CoreLoggerService } from '@core/services/core-logger.service';
@@ -201,7 +202,7 @@ export class AuthInterceptor implements HttpInterceptor {
         reason: 'Refresh token no disponible o vencido'
       });
       this.sessionStore.clearSession();
-      void this.router.navigate(['/login'], { replaceUrl: true });
+      this.irAlLogin();
       return throwError(() => new Error('Sesión vencida. Ingresa de nuevo.'));
     }
 
@@ -266,7 +267,12 @@ export class AuthInterceptor implements HttpInterceptor {
   private cerrarSesionVencida(): void {
     this.sessionStore.clearSession();
     this.refreshSubject.next({ token: null, failed: true });
-    void this.router.navigate(['/login'], { replaceUrl: true });
+    this.irAlLogin();
+  }
+
+  /** El login explica por qué se cerró la sesión. */
+  private irAlLogin(): void {
+    void this.router.navigate(['/login'], { replaceUrl: true, state: CIERRE_DEL_SERVIDOR });
   }
 
   private cloneWithToken(req: HttpRequest<unknown>, token: string, isRetry: boolean = false): HttpRequest<unknown> {

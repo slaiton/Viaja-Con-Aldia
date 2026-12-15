@@ -1,3 +1,4 @@
+import { Location } from '@angular/common';
 import { Component, ElementRef, OnDestroy, OnInit, ViewChild } from '@angular/core';
 import { FormBuilder, FormControl, FormGroup, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
@@ -6,6 +7,7 @@ import { Subscription } from 'rxjs';
 import { environment } from '@env/environment';
 import { AlertService } from '@core/services/alert.service';
 import { DevicePlatformService } from '@core/platform/device-platform.service';
+import { esCierreDelServidor } from '@core/session/cierre-sesion';
 import { SessionStore } from '@core/session/session.store';
 import { AuthFacadeService } from '../services/auth-facade.service';
 import { OtpErrorResult, SolicitudOtpResult } from '@core/models/auth-conductor.model';
@@ -24,6 +26,8 @@ export class LoginPage implements OnInit, OnDestroy {
   loadingPaso1 = false;
   loadingPaso2 = false;
   mostrarPasoOtp = false;
+  /** La sesión anterior la cerró el servidor: hay que explicarlo. */
+  sesionTerminada = false;
 
   celularMask = '••';
   tiempoRestanteReenvio = 0;
@@ -43,7 +47,8 @@ export class LoginPage implements OnInit, OnDestroy {
     private readonly router: Router,
     private readonly platform: Platform,
     private readonly devicePlatform: DevicePlatformService,
-    private readonly alert: AlertService
+    private readonly alert: AlertService,
+    private readonly location: Location
   ) {}
 
   ngOnInit(): void {
@@ -62,6 +67,7 @@ export class LoginPage implements OnInit, OnDestroy {
     this.intentosRestantes = null;
     this.loadingPaso1 = false;
     this.loadingPaso2 = false;
+    this.sesionTerminada = esCierreDelServidor(this.location.getState());
 
     if (this.sessionStore.isSessionValid()) {
       this.handleAutoLogin();

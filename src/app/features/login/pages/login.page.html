@@ -17,6 +17,9 @@
       <!-- Cuerpo del Formulario en Tarjeta Flotante -->
       <div class="login-content-body">
         <div class="login-form-card">
+          <p *ngIf="sesionTerminada" class="login-aviso-sesion" role="status">
+            Tu sesión terminó. Si tu vehículo fue asignado a otro conductor, comunícate con Aldia.
+          </p>
           <form [formGroup]="loginForm" (ngSubmit)="solicitarCodigo()" id="loginForm">
 
             <!-- Campo Cédula -->

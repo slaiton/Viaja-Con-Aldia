@@ -110,24 +110,24 @@ export function toFichaVehiculo(dto: FichaVehiculoDto): FichaVehiculo {
 }
 
 export function toResultadoValidacion(dto: ValidacionVehiculoDto): ResultadoValidacion {
+  const placa = texto(dto.placa);
   if (dto.requiere_codigo) {
     return {
-      requiereCodigo: true,
-      placa: texto(dto.placa),
+      tipo: 'codigo',
+      placa,
       enviadoA: texto(dto.enviado_a),
       expiraEnSegundos: dto.expira_en_segundos ?? EXPIRA_POR_DEFECTO,
       reenviarEnSegundos: dto.reenviar_en_segundos ?? REENVIO_POR_DEFECTO,
     };
   }
-  const tramite = TramiteRegistroMapper.mapTramiteDetalleDto({
-    success: true,
-    data: dto.tramite as NonNullable<ValidacionVehiculoDto['tramite']>,
-  });
-  return {
-    requiereCodigo: false,
-    placa: texto(dto.placa),
-    tramite: { ...tramite, id: tramite.id || (dto.tramite_id ?? 0), placa: tramite.placa || texto(dto.placa) },
-  };
+  if (dto.agregado) {
+    return { tipo: 'agregado', placa };
+  }
+  if (!dto.tramite) {
+    throw new Error('La validación del vehículo llegó sin código, sin trámite y sin agregarlo.');
+  }
+  const tramite = TramiteRegistroMapper.mapTramiteDetalleDto({ success: true, data: dto.tramite });
+  return { tipo: 'tramite', placa, tramite: { ...tramite, placa: tramite.placa || placa } };
 }
 
 /** Quita los campos vacíos: el backend fusiona, así que lo que no va conserva su valor. */
@@ -135,11 +135,7 @@ function sinVacios<T extends object>(datos: T): T {
   return Object.fromEntries(Object.entries(datos).filter(([, valor]) => !!valor)) as T;
 }
 
-/** Datos del ítem `vehiculo`. Sin datos devuelve `{}`, que es válido: el ítem igual queda en el trámite. */
-export function toItemVehiculo(datos: DatosSolicitudVehiculo | null): DatosVehiculoTramite {
-  if (!datos) {
-    return {};
-  }
+export function toItemVehiculo(datos: DatosSolicitudVehiculo): DatosVehiculoTramite {
   return sinVacios<DatosVehiculoTramite>({
     modelo: texto(datos.modelo),
     clase_vehiculo: texto(datos.clase),
@@ -155,19 +151,6 @@ export function toItemVehiculo(datos: DatosSolicitudVehiculo | null): DatosVehic
 
 export function toItemTrailer(placaRemolque: string): DatosTrailerTramite {
   return { placa_trailer: normalizarPlaca(placaRemolque) };
-}
-
-/** Lo que Aldia ya conoce del vehículo, para no pedirlo de nuevo. */
-export function datosDeFicha(ficha: FichaVehiculo): Partial<DatosSolicitudVehiculo> {
-  return {
-    modelo: ficha.modelo ?? '',
-    clase: ficha.clase ?? '',
-    marca: ficha.marca ?? '',
-    linea: ficha.linea ?? '',
-    carroceria: ficha.carroceria ?? '',
-    color: ficha.color ?? '',
-    placaRemolque: ficha.remolque,
-  };
 }
 
 /** Lo que el conductor ya había escrito en un trámite. Solo incluye los campos con dato. */

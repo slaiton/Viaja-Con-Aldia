@@ -100,7 +100,10 @@ export class VehiculosFacade implements OnDestroy {
     }
   }
 
-  /** Deja el vehículo como el actual. La sesión sigue abierta: solo cambia la placa activa. */
+  /**
+   * Deja el vehículo como el actual. La sesión sigue abierta: solo cambia la placa activa. Si lo tiene otro
+   * conductor devuelve CODIGO_PROPIETARIO_REQUERIDO, y hay que autorizarlo antes de repetir.
+   */
   async usar(placa: string): Promise<ErrorVehiculo | null> {
     return this.conPlacaOcupada(placa, async () => {
       try {
@@ -109,6 +112,9 @@ export class VehiculosFacade implements OnDestroy {
         return null;
       } catch (motivo: unknown) {
         const error = toErrorVehiculo(motivo);
+        if (error.codigo === CodigoErrorVehiculo.CodigoPropietarioRequerido) {
+          return error;
+        }
         await this.cargar();
         const quedoEnUso =
           error.codigo === CodigoErrorVehiculo.YaEsActual ||

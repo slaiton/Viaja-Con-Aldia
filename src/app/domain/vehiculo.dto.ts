@@ -69,8 +69,11 @@ export interface VehiculoConductorDto {
 export interface ValidacionVehiculoDto {
   requiere_codigo: boolean;
   placa: string;
-  tramite_id?: number;
-  tramite?: TramiteDetalleDto;
+  /** true si ya quedó en la lista; false si el vehículo no existe en Aldia y hay que llenar el trámite. */
+  agregado?: boolean;
+  estado?: EstadoVehiculoConductorDto;
+  tramite_id?: number | null;
+  tramite?: TramiteDetalleDto | null;
   enviado_a?: string;
   expira_en_segundos?: number;
   reenviar_en_segundos?: number;

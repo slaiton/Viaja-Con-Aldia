@@ -73,7 +73,10 @@ export class MisVehiculosApi {
       );
   }
 
-  /** Abre o retoma la solicitud de una placa, o envía el código al propietario. También sirve para reenviarlo. */
+  /**
+   * Agrega el vehículo, envía el código al propietario si lo tiene otro conductor, o abre la solicitud si
+   * no existe en Aldia. También sirve para reenviar el código y para autorizar el uso de uno de la lista.
+   */
   validar(placa: string): Observable<ResultadoValidacion> {
     return this.http
       .post<RespuestaAldia<ValidacionVehiculoDto>>(`${this.conductor}/vehiculos/validar`, {
@@ -85,6 +88,7 @@ export class MisVehiculosApi {
       );
   }
 
+  /** Código correcto: agrega el vehículo sin solicitud y permite usarlo el resto del día. */
   validarCodigo(placa: string, codigo: string): Observable<ResultadoValidacion> {
     return this.http
       .post<RespuestaAldia<ValidacionVehiculoDto>>(`${this.conductor}/vehiculos/validar/codigo`, {
@@ -107,7 +111,11 @@ export class MisVehiculosApi {
       );
   }
 
-  /** Deja el vehículo como el actual del conductor y devuelve su placa. La sesión sigue abierta. */
+  /**
+   * Deja el vehículo como el actual y devuelve su placa. La sesión del conductor sigue abierta; si otra
+   * persona lo tenía en uso, a esa persona se le cierra. Responde CODIGO_PROPIETARIO_REQUERIDO si falta
+   * el código de hoy.
+   */
   usar(placa: string): Observable<string> {
     const limpia = normalizarPlaca(placa);
     return this.http

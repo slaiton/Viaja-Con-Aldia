@@ -29,6 +29,8 @@ export const CodigoErrorVehiculo = {
   EsVehiculoActual: 'ES_VEHICULO_ACTUAL',
   VehiculoNoEnLista: 'VEHICULO_NO_EN_LISTA',
   YaEsActual: 'YA_ES_ACTUAL',
+  /** Al usar un vehículo: lo tiene otro conductor y falta el código del propietario validado hoy. */
+  CodigoPropietarioRequerido: 'CODIGO_PROPIETARIO_REQUERIDO',
   VehiculoNoAprobado: 'VEHICULO_NO_APROBADO',
   TramiteNoEditable: 'TRAMITE_NO_EDITABLE',
   CondicionesNoAceptadas: 'CONDICIONES_NO_ACEPTADAS',
