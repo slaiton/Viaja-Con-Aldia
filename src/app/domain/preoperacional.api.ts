@@ -1,6 +1,6 @@
 import { Injectable } from '@angular/core';
-import { HttpClient, HttpHeaders } from '@angular/common/http';
-import { firstValueFrom } from 'rxjs';
+import { HttpClient, HttpErrorResponse, HttpHeaders } from '@angular/common/http';
+import { firstValueFrom, throwError, timer } from 'rxjs';
 import { timeout, retry } from 'rxjs/operators';
 import { Network } from '@capacitor/network';
 import { environment } from '@env/environment';
@@ -8,16 +8,24 @@ import { AldiaDatabase } from '@core/offline/database';
 import {
   PreguntaPreoperacional,
   PreguntaPreoperacionalRaw,
+  PreguntasApiResponse,
+  PreguntasPreoperacionalResult,
   PreoperacionalPayload,
   PreoperacionalSubmitResult
 } from '@core/models/preoperacional.model';
+
+interface SubmitApiResponse {
+  status?: boolean;
+  data?: unknown;
+  message?: string;
+}
 
 @Injectable({
   providedIn: 'root'
 })
 export class PreoperacionalApi {
   private readonly baseUrl: string;
-  private readonly cacheKey = 'preoperacional_preguntas_activo';
+  private readonly cacheKeyBase = 'preoperacional_preguntas_activo';
 
   constructor(
     private http: HttpClient,
@@ -38,24 +46,61 @@ export class PreoperacionalApi {
     });
   }
 
+  private normalizarPlaca(placa?: string): string {
+    return (placa || '').trim().replace(/\s+/g, '').toUpperCase();
+  }
+
+  private buildCacheKey(placaLimpia: string): string {
+    return placaLimpia ? `${this.cacheKeyBase}_${placaLimpia}` : this.cacheKeyBase;
+  }
+
+  private isHttpClientError(error: unknown): error is HttpErrorResponse {
+    return error instanceof HttpErrorResponse && error.status >= 400 && error.status < 500;
+  }
+
+  private extraerMensajeError(error: HttpErrorResponse, fallback: string): string {
+    const body = error.error as { data?: unknown; message?: unknown } | string | null | undefined;
+    if (typeof body === 'string' && body.trim().length > 0) {
+      return body.trim();
+    }
+    if (body && typeof body === 'object') {
+      if (typeof body.data === 'string' && body.data.trim().length > 0) {
+        return body.data.trim();
+      }
+      if (typeof body.message === 'string' && body.message.trim().length > 0) {
+        return body.message.trim();
+      }
+    }
+    return fallback;
+  }
+
   /**
-   * Obtiene la lista de preguntas activas.
-   * Utiliza primero la red con caché en Dexie (TTL 24h), o fallback local si no hay conexión.
+   * Obtiene la lista de preguntas activas, opcionalmente filtradas por placa.
+   * Utiliza primero la red con caché segmentada en Dexie (TTL 24h), o fallback local si falla la red.
    */
-  async getPreguntas(): Promise<PreguntaPreoperacional[]> {
+  async getPreguntas(placa?: string): Promise<PreguntasPreoperacionalResult> {
+    const placaLimpia = this.normalizarPlaca(placa);
+    const cacheKey = this.buildCacheKey(placaLimpia);
+
     try {
       const netStatus = await Network.getStatus();
 
       if (netStatus.connected) {
-        const url = `${this.baseUrl}/tercero/preoperacional/preguntas?estado=ACTIVO`;
-        const response: any = await firstValueFrom(
-          this.http.get<any>(url, { headers: this.getAldiaHeaders() }).pipe(
+        const url = placaLimpia
+          ? `${this.baseUrl}/tercero/preoperacional/preguntas?estado=ACTIVO&vehiculo=${encodeURIComponent(placaLimpia)}`
+          : `${this.baseUrl}/tercero/preoperacional/preguntas?estado=ACTIVO`;
+
+        const response = await firstValueFrom(
+          this.http.get<PreguntasApiResponse>(url, { headers: this.getAldiaHeaders() }).pipe(
             timeout(10000),
-            retry(1)
+            retry({
+              count: 1,
+              delay: (err: unknown) => (this.isHttpClientError(err) ? throwError(() => err) : timer(300))
+            })
           )
         );
 
-        if (response && response.data && Array.isArray(response.data)) {
+        if (response && Array.isArray(response.data)) {
           const ordenadas = [...response.data].sort(
             (a: PreguntaPreoperacionalRaw, b: PreguntaPreoperacionalRaw) =>
               (a.subpreope_orden || 0) - (b.subpreope_orden || 0)
@@ -67,26 +112,41 @@ export class PreoperacionalApi {
             descripcion: item.subpreope_descripcion || '',
             categoria: item.subpreope_categoria || 'General',
             opcional: String(item.subpreope_restrictivo).toUpperCase() === 'SI',
-            orden: item.subpreope_orden || 0
+            orden: item.subpreope_orden || 0,
+            crrid: item.crrid ?? null
           }));
 
-          // Guardar en Dexie con TTL de 24 horas
-          await this.db.setCache(this.cacheKey, normalizadas, 24 * 60 * 60 * 1000);
-          return normalizadas;
+          if (normalizadas.length > 0) {
+            await this.db.setCache(cacheKey, normalizadas, 24 * 60 * 60 * 1000);
+          }
+
+          return {
+            filtrado: response.filtrado === true,
+            preguntas: normalizadas
+          };
         }
       }
-    } catch (error) {
-      console.warn('[PreoperacionalApi] Falló consulta de preguntas por red. Buscando respaldo en Dexie...', error);
+    } catch (error: unknown) {
+      if (this.isHttpClientError(error)) {
+        throw new Error(
+          this.extraerMensajeError(error, 'No fue posible validar el vehículo para el preoperacional.')
+        );
+      }
     }
 
-    // Fallback: Recuperar preguntas cacheadas en Dexie
-    const cached = await this.db.getCache<PreguntaPreoperacional[]>(this.cacheKey);
+    // Fallback: Recuperar preguntas cacheadas en Dexie solo ante fallo de red o sin conexión
+    const cached = await this.db.getCache<PreguntaPreoperacional[]>(cacheKey);
     if (cached && cached.length > 0) {
-      console.info('[PreoperacionalApi] Preguntas recuperadas de la caché local offline.');
-      return cached;
+      return {
+        filtrado: Boolean(placaLimpia),
+        preguntas: cached
+      };
     }
 
-    return [];
+    return {
+      filtrado: false,
+      preguntas: []
+    };
   }
 
   /**
@@ -105,10 +165,13 @@ export class PreoperacionalApi {
       const netStatus = await Network.getStatus();
 
       if (netStatus.connected) {
-        const response: any = await firstValueFrom(
-          this.http.post<any>(endpoint, payload, { headers: this.getAldiaHeaders() }).pipe(
+        const response = await firstValueFrom(
+          this.http.post<SubmitApiResponse>(endpoint, payload, { headers: this.getAldiaHeaders() }).pipe(
             timeout(15000),
-            retry(1)
+            retry({
+              count: 1,
+              delay: (err: unknown) => (this.isHttpClientError(err) ? throwError(() => err) : timer(300))
+            })
           )
         );
 
@@ -119,8 +182,14 @@ export class PreoperacionalApi {
           data: response
         };
       }
-    } catch (networkError: any) {
-      console.warn('[PreoperacionalApi] Error de red o timeout al enviar. Procediendo a encolar en Outbox:', networkError);
+    } catch (error: unknown) {
+      if (this.isHttpClientError(error)) {
+        return {
+          success: false,
+          offline: false,
+          message: this.extraerMensajeError(error, 'El servidor rechazó el registro preoperacional.')
+        };
+      }
     }
 
     // Modo Offline o Falla de Red: Encolar en Dexie outbox_queue
@@ -141,8 +210,7 @@ export class PreoperacionalApi {
         offline: true,
         message: 'Inspección guardada localmente en tu dispositivo. Se enviará de forma automática al recuperar señal.'
       };
-    } catch (dbError) {
-      console.error('[PreoperacionalApi] Error crítico guardando en outbox_queue:', dbError);
+    } catch {
       return {
         success: false,
         offline: true,

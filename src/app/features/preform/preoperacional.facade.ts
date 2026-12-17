@@ -38,6 +38,8 @@ export class PreoperacionalFacade {
   private isSubmittingSubject = new BehaviorSubject<boolean>(false);
   private isLoadingSubject = new BehaviorSubject<boolean>(true);
   private placaSubject = new BehaviorSubject<string>('');
+  private errorCargaSubject = new BehaviorSubject<string | null>(null);
+  private filtradoPorBackend = false;
 
   // Observables Públicos
   public readonly preguntas$ = this.preguntasSubject.asObservable();
@@ -49,6 +51,7 @@ export class PreoperacionalFacade {
   public readonly isSubmitting$ = this.isSubmittingSubject.asObservable();
   public readonly isLoading$ = this.isLoadingSubject.asObservable();
   public readonly placa$ = this.placaSubject.asObservable();
+  public readonly errorCarga$ = this.errorCargaSubject.asObservable();
   public readonly isOnline$ = this.outboxSync.isOnline$;
 
   // Pregunta actual dinámica
@@ -90,8 +93,13 @@ export class PreoperacionalFacade {
    */
   async inicializar(placaParam?: string): Promise<void> {
     this.isLoadingSubject.next(true);
+    this.errorCargaSubject.next(null);
+    this.filtradoPorBackend = false;
 
-    const placa = (placaParam || this.userService.getPlaca() || '').trim().toUpperCase();
+    const placa = (placaParam || this.userService.getPlaca() || '')
+      .trim()
+      .replace(/\s+/g, '')
+      .toUpperCase();
     this.placaSubject.next(placa);
 
     this.categoriasSubject.next(JSON.parse(JSON.stringify(this.CATEGORIAS_INICIALES)));
@@ -102,14 +110,35 @@ export class PreoperacionalFacade {
     this.isSubmittingSubject.next(false);
 
     try {
-      const preguntas = await this.preopApi.getPreguntas();
-      this.preguntasSubject.next(preguntas);
+      const resultado = await this.preopApi.getPreguntas(placa);
+      this.filtradoPorBackend = resultado.filtrado;
+      this.preguntasSubject.next(resultado.preguntas);
+
+      if (resultado.preguntas.length === 0) {
+        this.errorCargaSubject.next('No hay preguntas activas disponibles para este vehículo.');
+        this.wizardStepSubject.next('ERROR_CARGA');
+        return;
+      }
+
       this.evaluarPasoActual();
-    } catch (err) {
-      console.error('[PreoperacionalFacade] Error cargando preguntas:', err);
+    } catch (err: unknown) {
+      this.preguntasSubject.next([]);
+      const mensaje =
+        err instanceof Error && err.message
+          ? err.message
+          : 'No fue posible cargar las preguntas del preoperacional.';
+      this.errorCargaSubject.next(mensaje);
+      this.wizardStepSubject.next('ERROR_CARGA');
     } finally {
       this.isLoadingSubject.next(false);
     }
+  }
+
+  /**
+   * Reintenta la carga de preguntas usando la placa actual.
+   */
+  async reintentarCarga(): Promise<void> {
+    await this.inicializar(this.placaSubject.getValue() || undefined);
   }
 
   /**
@@ -119,6 +148,12 @@ export class PreoperacionalFacade {
     const preguntas = this.preguntasSubject.getValue();
     const indice = this.indiceActualSubject.getValue();
     const categorias = this.categoriasSubject.getValue();
+
+    if (preguntas.length === 0) {
+      this.wizardStepSubject.next('ERROR_CARGA');
+      this.categoriaPromptSubject.next(null);
+      return;
+    }
 
     // Si terminó todas las preguntas
     if (indice >= preguntas.length) {
@@ -136,7 +171,7 @@ export class PreoperacionalFacade {
 
     const p = preguntas[indice];
 
-    if (p.opcional) {
+    if (!this.filtradoPorBackend && p.opcional) {
       const cat = categorias.find(c => c.nombre.toLowerCase() === p.categoria.toLowerCase());
 
       // Si la categoría aún no se ha respondido
