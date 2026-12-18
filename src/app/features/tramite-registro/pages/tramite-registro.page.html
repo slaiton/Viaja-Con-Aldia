@@ -123,6 +123,16 @@
         ></app-estado-tramite>
 
         <ng-container *ngSwitchCase="'BORRADOR'">
+          <!-- Tras reabrir un registro rechazado: lo que Aldia pidió corregir, visible mientras se corrige. -->
+          <div *ngIf="state.tramite?.correcciones?.length && !state.requiereConsentimientos" class="alert-banner alert-correcciones">
+            <ion-icon name="create-outline"></ion-icon>
+            <div>
+              <span>Corrige lo que pidió Aldia:</span>
+              <ul>
+                <li *ngFor="let c of state.tramite?.correcciones">{{ c.etiqueta || c.paso }}: {{ c.mensaje }}</li>
+              </ul>
+            </div>
+          </div>
           <app-consentimientos-registro
             *ngIf="state.requiereConsentimientos"
             [aceptaTerminos]="state.aceptaTerminos"

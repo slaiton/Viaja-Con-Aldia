@@ -28,3 +28,24 @@
   gap: 8px;
   margin-top: 16px;
 }
+
+.correcciones-box {
+  background: rgba(var(--ion-color-warning-rgb), 0.14);
+  color: var(--ion-color-dark);
+  border-radius: 10px;
+  padding: 12px;
+  margin-bottom: 16px;
+
+  ul {
+    margin: 6px 0 0;
+    padding-left: 18px;
+  }
+
+  li {
+    margin-bottom: 4px;
+  }
+}
+
+.correccion-paso {
+  font-weight: 700;
+}

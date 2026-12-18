@@ -5,6 +5,11 @@
 export interface SolicitarCodigoRequest {
   cedula: string;
   placa: string;
+  /**
+   * La app sabe llevar a /registro a quien tiene el registro pendiente: el backend le envía el código al celular con
+   * que se registró y responde estado REGISTRO. Sin esta marca (versiones anteriores) responde NO_REGISTRADO.
+   */
+  admite_registro?: boolean;
 }
 
 export interface SolicitarCodigoData {
@@ -24,6 +29,7 @@ export interface VerificarCodigoRequest {
   cedula: string;
   placa: string;
   codigo: string;
+  admite_registro?: boolean;
   dispositivo_id?: string;
   plataforma?: string;
   version_app?: string;
@@ -31,7 +37,8 @@ export interface VerificarCodigoRequest {
 }
 
 export interface ConductorInfo {
-  nombre: string;
+  /** null en un registro pendiente: aún no hay conductor oficial. */
+  nombre: string | null;
   placa: string;
 }
 
@@ -43,6 +50,9 @@ export interface VerificarCodigoData {
   refresh_expira_at: string;
   sesion_id: number;
   conductor: ConductorInfo;
+  /** REGISTRO = registro pendiente (solo si se envió admite_registro); sin valor = conductor activo. */
+  estado?: 'ACTIVA' | 'REGISTRO';
+  tramite_id?: number | null;
 }
 
 export interface VerificarCodigoResponse {

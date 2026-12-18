@@ -102,6 +102,21 @@ export class AuthFacadeService {
         })
       ),
       tap((res: VerificarCodigoResponse) => {
+        // Registro pendiente: misma sesión temporal que deja /registro/verificar; la página de login lleva a /registro.
+        if (res.data.estado === 'REGISTRO') {
+          this.sessionStore.setAldiaRegistroSession({
+            accessToken: res.data.access_token,
+            tokenType: res.data.token_type,
+            expiraAt: res.data.expira_at,
+            refreshToken: res.data.refresh_token,
+            refreshExpiraAt: res.data.refresh_expira_at,
+            sesionId: res.data.sesion_id,
+            estado: 'REGISTRO',
+            tramiteId: res.data.tramite_id ?? 0
+          }, cleanCedula, cleanPlaca);
+          this.coreLogger.log('AuthFacadeService: Sesión de registro pendiente establecida');
+          return;
+        }
         this.sessionStore.setAldiaSession(res.data, cleanCedula, cleanPlaca);
         this.coreLogger.log('AuthFacadeService: Sesión 2FA establecida exitosamente', {
           conductor: res.data.conductor.nombre,
@@ -110,8 +125,8 @@ export class AuthFacadeService {
       }),
       map((res: VerificarCodigoResponse): VerificacionOtpResult => ({
         success: res.success,
-        conductorNombre: res.data.conductor.nombre,
-        placa: res.data.conductor.placa
+        conductorNombre: res.data.conductor?.nombre ?? '',
+        placa: res.data.conductor?.placa ?? cleanPlaca
       })),
       catchError((err: unknown) => {
         const httpErr = err as HttpErrorResponse;

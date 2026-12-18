@@ -133,6 +133,7 @@ export class TramiteRegistroMapper {
       enviadoAt: dto?.enviado_at ?? null,
       revisadoAt: dto?.revisado_at ?? null,
       motivoRechazo: dto?.motivo_rechazo ?? null,
+      correcciones: Array.isArray(dto?.correcciones) ? dto.correcciones : [],
       items: Array.isArray(dto?.items) ? dto.items : [],
       archivos: Array.isArray(dto?.archivos) ? dto.archivos.map(TramiteRegistroMapper.mapArchivo) : [],
       eventos: Array.isArray(dto?.eventos) ? dto.eventos : []
@@ -163,7 +164,8 @@ export class TramiteRegistroMapper {
       requerido: Boolean(dto.requerido),
       conDatos: Boolean(dto.con_datos),
       imagenes: dto.imagenes ?? 0,
-      imagenesPermitidas: permitidas
+      imagenesPermitidas: permitidas,
+      correcciones: Array.isArray(dto.correcciones) ? dto.correcciones : []
     };
   }
 }

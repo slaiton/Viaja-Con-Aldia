@@ -1,5 +1,6 @@
 import {
   CampoFaltanteRegistro,
+  CorreccionTramite,
   EntidadTramiteSlug,
   EntidadTramiteUpper,
   EstadoTramite
@@ -81,6 +82,8 @@ export interface TramiteDetalleDto {
   enviado_at: string | null;
   revisado_at: string | null;
   motivo_rechazo: string | null;
+  /** Backend 2026-12-17 en adelante; antes no llega. */
+  correcciones?: CorreccionTramite[];
   items: TramiteItemDto[];
   archivos: TramiteArchivoDto[];
   eventos: TramiteEventoDto[];
@@ -93,6 +96,7 @@ export interface PasoRegistroDto {
   con_datos: boolean;
   imagenes: number;
   imagenes_permitidas: string[] | Record<string, string>;
+  correcciones?: CorreccionTramite[];
 }
 
 export interface EstadoRegistroEnCursoDataDto {

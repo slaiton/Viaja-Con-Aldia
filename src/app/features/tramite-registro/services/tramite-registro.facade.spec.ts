@@ -37,6 +37,7 @@ describe('TramiteRegistroFacade', () => {
     enviadoAt: null,
     revisadoAt: null,
     motivoRechazo: null,
+    correcciones: [],
     items: [
       { entidad: 'CONDUCTOR', accion: 'CREAR', llave: '1012345678', datos: { documento: '1012345678' } },
       { entidad: 'VEHICULO', accion: 'CREAR', llave: 'SXT482', datos: { placa: 'SXT482' } }
@@ -47,9 +48,9 @@ describe('TramiteRegistroFacade', () => {
   });
 
   const basePasos: PasoRegistro[] = [
-    { paso: 'conductor', entidad: 'CONDUCTOR', requerido: true, conDatos: false, imagenes: 0, imagenesPermitidas: ['cedula1'] },
-    { paso: 'vehiculo', entidad: 'VEHICULO', requerido: true, conDatos: false, imagenes: 0, imagenesPermitidas: ['tarjeta1'] },
-    { paso: 'trailer', entidad: 'TRAILER', requerido: false, conDatos: false, imagenes: 0, imagenesPermitidas: [] }
+    { paso: 'conductor', entidad: 'CONDUCTOR', requerido: true, conDatos: false, imagenes: 0, imagenesPermitidas: ['cedula1'], correcciones: [] },
+    { paso: 'vehiculo', entidad: 'VEHICULO', requerido: true, conDatos: false, imagenes: 0, imagenesPermitidas: ['tarjeta1'], correcciones: [] },
+    { paso: 'trailer', entidad: 'TRAILER', requerido: false, conDatos: false, imagenes: 0, imagenesPermitidas: [], correcciones: [] }
   ];
 
   beforeEach(() => {

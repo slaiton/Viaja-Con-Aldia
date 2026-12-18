@@ -17,6 +17,22 @@ Plantilla:
 ---
 
 
+## 2026-12-17 · Volver a entrar a un registro pendiente y ver qué corregir
+
+- **Pedido:** que quien se registró y cerró la app (o cambió de teléfono) pueda volver a entrar a su registro para corregirlo, y que vea en cada paso lo que Aldia pidió corregir. Cambio de contrato acordado con la persona en el backend de Aldia (`Aldia-Backend`, 2026-12-17).
+- **Cambios:**
+  - `core/models/auth-conductor.model.ts` y `domain/auth-conductor.api.ts`: login y verificación envían `admite_registro: true`. Con un registro pendiente, el backend manda el código al celular con que la persona se registró y responde `estado: 'REGISTRO'` con `tramite_id`. Sin la marca (versiones anteriores) sigue respondiendo `NO_REGISTRADO`.
+  - `features/login/services/auth-facade.service.ts`: con `estado: 'REGISTRO'` guarda la sesión temporal de registro (`setAldiaRegistroSession`), igual que `/registro/verificar`; la página de login ya lleva a `/registro`. El registro no se registra en el log con datos personales.
+  - `core/models/tramite-registro.model.ts`, `domain/tramite-registro.dto.ts` y `domain/tramite-registro.mapper.ts`: `correcciones` en el trámite y en cada paso (`{entidad, paso, campo, etiqueta, mensaje}`); lista vacía si el backend no las envía.
+  - `features/tramite-registro/components/estado-tramite/*`: el trámite rechazado muestra "Qué debes corregir" por paso.
+  - `features/tramite-registro/pages/tramite-registro.page.*`: tras reabrir, un aviso arriba de los pasos recuerda lo que pidió Aldia.
+  - Pruebas: `domain/tramite-registro.mapper.spec.ts` (correcciones con y sin backend nuevo) y `correcciones: []` en los datos de prueba de vehículos y del registro.
+- **Verificación:** `npm run build` sin errores. Suite completa: 279 pruebas, 21 fallan; son las mismas 21 de la entrada del 2026-12-15 (18 ajenas y 3 de turnos y del registro); la prueba nueva pasa. Lint no se corrió (sigue roto desde antes). **No se probó** contra el backend nuevo, en el navegador ni en un teléfono.
+- **Pendiente:**
+  - Desplegar primero el backend y su script `2026_12_17_app_registro_correcciones.sql`; con el backend anterior la marca se ignora y todo sigue como hoy.
+  - Las correcciones se muestran como lista; resaltar el campo exacto dentro de cada formulario de paso queda para otra entrega.
+- **Commit sugerido:** `feat(registro): volver a entrar a un registro pendiente desde el login y mostrar qué corregir`
+
 ## 2026-12-15 · Mis vehículos: agregar y usar directo, código solo si hay otro conductor
 
 - **Pedido:** aplicar el flujo nuevo para agregar y cambiar de vehículo, y no pedir aceptación de términos al terminar el cambio. Se usó la tabla de la persona y, como el texto pegado se cortaba en "Reglas que definí yo", la especificación de la copia local de `Aldia-Backend` (solo lectura).

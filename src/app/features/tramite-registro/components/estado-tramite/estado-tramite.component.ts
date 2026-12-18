@@ -1,5 +1,13 @@
 import { ChangeDetectionStrategy, Component, EventEmitter, Input, Output } from '@angular/core';
-import { EstadoTramite, TramiteDetalle } from '@core/models/tramite-registro.model';
+import { EntidadTramiteSlug, EstadoTramite, TramiteDetalle } from '@core/models/tramite-registro.model';
+
+const NOMBRES_PASO: Record<EntidadTramiteSlug, string> = {
+  conductor: 'Conductor',
+  vehiculo: 'Vehículo',
+  trailer: 'Tráiler',
+  propietario: 'Propietario',
+  tenedor: 'Tenedor'
+};
 
 @Component({
   selector: 'app-estado-tramite',
@@ -17,4 +25,9 @@ export class EstadoTramiteComponent {
   @Output() actualizarEstado = new EventEmitter<void>();
   @Output() cerrarSesion = new EventEmitter<void>();
   @Output() irALogin = new EventEmitter<void>();
+
+  /** Nombre del paso para el conductor ("vehiculo" -> "Vehículo"). */
+  public nombrePaso(paso: EntidadTramiteSlug): string {
+    return NOMBRES_PASO[paso] ?? paso;
+  }
 }

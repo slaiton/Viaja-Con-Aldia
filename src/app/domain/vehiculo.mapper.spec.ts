@@ -32,6 +32,7 @@ const tramite = (cambios: Partial<TramiteDetalle> = {}): TramiteDetalle => ({
   enviadoAt: null,
   revisadoAt: null,
   motivoRechazo: null,
+  correcciones: [],
   items: [],
   archivos: [],
   eventos: [],

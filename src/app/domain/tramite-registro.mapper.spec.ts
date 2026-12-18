@@ -171,6 +171,17 @@ describe('TramiteRegistroMapper', () => {
     expect(detalle.enviadoAt).toBeNull();
     expect(detalle.revisadoAt).toBe('2026-11-27T14:00:00Z');
     expect(detalle.motivoRechazo).toBe('SOAT ilegible');
+    // Backend anterior: sin correcciones llega una lista vacía.
+    expect(detalle.correcciones).toEqual([]);
+
+    const conCorrecciones = TramiteRegistroMapper.mapTramiteDetalleDto({
+      success: true,
+      data: buildTramiteDto({
+        estado: 'RECHAZADO',
+        correcciones: [{ entidad: 'VEHICULO', paso: 'vehiculo', campo: 'vigencia_soat', etiqueta: 'Vigencia SOAT', mensaje: 'Está vencido' }]
+      })
+    });
+    expect(conCorrecciones.correcciones[0].mensaje).toBe('Está vencido');
 
     const listaRes: ListaTramitesResponseDto = {
       success: true,

@@ -62,6 +62,15 @@ export interface TramiteEvento {
   fecha: string;
 }
 
+/** Qué pidió corregir Aldia al rechazar, por paso y campo (campo null = todo el paso). */
+export interface CorreccionTramite {
+  entidad: EntidadTramiteUpper;
+  paso: EntidadTramiteSlug;
+  campo: string | null;
+  etiqueta: string | null;
+  mensaje: string;
+}
+
 export interface TramiteDetalle {
   id: number;
   tipo: string;
@@ -70,6 +79,7 @@ export interface TramiteDetalle {
   enviadoAt: string | null;
   revisadoAt: string | null;
   motivoRechazo: string | null;
+  correcciones: CorreccionTramite[];
   items: TramiteItem[];
   archivos: TramiteArchivo[];
   eventos: TramiteEvento[];
@@ -82,6 +92,7 @@ export interface PasoRegistro {
   conDatos: boolean;
   imagenes: number;
   imagenesPermitidas: string[];
+  correcciones: CorreccionTramite[];
 }
 
 export interface EstadoRegistroEnCursoData {

@@ -66,6 +66,16 @@
       <p>{{ tramite?.motivoRechazo || 'Revisa la información ingresada y los documentos adjuntos.' }}</p>
     </div>
 
+    <div *ngIf="tramite?.correcciones?.length" class="correcciones-box">
+      <strong>Qué debes corregir:</strong>
+      <ul>
+        <li *ngFor="let c of tramite?.correcciones">
+          <span class="correccion-paso">{{ nombrePaso(c.paso) }}{{ c.etiqueta ? ' · ' + c.etiqueta : '' }}:</span>
+          {{ c.mensaje }}
+        </li>
+      </ul>
+    </div>
+
     <div class="estado-acciones">
       <ion-button expand="block" color="primary" (click)="reabrir.emit()" [disabled]="cargando">
         <ion-spinner *ngIf="cargando" name="crescent" slot="start"></ion-spinner>

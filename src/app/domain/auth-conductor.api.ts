@@ -33,7 +33,8 @@ export class AuthConductorApi {
   public solicitarCodigo(cedula: string, placa: string): Observable<SolicitarCodigoResponse> {
     const payload: SolicitarCodigoRequest = {
       cedula: cedula.trim(),
-      placa: placa.trim().toUpperCase()
+      placa: placa.trim().toUpperCase(),
+      admite_registro: true
     };
     return this.http.post<SolicitarCodigoResponse>(`${this.baseUrl}/app/conductor/login`, payload);
   }
@@ -48,6 +49,7 @@ export class AuthConductorApi {
       cedula: payload.cedula.trim(),
       placa: payload.placa.trim().toUpperCase(),
       codigo: payload.codigo.trim(),
+      admite_registro: true,
       ...(payload.dispositivo_id ? { dispositivo_id: payload.dispositivo_id.trim() } : {}),
       ...(payload.plataforma ? { plataforma: payload.plataforma.trim() } : {}),
       ...(payload.version_app ? { version_app: payload.version_app.trim() } : {}),
