@@ -6,6 +6,9 @@ import {
   TramiteDetalle
 } from '@core/models/tramite-registro.model';
 
+const FALLBACK_LICENCIA_PENDIENTE = 'PENDIENTE' as const;
+const FALLBACK_CATEGORIA_NA = 'N/A' as const;
+
 @Component({
   selector: 'app-paso-conductor',
   templateUrl: './paso-conductor.component.html',
@@ -207,10 +210,10 @@ export class PasoConductorComponent implements OnInit, OnChanges {
 
     // Backend (CamposObligatorios::REQUERIDOS) exige pase_conduccion y categoria_pase (máx. 3 chars) al enviar.
     if (!payload.pase_conduccion) {
-      payload.pase_conduccion = 'PENDIENTE';
+      payload.pase_conduccion = FALLBACK_LICENCIA_PENDIENTE;
     }
     if (!payload.categoria_pase) {
-      payload.categoria_pase = 'N/A';
+      payload.categoria_pase = FALLBACK_CATEGORIA_NA;
     }
 
     this.guardar.emit(payload);
