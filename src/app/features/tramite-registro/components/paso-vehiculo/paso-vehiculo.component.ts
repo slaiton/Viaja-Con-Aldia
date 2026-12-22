@@ -1,10 +1,19 @@
 import { Component, EventEmitter, Input, OnChanges, OnInit, Output, SimpleChanges } from '@angular/core';
-import { FormBuilder, FormGroup, Validators } from '@angular/forms';
+import { FormBuilder, FormControl, FormGroup, Validators } from '@angular/forms';
+import { OpcionCatalogo } from '@core/models/opcion-catalogo.model';
 import {
   CatalogoItem,
   DatosVehiculoTramite,
   TramiteDetalle
 } from '@core/models/tramite-registro.model';
+
+type CampoCatalogoVehiculo =
+  | 'clase_vehiculo'
+  | 'marca'
+  | 'clase_linea'
+  | 'carroceria'
+  | 'color'
+  | 'proveedor_gps';
 
 @Component({
   selector: 'app-paso-vehiculo',
@@ -31,15 +40,45 @@ export class PasoVehiculoComponent implements OnInit, OnChanges {
 
   form!: FormGroup;
 
+  readonly pickerControls: Record<CampoCatalogoVehiculo, FormControl<OpcionCatalogo | null>> = {
+    clase_vehiculo: new FormControl<OpcionCatalogo | null>(null),
+    marca: new FormControl<OpcionCatalogo | null>(null),
+    clase_linea: new FormControl<OpcionCatalogo | null>(null),
+    carroceria: new FormControl<OpcionCatalogo | null>(null),
+    color: new FormControl<OpcionCatalogo | null>(null),
+    proveedor_gps: new FormControl<OpcionCatalogo | null>(null)
+  };
+
+  opcionesPorCampo: Record<CampoCatalogoVehiculo, OpcionCatalogo[]> = {
+    clase_vehiculo: [],
+    marca: [],
+    clase_linea: [],
+    carroceria: [],
+    color: [],
+    proveedor_gps: []
+  };
+
   constructor(private readonly fb: FormBuilder) {
     this.buildForm();
   }
 
   ngOnInit(): void {
+    this.actualizarOpcionesCatalogos();
     this.hidratarDesdeTramite();
   }
 
   ngOnChanges(changes: SimpleChanges): void {
+    if (
+      changes['clasesVehiculo'] ||
+      changes['marcas'] ||
+      changes['lineas'] ||
+      changes['carrocerias'] ||
+      changes['colores'] ||
+      changes['proveedoresGps']
+    ) {
+      this.actualizarOpcionesCatalogos();
+      this.sincronizarPickers();
+    }
     if ((changes['tramite'] || changes['cedulaConductor']) && this.form) {
       this.hidratarDesdeTramite();
     }
@@ -87,9 +126,69 @@ export class PasoVehiculoComponent implements OnInit, OnChanges {
 
   onMarcaChange(marcaNombre: string): void {
     this.form.patchValue({ clase_linea: '' }, { emitEvent: false });
+    this.pickerControls.clase_linea.setValue(null, { emitEvent: false });
     const encontrada = this.marcas.find((m) => m.nombre === marcaNombre);
     if (encontrada) {
       this.marcaCambio.emit(encontrada.id);
+    }
+  }
+
+  onCatalogoSeleccionado(campo: CampoCatalogoVehiculo, opcion: OpcionCatalogo): void {
+    const control = this.form.get(campo);
+    if (control) {
+      control.setValue(opcion.nombre);
+      control.markAsTouched();
+    }
+    if (campo === 'marca') {
+      this.onMarcaChange(opcion.nombre);
+    }
+  }
+
+  errorCampo(campo: 'clase_vehiculo' | 'marca', mensaje: string): string | null {
+    const control = this.form.get(campo);
+    return control && control.touched && control.invalid ? mensaje : null;
+  }
+
+  private actualizarOpcionesCatalogos(): void {
+    this.opcionesPorCampo = {
+      clase_vehiculo: this.toOpciones(this.clasesVehiculo),
+      marca: this.toOpciones(this.marcas),
+      clase_linea: this.toOpciones(this.lineas),
+      carroceria: this.toOpciones(this.carrocerias),
+      color: this.toOpciones(this.colores),
+      proveedor_gps: this.toOpciones(this.proveedoresGps)
+    };
+  }
+
+  private toOpciones(items: readonly CatalogoItem[]): OpcionCatalogo[] {
+    return items.map((item) => ({
+      id: String(item.id),
+      nombre: item.nombre
+    }));
+  }
+
+  private sincronizarPickers(): void {
+    const campos: CampoCatalogoVehiculo[] = [
+      'clase_vehiculo',
+      'marca',
+      'clase_linea',
+      'carroceria',
+      'color',
+      'proveedor_gps'
+    ];
+    for (const campo of campos) {
+      const valor = String(this.form.get(campo)?.value || '').trim();
+      if (!valor) {
+        this.pickerControls[campo].setValue(null, { emitEvent: false });
+        continue;
+      }
+      const encontrada = this.opcionesPorCampo[campo].find(
+        (opt) => opt.nombre.trim().toLowerCase() === valor.toLowerCase()
+      );
+      this.pickerControls[campo].setValue(
+        encontrada ?? { id: valor, nombre: valor },
+        { emitEvent: false }
+      );
     }
   }
 
@@ -143,6 +242,7 @@ export class PasoVehiculoComponent implements OnInit, OnChanges {
       },
       { emitEvent: false }
     );
+    this.sincronizarPickers();
   }
 
   submit(): void {
@@ -194,6 +294,11 @@ export class PasoVehiculoComponent implements OnInit, OnChanges {
       if (val !== '') {
         (payload as Record<string, string>)[campo as string] = val;
       }
+    }
+
+    // Backend exige aseguradora existente en catálogo al crear vehículo nuevo.
+    if (!payload.aseguradora && this.aseguradoras.length > 0) {
+      payload.aseguradora = this.aseguradoras[0].nombre;
     }
 
     const camposNumericos: (keyof DatosVehiculoTramite)[] = [

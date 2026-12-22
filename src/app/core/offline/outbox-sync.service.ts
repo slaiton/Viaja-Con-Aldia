@@ -1,7 +1,9 @@
-import { Injectable, NgZone } from '@angular/core';
+import { Inject, Injectable, NgZone } from '@angular/core';
 import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { BehaviorSubject, firstValueFrom } from 'rxjs';
 import { Network, ConnectionStatus } from '@capacitor/network';
+import { API_CONFIG, ApiConfig } from '@core/config/api.config';
+import { environment } from '@env/environment';
 import { AldiaDatabase, OutboxEntry } from './database';
 
 @Injectable({
@@ -16,7 +18,8 @@ export class OutboxSyncService {
   constructor(
     private http: HttpClient,
     private db: AldiaDatabase,
-    private ngZone: NgZone
+    private ngZone: NgZone,
+    @Inject(API_CONFIG) private readonly apiConfig: ApiConfig
   ) {
     this.initNetworkListener();
   }
@@ -93,6 +96,24 @@ export class OutboxSyncService {
     }
   }
 
+  private isPreoperacionalEndpoint(endpoint: string): boolean {
+    const baseUrlAldia = this.apiConfig.baseUrlAldia.replace(/\/+$/, '');
+    return endpoint.startsWith(`${baseUrlAldia}/tercero/preoperacional`) || endpoint.includes('/tercero/preoperacional');
+  }
+
+  private buildHeadersForEntry(entry: OutboxEntry): HttpHeaders {
+    let headers = new HttpHeaders(entry.headers || {});
+
+    if (this.isPreoperacionalEndpoint(entry.endpoint)) {
+      headers = headers
+        .set('Content-Type', 'application/json; charset=utf-8')
+        .set('X-Client-Id', environment.aldia?.client_id || '')
+        .set('X-Client-Secret', environment.aldia?.client_secret || '');
+    }
+
+    return headers;
+  }
+
   /**
    * Ejecuta individualmente la petición HTTP de un elemento de la cola.
    */
@@ -102,7 +123,7 @@ export class OutboxSyncService {
     try {
       await this.db.outbox_queue.update(entry.id, { status: 'SYNCING' });
 
-      const headers = new HttpHeaders(entry.headers || {});
+      const headers = this.buildHeadersForEntry(entry);
 
       await firstValueFrom(
         this.http.request(entry.method, entry.endpoint, {

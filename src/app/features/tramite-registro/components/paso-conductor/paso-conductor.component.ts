@@ -30,7 +30,6 @@ export class PasoConductorComponent implements OnInit, OnChanges {
   filtroCiudad = '';
 
   readonly gruposSanguineos = ['O+', 'O-', 'A+', 'A-', 'B+', 'B-', 'AB+', 'AB-'];
-  readonly categoriasLicencia = ['C1', 'C2', 'C3'];
 
   constructor(private readonly fb: FormBuilder) {
     this.buildForm();
@@ -149,9 +148,11 @@ export class PasoConductorComponent implements OnInit, OnChanges {
     this.filtroCiudad = query || '';
     const q = this.filtroCiudad.toLowerCase().trim();
     const lista = Array.isArray(this.ciudades) ? this.ciudades : [];
+    const regionales = lista.filter((c) => /regional/i.test(c.nombre));
+    const base = regionales.length > 0 ? regionales : lista;
     this.ciudadesFiltradas = q
-      ? lista.filter((c) => c.nombre.toLowerCase().includes(q))
-      : lista;
+      ? base.filter((c) => c.nombre.toLowerCase().includes(q))
+      : base;
   }
 
   submit(): void {
@@ -190,14 +191,6 @@ export class PasoConductorComponent implements OnInit, OnChanges {
       'eps',
       'numero_eps',
       'vigencia_eps',
-      'arl',
-      'numero_arl',
-      'vigencia_arl',
-      'afp',
-      'numero_afp',
-      'vigencia_afp',
-      'banco_afiliado',
-      'cuenta_banco',
       'llamar_a',
       'parentesco_contacto',
       'ciudad_llamar_a',
@@ -212,10 +205,12 @@ export class PasoConductorComponent implements OnInit, OnChanges {
       }
     }
 
-    const refNombre = (raw['referencia_nombre'] || '').toString().trim();
-    const refTelefono = (raw['referencia_telefono'] || '').toString().trim();
-    if (refNombre !== '' || refTelefono !== '') {
-      payload.referencias = [{ nombre: refNombre, telefono: refTelefono }];
+    // Backend (CamposObligatorios::REQUERIDOS) exige pase_conduccion y categoria_pase (máx. 3 chars) al enviar.
+    if (!payload.pase_conduccion) {
+      payload.pase_conduccion = 'PENDIENTE';
+    }
+    if (!payload.categoria_pase) {
+      payload.categoria_pase = 'N/A';
     }
 
     this.guardar.emit(payload);

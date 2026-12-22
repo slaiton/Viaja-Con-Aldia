@@ -17,6 +17,34 @@ Plantilla:
 ---
 
 
+## 2026-12-22 · Simplificación de Login (motos) y formularios de Registro
+
+- **Pedido:** adaptar validación de placa en Login para motos y simplificar formularios de Registro (Conductor, Vehículo y Opcionales) sin modificar `Aldia-Backend`.
+- **Cambios:**
+  - `src/app/features/login/pages/login.page.ts` y `login.page.html`: reemplazo de regex `^[a-zA-Z]{3}\s?[0-9]{3}$` por `placaValidator` (`@shared/validators/placa`), `maxlength` dinámico (`LARGO_CAMPO_PLACA = 9`) y placeholder/ayuda para carro o moto (`ABC123 / ABC12D`).
+  - `src/app/features/tramite-registro/components/paso-conductor/paso-conductor.component.ts` y `.html`: en Licencia se deja visible solo `vigencia_pase` y en `submit()` se envía `'PENDIENTE'` para `pase_conduccion` y `'N/A'` (3 caracteres, límite `trccategoriapase`) para `categoria_pase` si están vacíos para evitar `422` en `POST /enviar`; en Seguridad Social se retiran `numero_eps` y `vigencia_eps` dejando solo `eps`; se ocultan ARL, AFP, datos bancarios y referencias familiares dejando contacto de emergencia; se elimina `categoriasLicencia` sin uso; en `filtrarCiudades()` se aplica filtro `/regional/i` con fallback al catálogo completo.
+  - `src/app/features/tramite-registro/tramite-registro.module.ts`, `paso-vehiculo.component.ts` y `.html`: integración de `CatalogPickerComponent` con adaptador `string <-> OpcionCatalogo` para `clase_vehiculo`, `marca`, `clase_linea`, `carroceria`, `color` y `proveedor_gps`; en Documentos se dejan solo `vigencia_soat` y `vigencia_tecnomecanica` (ocultando `aseguradora` con fallback al primer ítem del catálogo en `submit()` para evitar `422`); en GPS se elimina `posee_gps`; se retiran de la vista `capacidad`, `peso_vacio`, `numero_ejes`, `numero_motor` y `numero_chasis` preservando su hidratación si vienen en borrador.
+  - `src/app/features/tramite-registro/components/paso-opcionales/paso-opcionales.component.ts` y `.html`: en Tráiler se ocultan `numero_ejes` y `peso_vacio`; en Tenedor (`hidratarTercero`), sincronización de `cedula_poseedor` (ingresada en Vehículo) hacia `tenedorForm.documento` respetando borradores o ediciones previas.
+- **Verificación:** `npx ng build --configuration development` ejecutado tras los cambios (`Exit Code: 0`).
+- **Pendiente:** probar manualmente en navegador/dispositivo el envío completo del registro nuevo (`POST /api/app/tramites/{id}/enviar`) y verificar si el área prefiere que `Aldia-Backend` retire `pase_conduccion`, `categoria_pase` y `aseguradora` de `CamposObligatorios::REQUERIDOS`.
+- **Commit sugerido:** `feat(registro): simplificar formularios de registro y habilitar placas de moto en login`
+
+
+## 2026-12-18 · Filtrado de preguntas por vehículo (`crrid`) y seguridad en preoperacional
+
+- **Pedido:** adaptar el módulo preoperacional al parámetro `vehiculo` (`crrid`) y corregir los hallazgos de seguridad y calidad sin alterar la funcionalidad existente ni tocar `Camera` o `Aldia-Backend`.
+- **Cambios:**
+  - `src/app/core/models/preoperacional.model.ts`: tipado de `crrid`, `PreguntasApiResponse`, `PreguntasPreoperacionalResult`, `ERROR_CARGA` en `WizardStep` y reemplazo de `any` por `unknown`.
+  - `src/app/domain/preoperacional.mapper.ts` (nuevo): extracción del ordenamiento por `subpreope_orden` y mapeo de `PreguntaPreoperacionalRaw[]` a `PreguntaPreoperacional[]`.
+  - `src/app/domain/preoperacional.api.ts`: uso de `API_CONFIG` y `PlatformNetworkService`, envío de `&vehiculo=<PLACA>` normalizado, caché segmentada por placa sin sobrescribir con `[]`, propagación de `filtrado` y errores `4xx` sin fallback a caché, eliminación de `retry` y validación de `response?.status !== false` en `enviarPreoperacional()`, y eliminación de `X-Client-Id`/`X-Client-Secret` al encolar en `outbox_queue`.
+  - `src/app/core/offline/outbox-sync.service.ts`: reconstrucción en runtime de `Content-Type`, `X-Client-Id` y `X-Client-Secret` en `processEntry()` para endpoints `/tercero/preoperacional`.
+  - `src/app/features/preform/preoperacional.facade.ts`, `preform.page.ts` y `preform.page.html`: propagación de `filtrado`, omisión de `CATEGORIA_PROMPT` cuando `filtrado === true`, estado `ERROR_CARGA` con reintento y desuscripción de `queryParams` en `ngOnDestroy`.
+  - `src/app/domain/preoperacional.api.spec.ts` (nuevo): 6 pruebas unitarias para normalización de placa, caché por placa, `filtrado`/`crrid`, HTTP `400`, `status: false` en `POST` y encolado offline sin credenciales.
+- **Verificación:** `npx ng build --configuration development` y pruebas unitarias de `preoperacional.api.spec.ts` ejecutados tras los cambios (ver reporte de sesión). `npm run lint` y la suite completa quedan pendientes.
+- **Pendiente:** validar en dispositivo o navegador el flujo completo con placa real y reintento offline.
+- **Commit sugerido:** `fix(preoperacional): filtrar preguntas por placa y proteger headers offline`
+
+
 ## 2026-12-15 · Corregir estado de consentimientos del trámite
 
 - **Pedido:** reparar el flujo de registro que dejó de cargar tras la resolución de conflictos.

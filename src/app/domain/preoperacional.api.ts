@@ -1,13 +1,14 @@
-import { Injectable } from '@angular/core';
+import { Inject, Injectable } from '@angular/core';
 import { HttpClient, HttpErrorResponse, HttpHeaders } from '@angular/common/http';
 import { firstValueFrom, throwError, timer } from 'rxjs';
 import { timeout, retry } from 'rxjs/operators';
-import { Network } from '@capacitor/network';
+import { API_CONFIG, ApiConfig } from '@core/config/api.config';
+import { PlatformNetworkService } from '@core/platform/network-platform.service';
 import { environment } from '@env/environment';
 import { AldiaDatabase } from '@core/offline/database';
+import { mapearPreguntasPreoperacional } from '@domain/preoperacional.mapper';
 import {
   PreguntaPreoperacional,
-  PreguntaPreoperacionalRaw,
   PreguntasApiResponse,
   PreguntasPreoperacionalResult,
   PreoperacionalPayload,
@@ -29,10 +30,11 @@ export class PreoperacionalApi {
 
   constructor(
     private http: HttpClient,
-    private db: AldiaDatabase
+    private db: AldiaDatabase,
+    private networkService: PlatformNetworkService,
+    @Inject(API_CONFIG) apiConfig: ApiConfig
   ) {
-    const rawUri = environment.aldia?.uri || 'https://api.aldialogistica.com/api/';
-    this.baseUrl = rawUri.replace(/\/+$/, '');
+    this.baseUrl = apiConfig.baseUrlAldia.replace(/\/+$/, '');
   }
 
   /**
@@ -83,7 +85,7 @@ export class PreoperacionalApi {
     const cacheKey = this.buildCacheKey(placaLimpia);
 
     try {
-      const netStatus = await Network.getStatus();
+      const netStatus = await this.networkService.getStatus();
 
       if (netStatus.connected) {
         const url = placaLimpia
@@ -101,20 +103,7 @@ export class PreoperacionalApi {
         );
 
         if (response && Array.isArray(response.data)) {
-          const ordenadas = [...response.data].sort(
-            (a: PreguntaPreoperacionalRaw, b: PreguntaPreoperacionalRaw) =>
-              (a.subpreope_orden || 0) - (b.subpreope_orden || 0)
-          );
-
-          const normalizadas: PreguntaPreoperacional[] = ordenadas.map((item: PreguntaPreoperacionalRaw) => ({
-            id: item.subpreope_codigo,
-            texto: item.subpreope_nombre,
-            descripcion: item.subpreope_descripcion || '',
-            categoria: item.subpreope_categoria || 'General',
-            opcional: String(item.subpreope_restrictivo).toUpperCase() === 'SI',
-            orden: item.subpreope_orden || 0,
-            crrid: item.crrid ?? null
-          }));
+          const normalizadas = mapearPreguntasPreoperacional(response.data);
 
           if (normalizadas.length > 0) {
             await this.db.setCache(cacheKey, normalizadas, 24 * 60 * 60 * 1000);
@@ -155,25 +144,30 @@ export class PreoperacionalApi {
    */
   async enviarPreoperacional(payload: PreoperacionalPayload): Promise<PreoperacionalSubmitResult> {
     const endpoint = `${this.baseUrl}/tercero/preoperacional`;
-    const headersMap: Record<string, string> = {
-      'Content-Type': 'application/json; charset=utf-8',
-      'X-Client-Id': environment.aldia?.client_id || '',
-      'X-Client-Secret': environment.aldia?.client_secret || ''
+    const safeHeaders: Record<string, string> = {
+      'Content-Type': 'application/json; charset=utf-8'
     };
 
     try {
-      const netStatus = await Network.getStatus();
+      const netStatus = await this.networkService.getStatus();
 
       if (netStatus.connected) {
         const response = await firstValueFrom(
           this.http.post<SubmitApiResponse>(endpoint, payload, { headers: this.getAldiaHeaders() }).pipe(
-            timeout(15000),
-            retry({
-              count: 1,
-              delay: (err: unknown) => (this.isHttpClientError(err) ? throwError(() => err) : timer(300))
-            })
+            timeout(15000)
           )
         );
+
+        if (response?.status === false) {
+          return {
+            success: false,
+            offline: false,
+            message:
+              typeof response.message === 'string' && response.message.trim().length > 0
+                ? response.message
+                : 'El servidor rechazó el registro preoperacional.'
+          };
+        }
 
         return {
           success: true,
@@ -192,13 +186,13 @@ export class PreoperacionalApi {
       }
     }
 
-    // Modo Offline o Falla de Red: Encolar en Dexie outbox_queue
+    // Modo Offline o Falla de Red: Encolar en Dexie outbox_queue sin credenciales
     try {
       await this.db.outbox_queue.add({
         endpoint,
         method: 'POST',
         payload,
-        headers: headersMap,
+        headers: safeHeaders,
         createdAt: Date.now(),
         status: 'PENDING',
         retryCount: 0,

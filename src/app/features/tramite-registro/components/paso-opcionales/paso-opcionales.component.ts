@@ -127,8 +127,20 @@ export class PasoOpcionalesComponent implements OnInit, OnChanges {
     form: FormGroup
   ): void {
     const item = this.tramite?.items?.find((i) => i.entidad === entidad);
+    const vehiculoItem = this.tramite?.items?.find((i) => i.entidad === 'VEHICULO');
+    const cedulaPoseedorVehiculo =
+      entidad === 'TENEDOR'
+        ? String((vehiculoItem?.datos as Record<string, unknown> | undefined)?.['cedula_poseedor'] ?? '').trim()
+        : '';
+
     if (!item?.datos) {
-      form.reset({}, { emitEvent: false });
+      if (entidad === 'TENEDOR' && form.get('documento')?.dirty) {
+        return;
+      }
+      form.reset(
+        cedulaPoseedorVehiculo ? { documento: cedulaPoseedorVehiculo } : {},
+        { emitEvent: false }
+      );
       return;
     }
     this.activo[slug] = true;
@@ -136,7 +148,7 @@ export class PasoOpcionalesComponent implements OnInit, OnChanges {
     form.patchValue(
       {
         tipo_documento: d.tipo_documento ?? '',
-        documento: d.documento ?? item.llave ?? '',
+        documento: d.documento || item.llave || cedulaPoseedorVehiculo || '',
         dv: d.dv ?? '',
         nombre: d.nombre ?? '',
         apellido: d.apellido ?? '',
@@ -163,7 +175,6 @@ export class PasoOpcionalesComponent implements OnInit, OnChanges {
       'tipo_carroceria',
       'marca_trailer',
       'modelo',
-      'numero_ejes',
       'documento_propietario',
       'documento_poseedor'
     ];
@@ -174,11 +185,6 @@ export class PasoOpcionalesComponent implements OnInit, OnChanges {
         (datos as Record<string, string>)[campo as string] =
           campo === 'placa_trailer' ? val.replace(/[\s\-]/g, '').toUpperCase() : val;
       }
-    }
-
-    const peso = (raw['peso_vacio'] || '').toString().trim();
-    if (peso !== '' && !isNaN(Number(peso))) {
-      datos.peso_vacio = Number(peso);
     }
 
     this.guardarEntidad.emit({ entidad: 'trailer', datos });
