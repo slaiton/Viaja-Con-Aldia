@@ -15,7 +15,13 @@ Plantilla:
 ```
 
 ---
+## 2026-12-22 · Corrección de ruta corrupta en la bitácora
 
+- **Pedido:** Corregir una ruta mal escrita en una entrada anterior de la bitácora, señalada por DevSentinel.
+- **Cambios:** `docs/artefactos/BITACORA.md`: en la entrada del 2026-12-09 sobre los hallazgos de Habeas Data (línea 328), la ruta de `paso-otp.component.ts` tenía un comando de npm insertado por accidente en medio del nombre de la carpeta `components`. Se restauró `src/app/features/tramite-registro/components/paso-otp/paso-otp.component.ts`. No se modificó código ejecutable.
+- **Verificación:** La búsqueda del texto corrupto en el archivo no devuelve resultados, y `git diff --stat` muestra un solo cambio de línea en la ruta, más esta entrada. No se ejecutaron build, lint ni pruebas porque el cambio es solo documental.
+- **Pendiente:** Nada para esta corrección.
+- **Commit sugerido:** `docs(bitacora): corregir ruta corrupta de paso-otp y registrar el cambio`
 
 ## 2026-12-22 · Simplificación de Login (motos) y formularios de Registro
 
