@@ -9,6 +9,7 @@ import { DevicePlatformService } from '@core/platform/device-platform.service';
 import { SessionStore } from '@core/session/session.store';
 import { AuthFacadeService } from '../services/auth-facade.service';
 import { OtpErrorResult, SolicitudOtpResult } from '@core/models/auth-conductor.model';
+import { LARGO_CAMPO_PLACA, placaValidator } from '@shared/validators/placa';
 
 @Component({
   selector: 'app-login',
@@ -32,6 +33,7 @@ export class LoginPage implements OnInit, OnDestroy {
 
   version = environment.version;
   fechaActual = new Date().getFullYear();
+  readonly largoCampoPlaca = LARGO_CAMPO_PLACA;
 
   private reenvioTimer: ReturnType<typeof setInterval> | null = null;
   private backButtonSub?: Subscription;
@@ -80,7 +82,7 @@ export class LoginPage implements OnInit, OnDestroy {
   private buildForm(): void {
     this.loginForm = this.fb.group({
       username: ['', [Validators.required, Validators.pattern(/^[0-9]{5,12}$/)]],
-      password: ['', [Validators.required, Validators.pattern(/^[a-zA-Z]{3}\s?[0-9]{3}$/)]]
+      password: ['', [Validators.required, placaValidator]]
     });
   }
 

@@ -1,7 +1,8 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnDestroy, OnInit } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { AlertController, ActionSheetController } from '@ionic/angular';
 import { CameraSource } from '@capacitor/camera';
+import { Subscription } from 'rxjs';
 import { PreoperacionalFacade } from './preoperacional.facade';
 
 @Component({
@@ -9,7 +10,7 @@ import { PreoperacionalFacade } from './preoperacional.facade';
   templateUrl: './preform.page.html',
   styleUrls: ['./preform.page.scss'],
 })
-export class PreformPage implements OnInit {
+export class PreformPage implements OnInit, OnDestroy {
   public readonly isLoading$ = this.facade.isLoading$;
   public readonly wizardStep$ = this.facade.wizardStep$;
   public readonly preguntaActual$ = this.facade.preguntaActual$;
@@ -19,7 +20,10 @@ export class PreformPage implements OnInit {
   public readonly fotoVehiculo$ = this.facade.fotoVehiculo$;
   public readonly isSubmitting$ = this.facade.isSubmitting$;
   public readonly placa$ = this.facade.placa$;
+  public readonly errorCarga$ = this.facade.errorCarga$;
   public readonly isOnline$ = this.facade.isOnline$;
+
+  private queryParamsSub?: Subscription;
 
   constructor(
     public readonly facade: PreoperacionalFacade,
@@ -29,11 +33,19 @@ export class PreformPage implements OnInit {
     private readonly actionSheetCtrl: ActionSheetController
   ) {}
 
-  async ngOnInit(): Promise<void> {
-    this.route.queryParams.subscribe(async (params) => {
-      const placa = params && params['placa'] ? params['placa'] : undefined;
+  ngOnInit(): void {
+    this.queryParamsSub = this.route.queryParams.subscribe(async (params) => {
+      const placa = typeof params['placa'] === 'string' ? params['placa'] : undefined;
       await this.facade.inicializar(placa);
     });
+  }
+
+  ngOnDestroy(): void {
+    this.queryParamsSub?.unsubscribe();
+  }
+
+  async reintentar(): Promise<void> {
+    await this.facade.reintentarCarga();
   }
 
   responder(valor: 'CUMPLE' | 'NO CUMPLE'): void {

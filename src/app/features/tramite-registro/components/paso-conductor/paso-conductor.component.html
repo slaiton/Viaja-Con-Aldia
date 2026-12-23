@@ -89,21 +89,8 @@
     </div>
 
     <div class="reg-field">
-      <label class="reg-label">Número de licencia</label>
-      <ion-input fill="outline" class="reg-control" formControlName="pase_conduccion" placeholder="Número del pase"></ion-input>
-    </div>
-
-    <div class="reg-row-2">
-      <div class="reg-field">
-        <label class="reg-label">Categoría</label>
-        <ion-select fill="outline" class="reg-control" formControlName="categoria_pase" placeholder="Elegir">
-          <ion-select-option *ngFor="let cat of categoriasLicencia" [value]="cat">{{ cat }}</ion-select-option>
-        </ion-select>
-      </div>
-      <div class="reg-field">
-        <label class="reg-label">Vigencia</label>
-        <ion-input fill="outline" class="reg-control" type="date" formControlName="vigencia_pase"></ion-input>
-      </div>
+      <label class="reg-label">Vigencia</label>
+      <ion-input fill="outline" class="reg-control" type="date" formControlName="vigencia_pase"></ion-input>
     </div>
   </div>
 
@@ -114,7 +101,7 @@
         <ion-icon name="medkit-outline" slot="start" color="primary"></ion-icon>
         <ion-label>
           <h3>Seguridad Social (opcional)</h3>
-          <p>EPS, ARL y Fondo de Pensión</p>
+          <p>EPS</p>
         </ion-label>
       </ion-item>
 
@@ -128,56 +115,6 @@
             <ion-input fill="outline" class="reg-control" formControlName="eps" placeholder="Nombre de la EPS"></ion-input>
           </ng-template>
         </div>
-        <div class="reg-row-2">
-          <div class="reg-field">
-            <label class="reg-label">Número planilla EPS</label>
-            <ion-input fill="outline" class="reg-control" inputmode="numeric" formControlName="numero_eps"></ion-input>
-          </div>
-          <div class="reg-field">
-            <label class="reg-label">Vigencia EPS</label>
-            <ion-input fill="outline" class="reg-control" type="date" formControlName="vigencia_eps"></ion-input>
-          </div>
-        </div>
-
-        <div class="reg-field">
-          <label class="reg-label">ARL (Riesgos Laborales)</label>
-          <ion-select *ngIf="arlList.length > 0; else arlTxt" fill="outline" class="reg-control" formControlName="arl" placeholder="Seleccionar">
-            <ion-select-option *ngFor="let item of arlList" [value]="item.nombre">{{ item.nombre }}</ion-select-option>
-          </ion-select>
-          <ng-template #arlTxt>
-            <ion-input fill="outline" class="reg-control" formControlName="arl" placeholder="Nombre de la ARL"></ion-input>
-          </ng-template>
-        </div>
-        <div class="reg-row-2">
-          <div class="reg-field">
-            <label class="reg-label">Número planilla ARL</label>
-            <ion-input fill="outline" class="reg-control" inputmode="numeric" formControlName="numero_arl"></ion-input>
-          </div>
-          <div class="reg-field">
-            <label class="reg-label">Vigencia ARL</label>
-            <ion-input fill="outline" class="reg-control" type="date" formControlName="vigencia_arl"></ion-input>
-          </div>
-        </div>
-
-        <div class="reg-field">
-          <label class="reg-label">AFP (Fondo de Pensión)</label>
-          <ion-select *ngIf="afpList.length > 0; else afpTxt" fill="outline" class="reg-control" formControlName="afp" placeholder="Seleccionar">
-            <ion-select-option *ngFor="let item of afpList" [value]="item.nombre">{{ item.nombre }}</ion-select-option>
-          </ion-select>
-          <ng-template #afpTxt>
-            <ion-input fill="outline" class="reg-control" formControlName="afp" placeholder="Nombre de la AFP"></ion-input>
-          </ng-template>
-        </div>
-        <div class="reg-row-2">
-          <div class="reg-field">
-            <label class="reg-label">Número planilla AFP</label>
-            <ion-input fill="outline" class="reg-control" inputmode="numeric" formControlName="numero_afp"></ion-input>
-          </div>
-          <div class="reg-field">
-            <label class="reg-label">Vigencia AFP</label>
-            <ion-input fill="outline" class="reg-control" type="date" formControlName="vigencia_afp"></ion-input>
-          </div>
-        </div>
       </div>
     </ion-accordion>
 
@@ -185,30 +122,12 @@
       <ion-item slot="header" lines="none" class="reg-acc-header">
         <ion-icon name="call-outline" slot="start" color="primary"></ion-icon>
         <ion-label>
-          <h3>Emergencia y Cuenta bancaria (opcional)</h3>
-          <p>Banco para pagos, contacto y referencia</p>
+          <h3>Contacto de emergencia (opcional)</h3>
+          <p>Persona de contacto en caso de emergencia</p>
         </ion-label>
       </ion-item>
 
       <div slot="content" class="reg-acc-body">
-        <div class="reg-field">
-          <label class="reg-label">Banco afiliado</label>
-          <ion-select *ngIf="bancos.length > 0; else bancoTxt" fill="outline" class="reg-control" formControlName="banco_afiliado" placeholder="Seleccionar">
-            <ion-select-option *ngFor="let b of bancos" [value]="b.nombre">{{ b.nombre }}</ion-select-option>
-          </ion-select>
-          <ng-template #bancoTxt>
-            <ion-input fill="outline" class="reg-control" formControlName="banco_afiliado" placeholder="Banco"></ion-input>
-          </ng-template>
-        </div>
-        <div class="reg-field">
-          <label class="reg-label">Número de cuenta bancaria</label>
-          <ion-input fill="outline" class="reg-control" formControlName="cuenta_banco"></ion-input>
-        </div>
-
-        <div class="reg-subhead">
-          <ion-icon name="people-outline"></ion-icon>
-          <span>Contacto de emergencia</span>
-        </div>
         <div class="reg-field">
           <label class="reg-label">Nombre completo</label>
           <ion-input fill="outline" class="reg-control" formControlName="llamar_a"></ion-input>
@@ -221,21 +140,6 @@
           <div class="reg-field">
             <label class="reg-label">Teléfono</label>
             <ion-input fill="outline" class="reg-control" type="tel" formControlName="telefono_llamar_a"></ion-input>
-          </div>
-        </div>
-
-        <div class="reg-subhead">
-          <ion-icon name="person-add-outline"></ion-icon>
-          <span>Referencia personal / familiar</span>
-        </div>
-        <div class="reg-row-2">
-          <div class="reg-field">
-            <label class="reg-label">Nombre</label>
-            <ion-input fill="outline" class="reg-control" formControlName="referencia_nombre"></ion-input>
-          </div>
-          <div class="reg-field">
-            <label class="reg-label">Teléfono</label>
-            <ion-input fill="outline" class="reg-control" type="tel" formControlName="referencia_telefono"></ion-input>
           </div>
         </div>
       </div>

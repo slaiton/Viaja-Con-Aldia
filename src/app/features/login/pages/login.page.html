@@ -46,7 +46,7 @@
             <div class="login-field-group">
               <div class="login-field-header">
                 <label for="password" class="login-field-label">Placa</label>
-                <span class="login-field-hint">Formato AAA 000</span>
+                <span class="login-field-hint">Carro o moto (ej. ABC123 / ABC12D)</span>
               </div>
               <div class="login-input-wrapper">
                 <ion-icon name="car-sport-outline" class="login-input-icon"></ion-icon>
@@ -54,11 +54,11 @@
                   type="text"
                   formControlName="password"
                   name="password"
-                  maxlength="7"
+                  [attr.maxlength]="largoCampoPlaca"
                   autocomplete="off"
                   class="login-input-control login-input-plate"
                   id="password"
-                  placeholder="SXT 482"
+                  placeholder="ABC123 o ABC12D"
                   required
                 />
               </div>

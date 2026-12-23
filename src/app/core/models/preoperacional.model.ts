@@ -6,6 +6,7 @@ export interface PreguntaPreoperacionalRaw {
   subpreope_restrictivo?: 'SI' | 'NO' | string;
   subpreope_orden?: number;
   subpreope_estado?: string;
+  crrid?: number | null;
 }
 
 export interface PreguntaPreoperacional {
@@ -15,6 +16,18 @@ export interface PreguntaPreoperacional {
   categoria: string;
   opcional: boolean;
   orden: number;
+  crrid?: number | null;
+}
+
+export interface PreguntasApiResponse {
+  status?: boolean;
+  filtrado?: boolean;
+  data?: PreguntaPreoperacionalRaw[];
+}
+
+export interface PreguntasPreoperacionalResult {
+  filtrado: boolean;
+  preguntas: PreguntaPreoperacional[];
 }
 
 export interface CategoriaOpcional {
@@ -49,7 +62,7 @@ export interface PreoperacionalSubmitResult {
   success: boolean;
   offline: boolean;
   message: string;
-  data?: any;
+  data?: unknown;
 }
 
 export interface PreoperacionalProgreso {
@@ -59,5 +72,5 @@ export interface PreoperacionalProgreso {
   categoriaActual: string;
 }
 
-export type WizardStep = 'PREGUNTAS' | 'CATEGORIA_PROMPT' | 'ALERTAS_RESOLVER' | 'FOTO_FINAL' | 'COMPLETADO';
+export type WizardStep = 'PREGUNTAS' | 'CATEGORIA_PROMPT' | 'ALERTAS_RESOLVER' | 'FOTO_FINAL' | 'COMPLETADO' | 'ERROR_CARGA';
 

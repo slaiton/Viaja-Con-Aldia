@@ -198,4 +198,18 @@
       </div>
     </div>
   </ng-container>
+
+  <ng-container *ngIf="!(isLoading$ | async) && (wizardStep$ | async) === 'ERROR_CARGA'">
+    <div class="step-container">
+      <div class="alert-box-warning">
+        <ion-icon name="alert-circle-outline"></ion-icon>
+        <p>{{ (errorCarga$ | async) || 'No fue posible cargar las preguntas del preoperacional.' }}</p>
+      </div>
+      <div class="step-footer">
+        <ion-button expand="block" class="btn-aldia-primary" (click)="reintentar()">
+          Reintentar
+        </ion-button>
+      </div>
+    </div>
+  </ng-container>
 </ion-content>
