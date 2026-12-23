@@ -26,6 +26,15 @@ import {
   VerificarRegistroResponseDto
 } from './tramite-registro.dto';
 
+/** El backend abrió la sesión de registro sin indicar el trámite: sin él no hay nada que consultar ni editar. */
+export class RegistroSinTramiteError extends Error {
+  readonly code = 'REGISTRO_SIN_TRAMITE';
+
+  constructor() {
+    super('No encontramos tu solicitud de registro. Inicia el registro de nuevo o comunícate con Aldia.');
+  }
+}
+
 export class TramiteRegistroMapper {
   static toIniciarRegistroDto(payload: IniciarRegistroRequest): IniciarRegistroRequestDto {
     return {
@@ -69,15 +78,18 @@ export class TramiteRegistroMapper {
 
   static mapVerificarRegistroDto(res: VerificarRegistroResponseDto): VerificarRegistroResult {
     const data = res?.data;
+    if (!data?.tramite_id) {
+      throw new RegistroSinTramiteError();
+    }
     return {
-      accessToken: data?.access_token ?? '',
-      tokenType: data?.token_type ?? 'Bearer',
-      expiraAt: data?.expira_at ?? '',
-      refreshToken: data?.refresh_token ?? '',
-      refreshExpiraAt: data?.refresh_expira_at ?? '',
-      sesionId: data?.sesion_id ?? 0,
+      accessToken: data.access_token ?? '',
+      tokenType: data.token_type ?? 'Bearer',
+      expiraAt: data.expira_at ?? '',
+      refreshToken: data.refresh_token ?? '',
+      refreshExpiraAt: data.refresh_expira_at ?? '',
+      sesionId: data.sesion_id ?? 0,
       estado: 'REGISTRO',
-      tramiteId: data?.tramite_id ?? 0
+      tramiteId: data.tramite_id
     };
   }
 
@@ -109,6 +121,9 @@ export class TramiteRegistroMapper {
   }
 
   static mapHttpError(err: unknown, fallbackMessage: string): ErrorTramiteDomain {
+    if (err instanceof RegistroSinTramiteError) {
+      return { status: 0, code: err.code, message: err.message, erroresCampo: {}, faltan: [] };
+    }
     const httpErr = err as HttpErrorResponse;
     const body = (httpErr?.error || {}) as ErrorTramiteBodyDto;
     const status = httpErr?.status ?? 0;

@@ -7,6 +7,7 @@ import { TramiteRegistroRoutingModule } from './tramite-registro-routing.module'
 import { TramiteRegistroPage } from './pages/tramite-registro.page';
 import { PasoOtpComponent } from './components/paso-otp/paso-otp.component';
 import { PasoCondicionesComponent } from './components/paso-condiciones/paso-condiciones.component';
+import { ConsultaRegistroComponent } from './components/consulta-registro/consulta-registro.component';
 import { EstadoTramiteComponent } from './components/estado-tramite/estado-tramite.component';
 import { PasoConductorComponent } from './components/paso-conductor/paso-conductor.component';
 import { PasoVehiculoComponent } from './components/paso-vehiculo/paso-vehiculo.component';
@@ -28,6 +29,7 @@ import { TramiteRegistroRecursosService } from './services/tramite-registro-recu
     TramiteRegistroPage,
     PasoOtpComponent,
     PasoCondicionesComponent,
+    ConsultaRegistroComponent,
     EstadoTramiteComponent,
     PasoConductorComponent,
     PasoVehiculoComponent,

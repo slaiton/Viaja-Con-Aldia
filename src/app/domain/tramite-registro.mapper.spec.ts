@@ -13,7 +13,7 @@ import {
   TramiteDetalleResponseDto,
   VerificarRegistroResponseDto
 } from './tramite-registro.dto';
-import { TramiteRegistroMapper } from './tramite-registro.mapper';
+import { RegistroSinTramiteError, TramiteRegistroMapper } from './tramite-registro.mapper';
 
 describe('TramiteRegistroMapper', () => {
   const buildTramiteDto = (overrides?: Partial<TramiteDetalleDto>): TramiteDetalleDto => ({
@@ -98,6 +98,13 @@ describe('TramiteRegistroMapper', () => {
       estado: 'REGISTRO',
       tramiteId: 45
     });
+
+    // Sin trámite no hay sesión que abrir: se informa en vez de inventar un identificador.
+    const sinTramite = { success: true, data: { ...dto.data, tramite_id: null } };
+    expect(() => TramiteRegistroMapper.mapVerificarRegistroDto(sinTramite)).toThrowError(RegistroSinTramiteError);
+    expect(TramiteRegistroMapper.mapHttpError(new RegistroSinTramiteError(), 'Código incorrecto o expirado.')).toEqual(
+      jasmine.objectContaining({ code: 'REGISTRO_SIN_TRAMITE', message: jasmine.stringContaining('Inicia el registro de nuevo') })
+    );
   });
 
   it('debe mapear EstadoRegistroResponseDto en BORRADOR incluyendo imagenes_permitidas como objeto o arreglo', () => {

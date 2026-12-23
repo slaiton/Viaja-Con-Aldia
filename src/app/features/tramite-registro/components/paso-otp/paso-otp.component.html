@@ -25,6 +25,7 @@
           Ingresa una cédula válida de 5 a 15 dígitos.
         </p>
       </div>
+      <p *ngIf="errorMensaje" class="otp-error-text" role="alert">{{ errorMensaje }}</p>
       <button type="submit" class="btn-login-submit" [disabled]="cargando || datosForm.get('cedula')?.invalid"><span>Continuar</span></button>
     </form>
 

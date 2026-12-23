@@ -78,9 +78,9 @@ describe('PasoCondicionesComponent', () => {
   });
 
   it('debe mostrar el estado offline cuando no hay documento, no está cargando y no existe error', () => {
-    component.documento = null;
-    component.cargando = false;
-    component.error = null;
+    fixture.componentRef.setInput('documento', null);
+    fixture.componentRef.setInput('cargando', false);
+    fixture.componentRef.setInput('error', null);
 
     fixture.detectChanges();
 
@@ -90,9 +90,9 @@ describe('PasoCondicionesComponent', () => {
   });
 
   it('no debe mostrar el estado offline cuando existe un error', () => {
-    component.documento = null;
-    component.cargando = false;
-    component.error = 'Error cargando documento';
+    fixture.componentRef.setInput('documento', null);
+    fixture.componentRef.setInput('cargando', false);
+    fixture.componentRef.setInput('error', 'Error cargando documento');
 
     fixture.detectChanges();
 
@@ -102,9 +102,9 @@ describe('PasoCondicionesComponent', () => {
   });
 
   it('no debe mostrar el estado offline durante la carga', () => {
-    component.documento = null;
-    component.cargando = true;
-    component.error = null;
+    fixture.componentRef.setInput('documento', null);
+    fixture.componentRef.setInput('cargando', true);
+    fixture.componentRef.setInput('error', null);
 
     fixture.detectChanges();
 

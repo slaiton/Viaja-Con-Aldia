@@ -1,46 +1,64 @@
-import { CUSTOM_ELEMENTS_SCHEMA } from '@angular/core';
-import { TestBed } from '@angular/core/testing';
-
+import { NO_ERRORS_SCHEMA } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { RouterTestingModule } from '@angular/router/testing';
-
+import { ActionSheetController, Platform } from '@ionic/angular';
+import { EMPTY, of } from 'rxjs';
+import { PlatformNetworkService } from '@core/platform/network-platform.service';
+import { AuthService } from '@core/services/auth.service';
+import { PhotoService } from '@core/services/photo.service';
+import { UserService } from '@core/services/user.service';
 import { AppComponent } from './app.component';
+import { DocumentosFacade } from './features/datos/documentos.facade';
 
 describe('AppComponent', () => {
+  let fixture: ComponentFixture<AppComponent>;
+  let auth: { onChange: typeof EMPTY; getToken: jasmine.Spy; getUser3sL: jasmine.Spy };
+  let docs: jasmine.SpyObj<DocumentosFacade>;
 
+  const barra = (): HTMLElement | null => fixture.nativeElement.querySelector('.aldia-bottom-bar');
 
-  beforeEach(async () => {
-
-    await TestBed.configureTestingModule({
+  beforeEach(() => {
+    auth = {
+      onChange: EMPTY,
+      getToken: jasmine.createSpy('getToken').and.returnValue(null),
+      getUser3sL: jasmine.createSpy('getUser3sL').and.resolveTo({ data: [] })
+    };
+    docs = jasmine.createSpyObj<DocumentosFacade>('DocumentosFacade', ['verificarAlertasVencimiento'], {
+      tieneAlertasVencimiento$: of(true),
+      totalAlertas$: of(2)
+    });
+    docs.verificarAlertasVencimiento.and.resolveTo();
+    TestBed.configureTestingModule({
       declarations: [AppComponent],
-      schemas: [CUSTOM_ELEMENTS_SCHEMA],
-      imports: [RouterTestingModule.withRoutes([])],
-    }).compileComponents();
+      imports: [RouterTestingModule],
+      schemas: [NO_ERRORS_SCHEMA],
+      providers: [
+        { provide: AuthService, useValue: auth },
+        { provide: UserService, useValue: {} },
+        { provide: PhotoService, useValue: {} },
+        { provide: Platform, useValue: { is: () => false } },
+        { provide: ActionSheetController, useValue: {} },
+        { provide: DocumentosFacade, useValue: docs },
+        { provide: PlatformNetworkService, useValue: { isOnline$: of(true) } }
+      ]
+    });
+    fixture = TestBed.createComponent(AppComponent);
   });
 
-  it('should create the app', async () => {
-    const fixture = TestBed.createComponent(AppComponent);
-    const app = fixture.componentInstance;
-    expect(app).toBeTruthy();
-  });
-
-  it('should have menu labels', async () => {
-    const fixture = TestBed.createComponent(AppComponent);
+  it('sin sesión no muestra la barra de navegación ni consulta documentos', async () => {
     fixture.detectChanges();
-    const app = fixture.nativeElement;
-    const menuItems = app.querySelectorAll('ion-label');
-    expect(menuItems.length).toEqual(12);
-    expect(menuItems[0].textContent).toContain('Inbox');
-    expect(menuItems[1].textContent).toContain('Outbox');
+    await fixture.whenStable();
+    expect(barra()).toBeNull();
+    expect(docs.verificarAlertasVencimiento).not.toHaveBeenCalled();
   });
 
-  it('should have urls', async () => {
-    const fixture = TestBed.createComponent(AppComponent);
+  it('con sesión muestra las cuatro opciones y las alertas de documentos', async () => {
+    auth.getToken.and.returnValue('token-inventado');
     fixture.detectChanges();
-    const app = fixture.nativeElement;
-    const menuItems = app.querySelectorAll('ion-item');
-    expect(menuItems.length).toEqual(12);
-    expect(menuItems[0].getAttribute('ng-reflect-router-link')).toEqual('/folder/Inbox');
-    expect(menuItems[1].getAttribute('ng-reflect-router-link')).toEqual('/folder/Outbox');
+    await fixture.whenStable();
+    const opciones = Array.from(barra()?.querySelectorAll('.tab-label') ?? [], (opcion) => opcion.textContent?.trim());
+    expect(opciones).toEqual(['Inicio', 'Preoperac.', 'Documentos', 'Perfil']);
+    expect(barra()?.querySelector('.nav-alert-badge')?.textContent?.trim()).toBe('2');
+    expect(docs.verificarAlertasVencimiento).toHaveBeenCalledTimes(1);
   });
-
 });

@@ -1,7 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
-import { of, throwError } from 'rxjs';
+import { of, Subject, throwError } from 'rxjs';
 import { AldiaSessionState } from '@core/models/auth-conductor.model';
 import { PasoRegistro, TramiteDetalle } from '@core/models/tramite-registro.model';
 import { DevicePlatformService } from '@core/platform/device-platform.service';
@@ -206,13 +206,18 @@ describe('TramiteRegistroFacade', () => {
       expect(facade.snapshot.cargando).toBeFalse();
     });
 
-    it('debe exigir Términos antes de consultar un borrador de una sesión REGISTRO existente', async () => {
+    it('debe exigir Términos antes de abrir un borrador de una sesión REGISTRO existente', async () => {
+      tramiteApiSpy.obtenerEstadoRegistro.and.returnValue(
+        of({ estado: 'BORRADOR', tramite: baseTramite(), pasos: basePasos })
+      );
+
       await facade.inicializarFlujo();
 
       expect(facade.snapshot.estadoRegistro).toBe('SIN_SESION');
+      expect(facade.snapshot.consultaRegistro).toBe('inactiva');
+      expect(facade.snapshot.tramite).toBeNull();
       expect(facade.snapshot.subpasoOtp).toBe('CONDICIONES');
       expect(facade.snapshot.documentoCondicionesGenerales?.codigo).toBe('TERMINOS_CONDICIONES');
-      expect(tramiteApiSpy.obtenerEstadoRegistro).not.toHaveBeenCalled();
     });
 
     it('debe limpiar sesión temporal, limpiar catálogos y quedar en estado APROBADO sin navegar a /home', async () => {
@@ -239,6 +244,60 @@ describe('TramiteRegistroFacade', () => {
 
       expect(facade.snapshot.estadoRegistro).toBe('ENVIADO');
       expect(facade.snapshot.requiereConsentimientos).toBeFalse();
+      expect(consentimientosApiSpy.obtenerCondicionesGenerales).not.toHaveBeenCalled();
+    });
+
+    it('un registro rechazado muestra qué corregir sin pedir Términos, y los pide al reabrirlo', async () => {
+      const correcciones: TramiteDetalle['correcciones'] = [
+        { entidad: 'VEHICULO', paso: 'vehiculo', campo: null, etiqueta: null, mensaje: 'El SOAT está vencido' }
+      ];
+      const tramite = baseTramite({ estado: 'RECHAZADO', correcciones });
+      tramiteApiSpy.obtenerEstadoRegistro.and.returnValue(of({ estado: 'RECHAZADO', tramite, pasos: basePasos }));
+
+      await facade.inicializarFlujo();
+      expect(facade.snapshot.estadoRegistro).toBe('RECHAZADO');
+      expect(facade.snapshot.tramite?.correcciones).toEqual(correcciones);
+      expect(consentimientosApiSpy.obtenerCondicionesGenerales).not.toHaveBeenCalled();
+
+      const reabierto = baseTramite({ correcciones });
+      tramiteApiSpy.reabrirRegistro.and.returnValue(of({ estado: 'BORRADOR', tramite: reabierto, pasos: basePasos }) as never);
+      tramiteApiSpy.obtenerEstadoRegistro.and.returnValue(of({ estado: 'BORRADOR', tramite: reabierto, pasos: basePasos }));
+      await facade.reabrirTramiteRechazado();
+      expect(facade.snapshot.subpasoOtp).toBe('CONDICIONES');
+
+      facade.establecerAceptacionCondiciones(true);
+      await facade.aceptarCondicionesGenerales();
+      expect(facade.snapshot.estadoRegistro).toBe('BORRADOR');
+      expect(facade.snapshot.tramite?.correcciones).toEqual(correcciones);
+    });
+
+    it('mientras consulta no muestra el formulario del código, y si falla deja reintentar', async () => {
+      const respuesta = new Subject<never>();
+      tramiteApiSpy.obtenerEstadoRegistro.and.returnValue(respuesta);
+      const carga = facade.inicializarFlujo();
+      expect(facade.snapshot.consultaRegistro).toBe('cargando');
+      respuesta.error(new HttpErrorResponse({ status: 0 }));
+      await carga;
+      expect([facade.snapshot.consultaRegistro, facade.snapshot.cargando]).toEqual(['error', false]);
+      expect(facade.snapshot.errorMensaje).toBeTruthy();
+
+      tramiteApiSpy.obtenerEstadoRegistro.and.returnValue(
+        of({ estado: 'ENVIADO', tramite: baseTramite({ estado: 'ENVIADO' }), pasos: basePasos })
+      );
+      await facade.inicializarFlujo();
+      expect([facade.snapshot.consultaRegistro, facade.snapshot.errorMensaje]).toEqual(['inactiva', null]);
+      expect(facade.snapshot.estadoRegistro).toBe('ENVIADO');
+    });
+
+    it('si el backend ya no tiene el registro vuelve al inicio del registro con el motivo', async () => {
+      tramiteApiSpy.obtenerEstadoRegistro.and.returnValue(
+        throwError(() => new HttpErrorResponse({ status: 404, error: { error: 'SIN_REGISTRO', message: 'Inícialo de nuevo.' } }))
+      );
+      await facade.inicializarFlujo();
+      expect(sessionStoreSpy.clearSession).toHaveBeenCalled();
+      expect(facade.snapshot).toEqual(jasmine.objectContaining({
+        estadoRegistro: 'SIN_SESION', subpasoOtp: 'SOLICITUD', consultaRegistro: 'inactiva', errorMensaje: 'Inícialo de nuevo.'
+      }));
     });
 
     it('debe limpiar sesión ante 401 y exponer error sin quedar en cargando=true ante fallo', async () => {

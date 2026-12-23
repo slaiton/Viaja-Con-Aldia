@@ -1,0 +1,20 @@
+<div *ngIf="error === null; else conError" class="consulta" role="status">
+  <h2>Consultando tu registro…</h2>
+  <ion-skeleton-text animated class="linea"></ion-skeleton-text>
+  <ion-skeleton-text animated class="linea"></ion-skeleton-text>
+  <ion-skeleton-text animated class="linea linea-corta"></ion-skeleton-text>
+</div>
+
+<ng-template #conError>
+  <div class="consulta">
+    <div role="alert">
+      <h2>No pudimos consultar tu registro</h2>
+      <p>{{ error }}</p>
+    </div>
+    <ion-button expand="block" (click)="reintentar.emit()">
+      <ion-icon name="refresh-outline" slot="start" aria-hidden="true"></ion-icon>
+      Reintentar
+    </ion-button>
+    <ion-button expand="block" fill="clear" color="medium" (click)="cerrarSesion.emit()">Cerrar sesión</ion-button>
+  </div>
+</ng-template>

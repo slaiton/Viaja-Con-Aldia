@@ -496,7 +496,7 @@ describe('TurnoFacade', () => {
       code: 200,
       data: 'La placa digitada ya se encuentra enturnada, se reenturna con el ID de turno 42'
     });
-    configurarRelecturaDestinos(['Regional Bogotá', 'REGIONAL MEDELLIN', 'REGIONAL PASTO']);
+    configurarRelecturaDestinos(['Regional Cali', 'REGIONAL MEDELLIN', 'REGIONAL PASTO']);
     facade.iniciarReenturnamiento(turnoActivo);
 
     const resultado = await facade.confirmarTurno();
@@ -584,7 +584,7 @@ describe('TurnoFacade', () => {
     expect(localNotiSpy.executeNotification).toHaveBeenCalledWith(
       1,
       'ENTURNAMIENTO ALDIA',
-      'Turno generado con éxito',
+      'Turno reenturnado; no se pudo confirmar si se guardaron los destinos.',
       jasmine.stringMatching(/No se pudo confirmar si los destinos quedaron guardados/),
       ''
     );

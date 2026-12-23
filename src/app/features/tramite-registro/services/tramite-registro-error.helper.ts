@@ -13,8 +13,12 @@ import { CATALOGOS_VACIOS, CatalogosRegistroSet } from './tramite-registro-recur
 
 export type EtapaRegistro = 'conductor' | 'vehiculo' | 'opcionales' | 'documentos';
 
+/** Consulta del registro al entrar con sesión: mientras no termina no se sabe qué pantalla corresponde. */
+export type ConsultaRegistro = 'inactiva' | 'cargando' | 'error';
+
 export interface TramiteRegistroState {
   cargando: boolean;
+  consultaRegistro: ConsultaRegistro;
   guardando: boolean;
   subiendoArchivoKey: string | null;
   errorMensaje: string | null;
@@ -51,6 +55,7 @@ export interface TramiteRegistroState {
 
 export const INITIAL_TRAMITE_STATE: TramiteRegistroState = {
   cargando: false,
+  consultaRegistro: 'inactiva',
   guardando: false,
   subiendoArchivoKey: null,
   errorMensaje: null,

@@ -20,7 +20,6 @@ const SOPORTES_EXCLUIDOS: ReadonlySet<string> = new Set([
   'risk_digitalizado',
   'defencarga_digitalizado',
   'acuerdo_pago_digitalizado',
-  'seguridad_social',
   'rut_transporte_digitalizado',
   'seguro_obligatorio_digitalizado'
 ]);
@@ -57,6 +56,8 @@ const ETIQUETAS_DOCUMENTOS: Record<string, { etiqueta: string; principal: boolea
   licencia1: { etiqueta: 'Licencia de Conducción - Lado Frontal', principal: true },
   licencia2: { etiqueta: 'Licencia de Conducción - Lado Posterior', principal: true },
   mercancia_peligrosa: { etiqueta: 'Certificado de Mercancía Peligrosa', principal: false },
+  // Opcional al enviar: el área la exige antes de aprobar y, si falta, devuelve el trámite con una corrección.
+  seguridad_social: { etiqueta: 'Planilla de Seguridad Social', principal: false },
   tarjeta1: { etiqueta: 'Tarjeta de Propiedad - Lado Frontal', principal: true },
   tarjeta2: { etiqueta: 'Tarjeta de Propiedad - Lado Posterior', principal: true },
   soat1: { etiqueta: 'SOAT Vigente', principal: true },
@@ -85,7 +86,7 @@ const ORDEN_DOCS_VEHICULO = new Set([
 ]);
 
 const ORDEN_POR_BLOQUE: Record<BloqueDocumentosId, readonly string[]> = {
-  CONDUCTOR: ['cedula1', 'cedula2', 'licencia1', 'licencia2', 'mercancia_peligrosa'],
+  CONDUCTOR: ['cedula1', 'cedula2', 'licencia1', 'licencia2', 'seguridad_social', 'mercancia_peligrosa'],
   VEHICULO_DOCS: ['tarjeta1', 'tarjeta2', 'soat1', 'tecnomecanica1', 'soat2', 'tecnomecanica2'],
   VEHICULO_FOTOS: ['vista_frontal', 'vista_lateral', 'vista_motor'],
   TRAILER: [

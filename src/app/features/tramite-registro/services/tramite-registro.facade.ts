@@ -132,13 +132,8 @@ export class TramiteRegistroFacade {
       return;
     }
     this.inicializandoEnCurso = true;
-    this.patchState({ cargando: true, cedulaActiva: cedula, placaActiva: placa });
+    this.patchState({ cargando: true, consultaRegistro: 'cargando', cedulaActiva: cedula, placaActiva: placa });
     try {
-      if (!this.snapshot.condicionesGeneralesAceptadas) {
-        await this.exigirCondicionesGenerales();
-        return;
-      }
-
       await this.cargarEstadoRegistro(placa);
     } catch (error: unknown) {
       this.manejarErrorInicializacion(error);
@@ -150,6 +145,7 @@ export class TramiteRegistroFacade {
   private async exigirCondicionesGenerales(): Promise<void> {
     this.patchState({
       cargando: false,
+      consultaRegistro: 'inactiva',
       estadoRegistro: 'SIN_SESION',
       tramite: null,
       pasos: [],
@@ -162,7 +158,11 @@ export class TramiteRegistroFacade {
   private async cargarEstadoRegistro(placa: string | null): Promise<void> {
     const data = await firstValueFrom(this.tramiteApi.obtenerEstadoRegistro());
     if (!data) {
-      this.patchState({ cargando: false, errorMensaje: 'No fue posible consultar el estado del registro.' });
+      throw new Error('Respuesta sin estado del registro');
+    }
+    // Los términos solo se exigen para diligenciar: enviado, rechazado o aprobado se muestran sin pedirlos otra vez.
+    if (data.estado === 'BORRADOR' && !this.snapshot.condicionesGeneralesAceptadas) {
+      await this.exigirCondicionesGenerales();
       return;
     }
     if (data.estado === 'APROBADO') {
@@ -170,6 +170,7 @@ export class TramiteRegistroFacade {
       this.sessionStore.clearRegistroSession();
       this.patchState({
         cargando: false,
+        consultaRegistro: 'inactiva',
         estadoRegistro: 'APROBADO',
         placaActiva: data.placa || placa,
         errorMensaje: null
@@ -186,6 +187,7 @@ export class TramiteRegistroFacade {
       });
     this.patchState({
       cargando: false,
+      consultaRegistro: 'inactiva',
       estadoRegistro: enCurso.estado,
       tramite: enCurso.tramite,
       pasos: enCurso.pasos || [],
@@ -197,14 +199,14 @@ export class TramiteRegistroFacade {
   }
 
   private manejarErrorInicializacion(error: unknown): void {
-    const parsed = parsearErrorTramite(error, 'Error al consultar el estado del registro.');
+    const parsed = parsearErrorTramite(error, 'Revisa tu conexión e inténtalo de nuevo.');
     this.coreLogger.log('TramiteRegistroFacade.inicializarFlujo error', parsed);
-    if (parsed.status === 401) {
+    if (parsed.status === 401 || parsed.code === 'SIN_REGISTRO') {
       this.sessionStore.clearSession();
       this.patchState({ ...INITIAL_TRAMITE_STATE, estadoRegistro: 'SIN_SESION', errorMensaje: parsed.message });
       return;
     }
-    this.patchState({ cargando: false, errorMensaje: parsed.message });
+    this.patchState({ cargando: false, consultaRegistro: 'error', errorMensaje: parsed.message });
   }
 
   async iniciarSolicitudOtp(payload: {

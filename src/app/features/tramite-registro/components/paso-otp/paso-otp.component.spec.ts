@@ -19,6 +19,14 @@ describe('PasoOtpComponent', () => {
     fixture.detectChanges();
   });
 
+  it('en el primer paso explica por qué hay que empezar de nuevo', () => {
+    fixture.componentRef.setInput('errorMensaje', 'No tienes un registro en curso. Inícialo de nuevo.');
+    fixture.detectChanges();
+
+    expect(component.pantallaSolicitud).toBe('CEDULA');
+    expect(fixture.nativeElement.querySelector('[role="alert"]')?.textContent).toContain('Inícialo de nuevo');
+  });
+
   it('debe mostrar el paso de datos cuando cambia el Input de aceptación de la cédula', () => {
     component.datosForm.get('cedula')?.setValue('12345678');
     fixture.componentRef.setInput('cedulaHabeasDataAceptada', '12345678');

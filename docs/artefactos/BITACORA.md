@@ -17,6 +17,45 @@ Plantilla:
 ---
 
 
+## 2026-12-22 · Planilla de seguridad social opcional en el registro
+
+- **Pedido:** dejar opcionales al crear el trámite el número de ejes, el peso vacío, la capacidad, la categoría y el número del pase y la planilla de seguridad social; se exigen antes de aprobar.
+- **Cambios:**
+  - `features/tramite-registro/components/paso-documentos/paso-documentos.component.ts`: la planilla de seguridad social (`seguridad_social`) deja de estar excluida y aparece como soporte adicional (no principal) del conductor, después de la licencia. Sin esto el conductor no podía subirla cuando el área la pide con una corrección.
+  - Ejes, peso vacío, capacidad y datos del pase no cambian en la app: sus campos ya eran opcionales en los formularios; quien los exigía al enviar era el backend (ajustado en Aldia-Backend el mismo día).
+- **Verificación:** `npm run build` correcto; `npx ng test --watch=false --browsers=ChromeHeadless` → 301 SUCCESS (1 omitida). No se probó en un dispositivo.
+- **Pendiente:** desplegar primero el backend. Con la app anterior y el backend nuevo todo sigue funcionando, solo que el conductor no ve la planilla.
+- **Commit sugerido:** `feat(registro): planilla de seguridad social como soporte opcional del conductor`
+
+## 2026-12-21 · Hallazgos de la revisión del login con registro pendiente
+
+- **Pedido:** corregir los hallazgos reales de la revisión automática (DevSentinel) del commit `9f2e3ba`.
+- **Cambios en el login:**
+  - `features/login/services/auth-facade.service.ts`: el log de sesión ya no lleva nombre ni placa.
+  - `domain/tramite-registro.mapper.ts` y `tramite-registro.dto.ts`: si el backend abre un registro sin `tramite_id`, no se crea la sesión (antes quedaba con el trámite 0) y la persona ve qué hacer. Aplica al login y a `/registro/verificar`.
+- **Cambios en el registro** (`features/tramite-registro`):
+  - `services/tramite-registro.facade.ts`: primero consulta el estado. Enviado, rechazado o aprobado se muestran de una vez; los términos se piden solo para diligenciar un borrador, también al reabrir uno rechazado. Decisión tomada con el "Sí, corrígelos" de la persona; cambia la regla del 9 de diciembre, que los pedía antes de consultar.
+  - `components/consulta-registro/` (nuevo): carga y error con reintento mientras se consulta. Antes, si la consulta fallaba, quedaba el formulario para registrarse desde cero.
+  - `components/paso-otp`: el primer paso muestra el motivo cuando la sesión venció o el registro ya no existe (`SIN_REGISTRO`).
+  - `pages/tramite-registro.page.scss`: el aviso de correcciones usa `--state-warn` y `--state-warn-bg`.
+- **Pruebas:**
+  - Nuevas: `auth-facade.service.spec.ts`, `auth-conductor.api.spec.ts` y `consulta-registro.component.spec.ts`; casos nuevos en el registro, su mapper y el primer paso.
+  - Las 21 que fallaban: 20 corregidas y 1 omitida con `xit` y su motivo (`Documentos2Component`, que ningún módulo declara y Angular no puede crear). `app`, `login`, `datos`, `preform`, `turnos` y `home` ahora prueban comportamiento; los cinco servicios y el registro heredado siguen siendo solo "should create". Se retiraron las dos pruebas del menú de la plantilla de Ionic (Inbox, Outbox).
+- **Verificación:**
+  - Suite completa: 302 pruebas, 301 pasan, 1 omitida, 0 fallan. `ng build` sin errores, en una carpeta temporal ya borrada.
+  - Navegador, 375 × 812 px, con respuestas inventadas: enviado, rechazado, reabrir, borrador con términos y aviso de correcciones, carga, error con reintento, registro sin trámite y registro que ya no existe.
+  - **No se probó** con una cuenta real, contra el backend ni en un teléfono. Lint no se corrió: sigue roto desde antes (ESLint 10 con `.eslintrc.json`).
+- **Hallazgos que no se cambiaron:**
+  - Falsos positivos: el CSRF de Django en `registro.page.html` (es una app Angular y ninguna ruta carga esa página) y la actividad exportada en `AndroidManifest.xml` (Android la exige para abrir la app).
+  - Vulnerabilidades de Angular: la versión 18 no tiene parche; hay que subir de versión en un trabajo aparte.
+- **Pendiente:**
+  - Confirmar en producción el backend con `admite_registro` y su script `2026_12_17_app_registro_correcciones.sql`.
+  - Planear la subida de Angular.
+  - Autorizar el borrado de `features/datos/components/documentos` (sin uso) junto con su prueba omitida.
+  - Revisar `android:allowBackup="true"`: el token del conductor está en `localStorage` y podría entrar en la copia de seguridad del teléfono.
+  - `docs/ARQUITECTURA_APP_Y_FLUJOS.md`, que `AGENTS.md` pide actualizar, sigue sin existir en el repositorio.
+- **Commit sugerido:** `fix(login): proteger datos en el log, exigir el trámite del registro y mostrar su estado sin pedir términos`
+
 ## 2026-12-17 · Volver a entrar a un registro pendiente y ver qué corregir
 
 - **Pedido:** que quien se registró y cerró la app (o cambió de teléfono) pueda volver a entrar a su registro para corregirlo, y que vea en cada paso lo que Aldia pidió corregir. Cambio de contrato acordado con la persona en el backend de Aldia (`Aldia-Backend`, 2026-12-17).

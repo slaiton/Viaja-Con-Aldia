@@ -1,0 +1,36 @@
+:host {
+  display: block;
+}
+
+.consulta {
+  padding: 20px 16px;
+  border: 1px solid var(--border-line);
+  border-radius: 16px;
+  background: var(--ion-item-background, var(--ion-color-primary-contrast));
+  color: var(--ink-main);
+
+  h2 {
+    margin: 0 0 12px;
+    font-size: 18px;
+    font-weight: 700;
+  }
+
+  p {
+    margin: 0 0 16px;
+    font-size: 15px;
+    line-height: 1.45;
+  }
+
+  ion-button {
+    min-height: 48px;
+  }
+}
+
+.linea {
+  height: 18px;
+  margin-bottom: 10px;
+}
+
+.linea-corta {
+  width: 60%;
+}

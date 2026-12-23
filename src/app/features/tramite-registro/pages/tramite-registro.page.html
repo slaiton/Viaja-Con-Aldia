@@ -54,7 +54,14 @@
       </div>
 
       <ng-container [ngSwitch]="state.estadoRegistro">
-        <ng-container *ngSwitchCase="'SIN_SESION'">
+        <app-consulta-registro
+          *ngSwitchCase="state.consultaRegistro === 'inactiva' ? null : 'SIN_SESION'"
+          [error]="state.consultaRegistro === 'error' ? state.errorMensaje : null"
+          (reintentar)="onActualizarEstado()"
+          (cerrarSesion)="onCerrarSesion()"
+        ></app-consulta-registro>
+
+        <ng-container *ngSwitchCase="state.consultaRegistro === 'inactiva' ? 'SIN_SESION' : null">
           <app-paso-condiciones
             *ngIf="state.subpasoOtp === 'CONDICIONES'; else pasoOtp"
             [documento]="state.documentoCondicionesGenerales"

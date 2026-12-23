@@ -44,7 +44,8 @@ export interface VerificarRegistroDataDto {
   refresh_expira_at: string;
   sesion_id: number;
   estado: 'REGISTRO';
-  tramite_id: number;
+  /** null si el backend no encuentra el trámite de la sesión. */
+  tramite_id: number | null;
 }
 
 export interface VerificarRegistroResponseDto {
